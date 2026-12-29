@@ -61,7 +61,7 @@ def ask_card(*fields: str) -> list[str] | None:
             text=True,
             timeout=10,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError, subprocess.TimeoutExpired:
         return None
     values = [value.strip() for value in result.stdout.strip().split(",")]
     return values if result.returncode == 0 and len(values) == len(fields) else None
@@ -87,7 +87,7 @@ class VramWatcher:
             if used is not None:
                 self.peak = max(used, self.peak or 0)
 
-    def __enter__(self) -> "VramWatcher":
+    def __enter__(self) -> VramWatcher:
         if self.before is not None:
             self._thread.start()
         return self

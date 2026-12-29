@@ -12,10 +12,10 @@ Early development. The app installs and starts, but has no features yet. The [te
 
 ## Install on Windows
 
-Run these commands in PowerShell. You need [Git](https://git-scm.com) and Python 3.13. If Python 3.13 is missing, install it, then open a new PowerShell window:
+Run these commands in PowerShell. You need [Git](https://git-scm.com) and Python 3.15. If Python 3.15 is missing, install it, then open a new PowerShell window:
 
 ```powershell
-winget install --id Python.Python.3.13 --exact
+winget install --id Python.Python.3.15 --exact
 ```
 
 Download the project and install it in its own folder, `.venv`:
@@ -23,7 +23,7 @@ Download the project and install it in its own folder, `.venv`:
 ```powershell
 git clone https://github.com/clement75000/Shorts-Studio.git
 cd Shorts-Studio
-py -3.13 -m venv .venv
+py -3.15 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
