@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% from "track.html" import track %}
+{% block title %}{{ video.project.title }} – Shorts Studio{% endblock %}
+{% block page %}
+{% set current = video.current %}
+{% set address = "/videos/%d"|format(video.project.id) %}
+<div class="heading">
+  <h1>{{ video.project.title }}</h1>
+  <p>{{ video.finished_steps }} of {{ video.steps|length }} steps done</p>
+</div>
+{{ track(video) }}
+
+{% if not current %}
+<section class="panel done"><h2>This video is finished</h2></section>
+{% elif to_approve %}
+<section class="panel needs_approval">
+  {% if confirms %}
+  <h2>{{ "Try the upload again?" if current.look == "failed" else "Publish this video?" }}</h2>
+  {% if current.look == "failed" %}<p class="error">{{ current.attempts[0].error }}</p>{% endif %}
+  <p>Nothing is uploaded until you confirm. After publishing, the video can no longer be changed.</p>
+  {% else %}
+  <h2>{{ current.label }}: is this right?</h2>
+  {% endif %}
+  <pre tabindex="0">{{ to_approve.output|pretty }}</pre>
+  <div class="actions">
+    <form method="post" action="{{ address }}/{{ current.name }}/approve">
+      <input type="hidden" name="form_token" value="{{ form_token }}">
+      <input type="hidden" name="attempt" value="{{ to_approve.id }}">
+      <button class="main">{{ "Upload to YouTube" if confirms else "Approve" }}</button>
+    </form>
+    {% if not confirms %}
+    <form method="post" action="{{ address }}/{{ current.name }}/refuse" class="refuse">
+      <input type="hidden" name="form_token" value="{{ form_token }}">
+      <input type="hidden" name="attempt" value="{{ to_approve.id }}">
+      <label for="note">What should change?</label>
+      <input id="note" name="note" required maxlength="2000" autocomplete="off">
+      <button>Refuse</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+{% elif current.look == "unknown" %}
+<section class="panel unknown">
+  <h2>Is this video already on YouTube?</h2>
+  <p>The upload was interrupted, so this video is blocked to avoid publishing it twice.
+    Look in YouTube Studio for a video whose description contains <strong>{{ current.attempts[0].input.code }}</strong>.</p>
+  <p class="error">{{ current.attempts[0].error }}</p>
+</section>
+{% elif current.look in ("failed", "refused") %}
+<section class="panel failed">
+  <h2>{{ current.label }}: {{ current.state|lower }}</h2>
+  {% if current.look == "failed" %}<p class="error">{{ current.attempts[0].error }}</p>
+  {% else %}<p>You asked for: {{ current.refusal }}</p>
+  <p>Run this step again, or an earlier one from the list below.</p>{% endif %}
+  <form method="post" action="{{ address }}/{{ current.name }}/retry">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <button class="main">Run again</button>
+  </form>
+</section>
+{% else %}
+<section class="panel {{ current.look }}"><h2>{{ current.label }}: {{ current.state|lower }}</h2></section>
+{% endif %}
+
+<h2 class="list-title">Steps</h2>
+<ol class="steps">
+  {% for step in video.steps %}
+  <li>
+    <details id="step-{{ step.name }}">
+      <summary>
+        <span class="name">{{ step.label }}</span>
+        <span class="status {{ step.look }}">{{ step.state }}</span>
+        <span class="count">{% if step.attempts|length > 1 %}{{ step.attempts|length }} attempts{% endif %}</span>
+      </summary>
+      {% for attempt in step.attempts %}
+      <article>
+        <h3>Attempt {{ attempt.number }}: {{ attempt.state }}</h3>
+        <p class="when">Started {{ attempt.started_at|local_time }}{% if attempt.finished_at %}, ended {{ attempt.finished_at|local_time }}{% endif %}</p>
+        {% if attempt.error %}<p class="error">{{ attempt.error }}</p>{% endif %}
+        {% if attempt.output is not none %}<pre tabindex="0">{{ attempt.output|pretty }}</pre>{% endif %}
+      </article>
+      {% else %}
+      <p class="when">This step has not run yet.</p>
+      {% endfor %}
+      {% if step.can_retry and not (step.is_current and step.look in ("failed", "refused")) %}
+      <form method="post" action="{{ address }}/{{ step.name }}/retry">
+        <input type="hidden" name="form_token" value="{{ form_token }}">
+        <button>Run again</button>
+        <p class="when">The steps after it will also run again, and need your approval again.</p>
+      </form>
+      {% endif %}
+    </details>
+  </li>
+  {% endfor %}
+</ol>
+{% endblock %}

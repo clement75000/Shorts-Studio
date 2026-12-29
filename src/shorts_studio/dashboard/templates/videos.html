@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "track.html" import track %}
+{% block page %}
+<div class="heading">
+  <h1>Videos</h1>
+  {% if demo %}
+  <form method="post" action="/demo-video">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <button>Add a demo video</button>
+  </form>
+  {% endif %}
+</div>
+{% if videos %}
+<ul class="videos">
+  {% for video in videos %}
+  <li>
+    <a href="/videos/{{ video.project.id }}">
+      <h2>{{ video.project.title }}</h2>
+      {% if video.current %}
+      <p class="status {{ video.current.look }}">{{ video.current.label }}: {{ video.current.state|lower }}</p>
+      {% else %}
+      <p class="status done">Finished</p>
+      {% endif %}
+    </a>
+    {{ track(video) }}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">No videos yet. Creating real videos comes with the story finder. To try the dashboard now, stop the app and run <code>shorts-studio dashboard --demo</code>.</p>
+{% endif %}
+{% endblock %}

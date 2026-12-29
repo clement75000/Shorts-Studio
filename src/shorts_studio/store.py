@@ -167,15 +167,16 @@ class Store:
     def retry(self, project_id: int, step: str) -> None:
         """The owner asks to run a step again. The worker starts it when it can."""
         with transaction(self._db):
-            if STEP_BY_NAME[step].approval is Approval.BEFORE:
-                raise NotAllowed(f"Confirm {step} to try it again")
-            if any(status.state == "running" for status in self.steps(project_id)):
-                raise NotAllowed("Wait until this video's current step has finished")
-            if not self.attempts(project_id, step):
-                raise NotAllowed(f"The step {step} has not run yet")
-            self._check_order(project_id, step)
+            self._check_can_retry(project_id, step)
             self._set_step(project_id, step, "waiting")
             self._outdate_later_steps(project_id, step)
+
+    def can_retry(self, project_id: int, step: str) -> bool:
+        try:
+            self._check_can_retry(project_id, step)
+        except NotAllowed:
+            return False
+        return True
 
     def finish(self, attempt_id: int, output: Any = None) -> None:
         """Saves the result. The step is done, or waits for the owner's approval."""
@@ -267,6 +268,15 @@ class Store:
         ):
             raise NotAllowed(f"The owner must confirm before {name} starts")
 
+    def _check_can_retry(self, project_id: int, step: str) -> None:
+        if STEP_BY_NAME[step].approval is Approval.BEFORE:
+            raise NotAllowed(f"Confirm {step} to try it again")
+        if any(status.state == "running" for status in self.steps(project_id)):
+            raise NotAllowed("Wait until this video's current step has finished")
+        if not self.attempts(project_id, step):
+            raise NotAllowed(f"The step {step} has not run yet")
+        self._check_order(project_id, step)
+
     def _check_order(self, project_id: int, name: str) -> None:
         """The earlier steps must be finished, and a published video no longer changes."""
         steps = self.steps(project_id)
@@ -295,10 +305,11 @@ class Store:
             " ORDER BY id DESC LIMIT 1",
             (project_id, step.name),
         ).fetchone()
-        wanted = self._attempt_to_approve(project_id, step.name)
+        wanted = self.attempt_to_approve(project_id, step.name)
         return bool(decision and decision["approved"] and decision["attempt_id"] == wanted.id)
 
-    def _attempt_to_approve(self, project_id: int, step: str) -> Attempt | None:
+    def attempt_to_approve(self, project_id: int, step: str) -> Attempt | None:
+        """The attempt that the owner must look at before deciding on this step."""
         if STEP_BY_NAME[step].approval is Approval.BEFORE:
             names = [status.name for status in self.steps(project_id)]
             step = names[names.index(step) - 1]
@@ -321,7 +332,7 @@ class Store:
                 raise NotAllowed(f"The step {unfinished[0]} must be finished first")
         elif status.out_of_date:
             raise NotAllowed(f"The step {step} is out of date. Run it again first")
-        latest = self._attempt_to_approve(project_id, step)
+        latest = self.attempt_to_approve(project_id, step)
         if latest is None or latest.id != attempt_id:
             raise NotAllowed("This is not the latest version. Reload the page and look again")
         self._db.execute(

@@ -1,0 +1,7 @@
+{% macro track(video) %}
+<ol class="track" aria-label="Progress: {{ video.finished_steps }} of {{ video.steps|length }} steps done">
+  {% for step in video.steps %}
+  <li class="{{ step.look }}" title="{{ step.label }}: {{ step.state }}"><span>{{ step.label }}: {{ step.state }}</span></li>
+  {% endfor %}
+</ol>
+{% endmacro %}

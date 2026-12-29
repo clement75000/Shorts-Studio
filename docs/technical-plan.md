@@ -303,6 +303,7 @@ The dashboard listens on `127.0.0.1` only, so other computers cannot open it. Th
 - Opening a page never changes anything. Every action is a `POST` request.
 - Every action needs a secret token that only the dashboard's own pages contain.
 - The app refuses requests whose `Origin` or `Host` is not the dashboard's own address.
+- The secret token changes each time the app starts.
 - The session cookie is `HttpOnly` and `SameSite=Strict`.
 - Tests send forged requests to every action and expect a refusal.
 

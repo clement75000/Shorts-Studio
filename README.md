@@ -8,7 +8,7 @@ The first concept is **Last 60 Seconds**: the final minute before a famous histo
 
 ## Status
 
-Early development. The app can send a pretend video through every step with fake tools, but cannot make a real one yet. The [technical plan](docs/technical-plan.md) lists what comes next.
+Early development. The dashboard and the pipeline work with pretend videos and fake tools, but the app cannot make a real video yet. The [technical plan](docs/technical-plan.md) lists what comes next.
 
 ## Install on Windows
 
@@ -34,10 +34,10 @@ Check that it works:
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-See a pretend video go through every step:
+Try the dashboard with pretend videos. It opens in your browser; press `Ctrl+C` in PowerShell to stop it:
 
 ```powershell
-.\.venv\Scripts\shorts-studio.exe demo
+.\.venv\Scripts\shorts-studio.exe dashboard --demo
 ```
 
 ## Licence
