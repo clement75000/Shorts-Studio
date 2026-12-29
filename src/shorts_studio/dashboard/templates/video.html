@@ -58,7 +58,10 @@
   </form>
 </section>
 {% else %}
-<section class="panel {{ current.look }}"><h2>{{ current.label }}: {{ current.state|lower }}</h2></section>
+<section class="panel {{ current.look }}">
+  <h2>{{ current.label }}: {{ current.state|lower }}</h2>
+  {% if current.look == "queued" and current.attempts and current.attempts[0].error %}<p>Last try: {{ current.attempts[0].error }}</p>{% endif %}
+</section>
 {% endif %}
 
 <h2 class="list-title">Steps</h2>

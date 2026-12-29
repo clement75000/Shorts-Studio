@@ -6,7 +6,7 @@ this file, so the worker and the dashboard cannot skip an approval or publish tw
 
 import json
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -116,14 +116,15 @@ class Store:
         ).fetchone()
         return row["note"] if row and not row["approved"] else None
 
-    def next_job(self) -> tuple[int, str] | None:
+    def next_job(self, skip: Collection[str] = ()) -> tuple[int, str] | None:
         """The next step that can run without the owner, from the oldest video first.
 
+        Steps in `skip` are left for later.
         A step that failed or was refused is left alone until the owner asks for a retry.
         """
         for project in self.projects():
             step = self.current_step(project.id)
-            if step and (step.state == "waiting" or step.out_of_date):
+            if step and step.name not in skip and (step.state == "waiting" or step.out_of_date):
                 try:
                     self._check_can_start(project.id, step.name)
                 except NotAllowed:
@@ -193,6 +194,15 @@ class Store:
         """Records an error. For publishing, use it only if nothing can have been uploaded."""
         with transaction(self._db):
             self._stop(self._running(attempt_id), "failed", error)
+
+    def postpone(self, attempt_id: int, reason: str) -> None:
+        """Ends an attempt that must wait. The worker tries the step again later by itself."""
+        with transaction(self._db):
+            attempt = self._running(attempt_id)
+            if attempt.step == PUBLISH:
+                raise NotAllowed("Publishing is never tried again by itself")
+            self._close(attempt, "failed", error=reason)
+            self._set_step(attempt.project_id, attempt.step, "waiting")
 
     def lose_track(self, attempt_id: int, error: str) -> None:
         """Records an upload that was interrupted: the video may or may not be on YouTube."""

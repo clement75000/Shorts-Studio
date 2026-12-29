@@ -8,10 +8,11 @@ import traceback
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from shorts_studio.modules import Modules, NothingUploaded
+from shorts_studio.modules import Modules, NothingUploaded, PlanLimit
 from shorts_studio.steps import PUBLISH
 from shorts_studio.store import Project, Store
 
@@ -43,10 +44,13 @@ class Worker:
         self._functions = functions
         self._modules = modules
         self._data = data
+        self._paused: dict[str, datetime] = {}  # steps that wait for the Claude plan
 
     def run_next(self) -> bool:
         """Runs the next step that is ready. Returns False if there is nothing to do."""
-        ready = self._store.next_job()
+        now = datetime.now(UTC)
+        self._paused = {step: until for step, until in self._paused.items() if until > now}
+        ready = self._store.next_job(skip=self._paused)
         if ready is None:
             return False
         project_id, step = ready
@@ -68,6 +72,14 @@ class Worker:
             project = self._store.project(project_id)
             job = Job(project, step, input, results, feedback, folder, self._modules)
             self._store.finish(attempt_id, self._functions[step](job))
+        except PlanLimit as limit:
+            # Other steps can go on: rendering, for example, does not need Claude.
+            if step == PUBLISH:
+                self._record_error(attempt_id, step, folder, limit)
+            else:
+                self._paused[step] = limit.until
+                self._store.postpone(attempt_id, str(limit))
+                log.warning("%s waits: %s", step, limit)
         except Exception as error:
             self._record_error(attempt_id, step, folder, error)
         return True
