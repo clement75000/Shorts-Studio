@@ -16,7 +16,7 @@ For PowerShell, from the project folder:
 
 ```powershell
 # Install (once)
-py -3.13 -m venv .venv
+py -3.15 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 
 # Run the app
@@ -32,7 +32,7 @@ py -3.13 -m venv .venv
 
 ## Architecture rules
 
-- Python app, Blender for 3D, small web dashboard.
+- Python 3.15 app, Blender for 3D, small web dashboard. Scripts that run inside Blender must work with its own Python, 3.13.
 - The app runs natively on Windows 11. Give commands for PowerShell.
 - One shared pipeline. A concept is a plug-in with its own prompts, 3D kit, video template and scoring rules, and its `concept.toml` declares the steps it uses. The pipeline never contains concept-specific code.
 - Claude, voice, 3D engine and YouTube each sit behind a replaceable module. Only that module's adapter may call the outside tool.

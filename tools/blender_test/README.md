@@ -20,16 +20,16 @@ In PowerShell, from the project folder:
 
 ```powershell
 # 1. Short trial, to check that everything works
-py -3.13 tools\blender_test\run.py --quick
+py -3.15 tools\blender_test\run.py --quick
 
 # 2. The real test
-py -3.13 tools\blender_test\run.py
+py -3.15 tools\blender_test\run.py
 ```
 
 If Blender is installed somewhere else, add its path:
 
 ```powershell
-py -3.13 tools\blender_test\run.py --blender "D:\Blender\blender.exe"
+py -3.15 tools\blender_test\run.py --blender "D:\Blender\blender.exe"
 ```
 
 To stop the test, press `Ctrl+C`.
