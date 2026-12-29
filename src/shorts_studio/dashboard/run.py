@@ -28,6 +28,17 @@ PORT = 8420
 DEMO_SECONDS_PER_STEP = 1.5
 
 
+def hide_closed_connections(record: logging.LogRecord) -> bool:
+    """Hides one harmless message of Python on Windows.
+
+    It appears when the browser closes a connection first, for example while it loads audio.
+    Every other error is still shown.
+    """
+    error = record.exc_info[1] if record.exc_info else None
+    closed = isinstance(error, ConnectionResetError | ConnectionAbortedError)
+    return not (closed and "_call_connection_lost" in record.getMessage())
+
+
 @contextmanager
 def worker_thread(
     data: Path, functions: Mapping[str, StepFunction], modules: Modules
@@ -80,6 +91,7 @@ def _serve(
     print(f"Dashboard: http://{address}\nPress Ctrl+C to stop.")
     if open_browser:
         threading.Timer(1, webbrowser.open, [f"http://{address}"]).start()
+    logging.getLogger("asyncio").addFilter(hide_closed_connections)
     uvicorn.run(app, host=HOST, port=port, log_level="warning")
 
 
