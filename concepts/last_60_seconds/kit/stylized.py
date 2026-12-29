@@ -420,6 +420,7 @@ def roman_soldier(name: str) -> Actor:
 # --- Things -----------------------------------------------------------------------------------
 
 CURTAIN_WIDTH, CURTAIN_TOP, CURTAIN_BOTTOM = 1.95, 2.52, 0.17
+HOLD = (0.24, 1.22)  # meters; where a hand takes the curtain, across and up
 
 
 def curtain(name: str) -> Actor:
@@ -430,7 +431,7 @@ def curtain(name: str) -> Actor:
     )
     columns, rows = 220, 46
 
-    def point(k: int, i: int, breath=0.0, wave=0.0, opened=0.0):
+    def point(k: float, i: float, breath=0.0, wave=0.0, opened=0.0, held=0.0):
         u, t = k / columns, i / rows
         full = (u - 0.5) * CURTAIN_WIDTH
         x = (
@@ -453,6 +454,11 @@ def curtain(name: str) -> Actor:
             + (CURTAIN_BOTTOM - CURTAIN_TOP) * t
             + 0.012 * math.cos(4 * math.pi * 11 * u) * t
         )
+        if held:  # a hand gathers the cloth, and draws it a little
+            across, down = full - HOLD[0], z - HOLD[1]
+            near = math.exp(-((across / 0.17) ** 2) - (down / (0.16 if down > 0 else 0.34)) ** 2)
+            x -= across * 0.86 * near * held
+            y -= (0.075 * math.exp(-((across / 0.1) ** 2)) + 0.4 * y) * near * held
         return (x, y, z)
 
     s = Shape("curtain")
@@ -464,7 +470,7 @@ def curtain(name: str) -> Actor:
             face.material_index = 1
     sheet = s.item(root, thickness=0.009)
     sheet.shape_key_add(name="Basis")
-    for key in ("breath", "wave", "open"):
+    for key in ("breath", "wave", "open", "held"):
         block = sheet.shape_key_add(name=key)
         block.slider_min = -1
         block.value = 0
@@ -479,7 +485,23 @@ def curtain(name: str) -> Actor:
     rail.item(root)
     joints = {"root": root, "curtain": sheet}
     focus = {"feet": ("root", (0, -0.05, 0.2)), "body": ("root", (0, 0, 0.9))}
-    return Actor(root, joints, 2.5, focus | {"face": focus["body"], "hand": focus["body"]})
+    actor = Actor(root, joints, 2.5, focus | {"face": focus["body"], "hand": focus["body"]})
+    where = (HOLD[0] / CURTAIN_WIDTH + 0.5) * columns
+    row = (HOLD[1] - CURTAIN_TOP) / (CURTAIN_BOTTOM - CURTAIN_TOP) * rows
+
+    def hold(pose):
+        """The right hand of someone in front, closing on a fold."""
+        still = Vector(point(where, row))
+        spot = still.copy()
+        for key in ("breath", "wave", "open", "held"):
+            change = {"opened" if key == "open" else key: 1.0}
+            spot += (Vector(point(where, row, **change)) - still) * pose.get(f"curtain.{key}", 0)
+        # Before it closes, the hand is just in front of the cloth.
+        spot.y -= 0.02 * (1 - pose.get("curtain.held", 0))
+        return spot, Vector((-0.35, 1, 0)), Vector((-0.6, 0.1, 0.85))
+
+    actor.hold = hold
+    return actor
 
 
 def oil_lamp(name: str) -> Actor:

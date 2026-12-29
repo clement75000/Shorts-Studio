@@ -103,6 +103,11 @@ class Blender:
             raise EngineError(_explain(shot.name, log, len(missing)))
         return wanted
 
+    def mistakes(self, shot: Shot, percent: int) -> list[str]:
+        """What the automatic check found in a rendered shot, such as a hand that holds nothing."""
+        found = self.frames_folder(shot, percent) / "mistakes.json"
+        return json.loads(found.read_text(encoding="utf-8")) if found.is_file() else []
+
     def _samples_for(self, percent: int) -> int:
         return self._samples if percent > 50 else max(16, self._samples // 4)
 

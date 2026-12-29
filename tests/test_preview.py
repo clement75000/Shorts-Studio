@@ -121,6 +121,15 @@ def test_pictures_are_made_once_and_kept(blender, tmp_path):
     assert blender.calls() == ["shot-01"]
 
 
+def test_mistakes_found_in_a_shot_are_kept_with_its_pictures(blender, tmp_path):
+    found = "soldier: the right hand does not reach the curtain"
+    engine = blender(f"(out / 'mistakes.json').write_text(json.dumps([{found!r}]))")
+    wanted = scene(make_plan(), 0)
+    assert engine.mistakes(wanted, 40) == []
+    engine.render(wanted, tmp_path / "a", 40)
+    assert engine.mistakes(wanted, 40) == [found]
+
+
 def test_an_interrupted_shot_goes_on(blender, tmp_path):
     plan = make_plan()
     broken = blender("Path(out / 'frame_0001.png').write_bytes(b'kept'); sys.exit(3)")

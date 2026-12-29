@@ -423,6 +423,13 @@ EEVEE stays the default. The full report is a comment on [pull request 4](https:
 
 **Finished when:** a 15 to 35 second Pompeii video at 1080 × 1920, with the Azure voice and its publishing details, is ready for approval.
 
+### Phase 2, next: the app learns from its mistakes
+
+The owner's decision of 29 December 2026: the app must remember a mistake and not make it again. It goes right after the preview, before the full render. Two kinds of mistakes need two kinds of memory:
+
+1. **What can be measured** becomes an automatic check that runs on every shot, and an automated test when it does not need Blender. The first ones came with the preview: hands reach what they should touch, nobody stands in someone else, feet on the floor do not slide, and nobody vibrates.
+2. **What is a matter of taste or story** becomes a **lesson**. When the owner refuses something and says why, the app saves a short lesson with the step and the concept it belongs to. Claude gets the lessons of its step each time it works, for every later video. The owner can read, correct and delete them in the dashboard. A lesson never changes the content rules.
+
 ### Phase 2b: the app makes its own 3D parts
 
 Right after the first finished video, because that video shows what is really needed. The shot list already says what is missing from the kit. The app then fills the gap, and the owner approves each new part once:

@@ -2,6 +2,7 @@
 
 import ast
 import importlib.util
+import itertools
 import math
 
 import pytest
@@ -76,6 +77,52 @@ def test_movements_are_smooth(model, action, seconds):
             most = 0.12 if what in ("dx", "dy", "dz") else 26 if what in ("rx", "ry", "rz") else 0.3
             assert abs(value - before.get(name, 0)) < most, (name, frame)
         before = now
+
+
+@pytest.mark.parametrize("step", [0.68, 0.44])
+def test_a_foot_on_the_floor_does_not_slide(step):
+    """While a foot lies flat, it moves back exactly as fast as the body moves forward."""
+    half = moves.LEG / 2
+    on_floor = []
+    for part in range(10, 30):
+        distance = part / 100 * 2 * step
+        pose = moves.walk(distance, step)
+        thigh = math.radians(-pose["thigh_l.rx"])
+        shin = thigh - math.radians(pose["shin_l.rx"])
+        ahead = half * (math.sin(thigh) + math.sin(shin))
+        down = half * (math.cos(thigh) + math.cos(shin))
+        hips = pose["hips.dz"] + moves.LEG + moves.ANKLE
+        on_floor.append((distance + ahead, hips - down))
+    for where, high in on_floor:
+        assert where == pytest.approx(on_floor[0][0], abs=0.004)
+        assert high == pytest.approx(moves.ANKLE, abs=0.004)
+
+
+@pytest.mark.parametrize("action", ["hide", "tremble", "look_around", "fall_to_knees"])
+def test_fear_is_not_a_vibration(action):
+    """The owner found fast shaking unnatural: nothing may change its way many times a second."""
+    poses = [moves.pose("roman_man", action, frame / 48, 4, "") for frame in range(4 * 48)]
+    for name in poses[0]:
+        steps = [b.get(name, 0) - a.get(name, 0) for a, b in itertools.pairwise(poses)]
+        turns = sum(a * b < 0 for a, b in itertools.pairwise(steps))
+        assert turns <= 4 * 5, name
+
+
+def test_hands_have_something_to_hold():
+    """A hand that grabs, pulls or rests aims at a real place, not at the air."""
+    held = moves.pose("roman_soldier", "grab", 2, 2)
+    assert held["reach_r.curtain"] == held["on_curtain.held"] == 1
+    assert moves.pose("roman_soldier", "pull", 0.9, 1, "", 0.5)["reach_l.their_wrist_r"] == 1
+    knelt = moves.pose("roman_soldier", "kneel", 2, 2)
+    assert knelt["reach_r.chest"] == knelt["reach_l.knee_l"] == 1
+    hidden = moves.pose("roman_man", "hide", 1, 2)
+    assert hidden["reach_r.chest"] == hidden["reach_l.hand_r"] == 1
+
+
+def test_two_people_pull_and_follow_at_the_same_speed():
+    for frame in range(27):
+        moment = (0.95, frame / 24, 26 / 24)
+        assert moves.travel(*moment, "pull") == moves.travel(*moment, "dragged_out")
 
 
 def test_someone_who_knelt_stays_down_in_the_next_shot():

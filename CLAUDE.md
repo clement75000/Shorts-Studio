@@ -73,6 +73,7 @@ py -3.15 -m venv .venv
 ## Working rules
 
 - The app must be as autonomous as possible. The owner approves; the app does the work.
+- The app must learn from its mistakes. A mistake that can be measured gets an automatic check or a test in the same pull request; the others become lessons that Claude gets for later videos (planned, see phase 2).
 - Work in small steps. Run the tests before saying something is done, and say plainly what was not tested.
 - One branch and one pull request per feature. Never push straight to `master`.
 - Never commit passwords, tokens or keys. They go in Windows Credential Manager.

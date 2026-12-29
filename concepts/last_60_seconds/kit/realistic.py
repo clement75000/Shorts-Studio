@@ -42,6 +42,19 @@ def _mesh(name: str, points, faces, material, rig, weights=None, bones=()):
     return thing
 
 
+def _soles(points: np.ndarray, foot: str, toe: str) -> list[tuple[str, Vector]]:
+    """The points under one shoe that can rest on the floor: the heel, the ball and the toes."""
+    low = points[points[:, 2] < points[:, 2].min() + 0.02]
+    floor, front, back = points[:, 2].min(), low[:, 1].min(), low[:, 1].max()
+    middle = float(low[:, 0].mean())
+    ball = front + (back - front) * 0.28
+    return [
+        (foot, Vector((middle, back - 0.01, floor))),
+        (foot, Vector((middle, ball, floor))),
+        (toe, Vector((middle, front + 0.015, floor))),
+    ]
+
+
 def _version() -> str:
     """Changes when this file or the body changes, so that old prepared people are not used."""
     made = hashlib.sha256()
@@ -338,6 +351,7 @@ class RomanMan(Figure):
             limbs[f"thigh_{s}"] = [f"upperleg01.{side}"]
             limbs[f"shin_{s}"] = [f"lowerleg01.{side}"]
             limbs[f"foot_{s}"] = [f"foot.{side}"]
+            limbs[f"toe_{s}"] = [f"toe{number}-1.{side}" for number in range(1, 6)]
             fingers[s] = [[f"finger{f}-{part}.{side}" for part in (1, 2, 3)] for f in FINGERS]
         focus = {
             "face": ("head", tuple(middle + Vector((0, 0.03, -0.03)))),
@@ -345,7 +359,18 @@ class RomanMan(Figure):
             "hand": ("wrist.R", tuple(rig.data.bones["finger3-1.R"].head_local)),
             "feet": ("", (0, -0.06, 0.15)),
         }
-        super().__init__(root, rig, limbs, fingers, focus)
+        floor = []
+        for shoe in (thing for thing in parts if thing.name.startswith("sandal")):
+            foot = shoe.vertex_groups[0].name
+            floor += _soles(_read(shoe.data, "co"), foot, foot)  # a sandal does not bend
+        for side in "LR":
+            knee = rig.data.bones[f"lowerleg01.{side}"].head_local
+            floor.append((f"lowerleg01.{side}", knee + Vector((0, -0.055, 0))))
+        touches = {
+            "chest": ("spine01", *map(Vector, ((-0.02, -0.195, 1.27), (0, 1, 0), (0.7, 0, 0.7))))
+        }
+        twists = {s: f"lowerarm02.{s.upper()}" for s in "lr"}
+        super().__init__(root, rig, limbs, fingers, focus, floor, touches, twists)
 
         # What the toga goes around: the trunk, the legs and the left upper arm.
         arms = [
@@ -547,6 +572,12 @@ class RomanMan(Figure):
         waist = self.rig.pose.bones["root"].head
         return points[:, :3], waist, self.rig.pose.bones["upperarm01.L"].head
 
+    def apply(self, pose, frame) -> None:
+        pose = dict(pose)
+        for side in "lr":  # his toes can move, but the sandal does not bend with them
+            pose[f"toe_{side}.rx"] = max(-11.0, pose.get(f"toe_{side}.rx", 0.0))
+        super().apply(pose, frame)
+
     def look(self, face, frame) -> None:
         turn = Matrix.Rotation(math.radians(20 * face.get("look", 0.0)), 3, "Z")
         # The head has just been turned, so its matrix must be up to date.
@@ -708,7 +739,8 @@ class RomanSoldier(Figure):
         if not ready.is_file():
             _prepare_soldier(ready)
         root = put(None, name=name)
-        rig = next(thing for thing in _bring(ready) if thing.type == "ARMATURE")
+        parts = {thing.name.split(".")[0]: thing for thing in _bring(ready)}
+        rig = next(thing for thing in parts.values() if thing.type == "ARMATURE")
         rig.parent = root
         limbs = {
             "hips": ["pelvis"],
@@ -720,7 +752,7 @@ class RomanSoldier(Figure):
             limbs[f"upper_{s}"], limbs[f"fore_{s}"] = [f"upperarm_{s}"], [f"lowerarm_{s}"]
             limbs[f"hand_{s}"] = [f"hand_{s}"]
             limbs[f"thigh_{s}"], limbs[f"shin_{s}"] = [f"thigh_{s}"], [f"calf_{s}"]
-            limbs[f"foot_{s}"] = [f"foot_{s}"]
+            limbs[f"foot_{s}"], limbs[f"toe_{s}"] = [f"foot_{s}"], [f"ball_{s}"]
             kinds = ("thumb", "index", "middle", "ring", "pinky")
             fingers[s] = [[f"{kind}_0{part}_{s}" for part in (1, 2, 3)] for kind in kinds]
         head = rig.data.bones["head"].head_local
@@ -733,7 +765,32 @@ class RomanSoldier(Figure):
             "hand": ("hand_r", tuple(rig.data.bones["middle_01_r"].head_local)),
             "feet": ("", (0, -0.06, 0.15)),
         }
-        super().__init__(root, rig, limbs, fingers, focus)
+        boots, floor = _read(parts["Boots"].data, "co"), []
+        for s, mine in (("l", boots[:, 0] > 0), ("r", boots[:, 0] < 0)):
+            floor += _soles(boots[mine], f"foot_{s}", f"ball_{s}")
+            knee = rig.data.bones[f"calf_{s}"].head_local
+            floor.append((f"calf_{s}", knee + Vector((0, -0.06, 0))))
+        sword = _read(parts["Sword2_1"].data, "co")
+        # What is always under the tunic is left out, or a thigh would come through the cloth.
+        legs, hem = parts["New_legs"], _read(parts["Tunic_1"].data, "co")[:, 2].min()
+        shown = np.nonzero(_read(legs.data, "co")[:, 2] < hem + 0.09)[0].tolist()
+        legs.vertex_groups.new(name="below the tunic").add(shown, 1.0, "REPLACE")
+        cut = legs.modifiers.new("under the tunic", "MASK")
+        cut.vertex_group = "below the tunic"
+        high = sword[:, 2].max() - sword[:, 2]
+        hilt = sword[(high > 0.05) & (high < 0.11)].mean(0)  # where a hand holds it
+        knee = rig.data.bones["calf_l"].head_local
+        top = _read(parts["Armour_top"].data, "co")
+        heart = np.abs(top - (0.04, 0, 1.34)) < (0.03, 1, 0.03)
+        chest = (0.04, top[heart.all(1), 1].min() - 0.004, 1.34)
+        touches = {
+            "hilt": ("pelvis", hilt + (0.02, 0.012, 0.012), (-1, -0.5, -0.4), (-0.35, -1, -0.15)),
+            "chest": ("spine_03", chest, (0, 1, 0), (0.9, 0, 0.45)),
+            "knee_l": ("thigh_l", knee + Vector((0, -0.082, 0.045)), (0, 1, 0), (0, 0, -1)),
+        }
+        touches = {name: (bone, *map(Vector, where)) for name, (bone, *where) in touches.items()}
+        twists = {s: f"lowerarm_twist_01_{s}" for s in "lr"}
+        super().__init__(root, rig, limbs, fingers, focus, floor, touches, twists)
 
 
 MODELS = stylized.MODELS | {"roman_man": RomanMan, "roman_soldier": RomanSoldier}

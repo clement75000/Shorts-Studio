@@ -301,9 +301,9 @@ PLACES = {
         {"daylight": hall_daylight, "golden": hall_golden, "lamps": hall_lamps},
         {
             "curtain_rail": ((0.0, -0.09), FROM_CURTAIN),
-            "behind_curtain": ((0.0, 0.2), FROM_CURTAIN),
-            "before_curtain": ((0.0, -0.86), TO_CURTAIN),
-            "center": ((0.15, -1.95), TO_CURTAIN),
+            "behind_curtain": ((0.0, 0.24), FROM_CURTAIN),
+            "before_curtain": ((0.0, -0.74), TO_CURTAIN),
+            "center": ((0.10, -1.59), TO_CURTAIN),
             "column": ((-1.25, -4.3), TO_CURTAIN),
             "far_end": ((0.2, -8.8), TO_CURTAIN),
         },
