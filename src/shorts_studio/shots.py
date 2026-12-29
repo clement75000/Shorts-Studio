@@ -52,8 +52,8 @@ Rules:
 - For each member of the cast in a shot: the spot where it is, its action, what it faces ("camera",
   a spot of the place, or an id in the shot) and, only if it changes place, the spot it goes to;
   otherwise leave "goes_to" empty. Two of them never start at the same spot.
-- Things that belong to one spot of a place, such as a curtain, are in every shot of that place, even
-  when the camera does not look at them. Otherwise they would disappear.
+- Things that belong to one spot of a place, such as a curtain, are in every shot of that place,
+  even when the camera does not look at them. Otherwise they would disappear.
 - The camera's target is an id in the shot, or a spot of the place.
 - People and things stay where the last shot left them, unless time has passed.
 - Two shots in a row must not have the same place, framing, height and target.
