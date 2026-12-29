@@ -8,7 +8,7 @@ Read `docs/technical-plan.md` before designing or building anything. It holds th
 
 ## Status
 
-Early development. The code is in `src/shorts_studio` and the tests are in `tests`. The app starts but has no features yet. `tools/blender_test` is a separate test of the 3D look and speed that the owner runs on their computer.
+Early development. The code is in `src/shorts_studio` and the tests are in `tests`. The app starts but has no features yet. `steps.py` lists the pipeline's steps, `database.py` holds the tables, and `store.py` enforces the rules for moving from step to step. `tools/blender_test` is a separate test of the 3D look and speed that the owner runs on their computer.
 
 ## Commands
 
@@ -37,7 +37,7 @@ py -3.13 -m venv .venv
 - One shared pipeline. A concept is a plug-in with its own prompts, 3D kit, video template and scoring rules, and its `concept.toml` declares the steps it uses. The pipeline never contains concept-specific code.
 - Claude, voice, 3D engine and YouTube each sit behind a replaceable module. Only that module's adapter may call the outside tool.
 - Claude runs through `claude -p` on the owner's plan. Never use a paid API key, and never pass `--bare`, which ignores the plan login. Start it with an allowlisted environment and its own settings folder, as section 6 of the plan describes. Never claim the app prevents all paid usage: usage credits are an account setting it cannot control.
-- Every step saves its result and can be retried on its own. An interrupted upload becomes `unknown`: check the channel for the video before allowing a retry.
+- Every step saves its result and can be retried on its own. An interrupted upload becomes `unknown`: check the channel for the video before allowing a retry. Every change to a step goes through `store.py`; never change the tables directly.
 - The voice comes before the shot list, because it sets the shot lengths. The owner approves a low-resolution preview before the full render.
 - Voice: edge-tts for drafts only, Azure AI Speech on the free F0 tier for published videos. The code refuses a full render or a publication with a draft voice. Cache audio and count characters per month.
 - Keep all text in per-language files, never inside Blender scenes.
