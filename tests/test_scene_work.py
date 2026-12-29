@@ -50,6 +50,7 @@ class Engine(FakeEngine3D):
     def __init__(self, own_scenes_work: bool = True):
         super().__init__()
         self.used, self.own_scenes_work = [], own_scenes_work
+        self.said, self.attempt = [], Path()
 
     def frames_folder(self, shot, percent: int) -> Path:
         return Path(shot.name)
@@ -58,6 +59,7 @@ class Engine(FakeEngine3D):
         return ["blender.exe", "--plan", str(plan), "--code", shot.scene["code"]]
 
     def check(self, shot, folder: Path) -> None:
+        self.said.append(describe_progress(self.attempt))
         code = shot.scene["code"]
         if not code and not self.own_scenes_work:
             raise EngineError("soldier.zip is not in the assets folder")
@@ -81,6 +83,8 @@ class Studio:
 
     def run(self, claude, engine=None):
         self.engine = engine or Engine()
+        number = len(self.store.attempts(self.video, "preview")) + 1
+        self.engine.attempt = self.folder / f"videos/{self.video}/preview/{number}"
         modules = vars(fake_modules()) | {"claude": claude, "engine": self.engine}
         steps = {"preview": real_functions({CONCEPT.id: CONCEPT})["preview"]}
         Worker(self.store, steps, Modules(**modules), self.folder).run_next()
@@ -170,6 +174,11 @@ def test_the_work_goes_on_later(studio: Studio, reason) -> None:
     assert studio.engine.used == []
 
 
-def test_the_page_says_that_claude_is_working(tmp_path: Path) -> None:
-    (tmp_path / "progress.json").write_text('{"text": "Claude is working on the 3D scenes"}')
-    assert describe_progress(tmp_path) == "Claude is working on the 3D scenes"
+def test_the_page_says_what_is_going_on(studio: Studio) -> None:
+    studio.run(Artist("good = 1"))
+    assert studio.engine.said == [
+        "Checking shot 1 of 2 before Claude starts",
+        "Checking shot 2 of 2 before Claude starts",
+        "Checking Claude's work: shot 1 of 2",
+        "Checking Claude's work: shot 2 of 2",
+    ]

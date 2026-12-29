@@ -146,18 +146,20 @@ def _folder(job: Job) -> Path:
 
 def _work(job: Job, concept: Concept, folder: Path, prompt: str) -> str:
     engine, claude = job.modules.engine, job.modules.claude
-    for shot in shots_of(job, concept):  # Claude cannot repair the app's own scenes
+    own = shots_of(job, concept)
+    for number, shot in enumerate(own, 1):  # Claude cannot repair the app's own scenes
+        _say(job, f"Checking shot {number} of {len(own)} before Claude starts")
         engine.check(shot, folder / "checks" / shot.name)
     question, problem = prompt, None
     if (folder / PROBLEM).is_file():
         problem = (folder / PROBLEM).read_text(encoding="utf-8")
         question += f"\nYour last work stopped during the render. Repair it:\n{problem}\n"
-    progress = json.dumps({"text": "Claude is working on the 3D scenes"})
-    (job.folder / PROGRESS).write_text(progress, encoding="utf-8")
     for _ in range(ROUNDS):
+        _say(job, "Claude is working on the 3D scenes")
         answer = claude.work(folder, question, ANSWER)
         try:
-            for shot in shots_of(job, concept, folder / CODE):
+            for number, shot in enumerate(shots_of(job, concept, folder / CODE), 1):
+                _say(job, f"Checking Claude's work: shot {number} of {len(own)}")
                 engine.check(shot, folder / "checks" / shot.name)
             (folder / PROBLEM).unlink(missing_ok=True)
             return " ".join(str(answer["summary"]).split())
@@ -167,6 +169,11 @@ def _work(job: Job, concept: Concept, folder: Path, prompt: str) -> str:
             problem = error
             question = f"{prompt}\nYour last `{CODE}` does not run. Repair it:\n{error}\n"
     raise RuntimeError(f"the code still does not run. {problem}")
+
+
+def _say(job: Job, text: str) -> None:
+    """What the video's page shows while this work goes on."""
+    (job.folder / PROGRESS).write_text(json.dumps({"text": text}), encoding="utf-8")
 
 
 def _prompt(job: Job, concept: Concept, folder: Path) -> str:
