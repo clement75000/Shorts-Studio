@@ -3,13 +3,20 @@
 {% block page %}
 <div class="heading">
   <h1>Videos</h1>
-  {% if demo %}
-  <form method="post" action="/demo-video">
-    <input type="hidden" name="form_token" value="{{ form_token }}">
-    <button>Add a demo video</button>
-  </form>
-  {% endif %}
 </div>
+{% for problem in problems %}<p class="error">{{ problem }}</p>{% endfor %}
+{% if concepts %}
+<form method="post" action="/videos" class="new-video">
+  <input type="hidden" name="form_token" value="{{ form_token }}">
+  <label for="concept">Concept</label>
+  <select id="concept" name="concept">
+    {% for concept in concepts.values() %}<option value="{{ concept.id }}">{{ concept.name }}</option>{% endfor %}
+  </select>
+  <label for="theme">Theme</label>
+  <input id="theme" name="theme" required maxlength="{{ longest_theme }}" autocomplete="off" placeholder="ancient Rome">
+  <button class="main">Find stories</button>
+</form>
+{% endif %}
 {% if videos %}
 <ul class="videos">
   {% for video in videos %}
@@ -27,6 +34,6 @@
   {% endfor %}
 </ul>
 {% else %}
-<p class="empty">No videos yet. Creating real videos comes with the story finder. To try the dashboard now, stop the app and run <code>shorts-studio dashboard --demo</code>.</p>
+<p class="empty">No videos yet. Type a theme above, and Claude will suggest stories for you to choose from.</p>
 {% endif %}
 {% endblock %}

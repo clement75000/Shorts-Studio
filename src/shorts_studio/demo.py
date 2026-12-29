@@ -19,9 +19,25 @@ from shorts_studio.steps import STEPS
 from shorts_studio.store import NotAllowed, Store
 from shorts_studio.worker import Job, StepFunction, Worker
 
+
+def _idea(number: int, mark: int) -> dict[str, Any]:
+    question = "Is this a good pretend question?"
+    reason = "A pretend reason."
+    marks = {"name": "demo", "question": question, "weight": 1, "mark": mark, "reason": reason}
+    return {
+        "title": f"Pretend idea {number}",
+        "story": "This is not a real story. It shows how ideas will look.",
+        "opening": "A pretend first image.",
+        "end_point": "A pretend moment.",
+        "caution": "Nothing here is a fact.",
+        "score": mark * 10,
+        "marks": [marks],
+    }
+
+
 ANSWERS = {
     "market_study": {"topics": ["Demo topic"]},
-    "idea": {"ideas": [{"title": "Demo idea", "score": 7}]},
+    "idea": {"ideas": [_idea(1, 9), _idea(2, 7), _idea(3, 4)]},
     "fact_check": {"claims": []},
     "script": {"lines": [{"text": "This is a demo", "not_a_fact": True}]},
     "details": {
@@ -43,7 +59,7 @@ def demo_modules() -> Modules:
 
 
 def add_demo_video(store: Store, title: str = "Demo video") -> int:
-    return store.create_project("demo", title, [step.name for step in STEPS])
+    return store.create_project("demo", title, [step.name for step in STEPS], theme=title)
 
 
 def _ask_claude(job: Job) -> Any:
@@ -134,4 +150,5 @@ def run_demo(show: Callable[[str], None] = print) -> FakeYouTube:
 
 
 def _approve(store: Store, video: int, step: str) -> None:
-    store.approve(video, step, store.attempt_to_approve(video, step).id, "Demo")
+    choice = 0 if step == "idea" else None
+    store.approve(video, step, store.attempt_to_approve(video, step).id, "Demo", choice)

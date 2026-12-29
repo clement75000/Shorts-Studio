@@ -3,7 +3,7 @@ const page = document.getElementById("page");
 
 function isBusy() {
   const typed = [...page.querySelectorAll("input:not([type=hidden])")].some((i) => i.value);
-  const typing = document.activeElement?.tagName === "INPUT";
+  const typing = ["INPUT", "SELECT"].includes(document.activeElement?.tagName);
   const selecting = !document.getSelection().isCollapsed;
   return typed || typing || selecting || document.hidden;
 }

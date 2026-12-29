@@ -26,6 +26,7 @@ class Project:
     title: str
     language: str
     created_at: str
+    theme: str
 
 
 @dataclass(frozen=True)
@@ -116,6 +117,27 @@ class Store:
         ).fetchone()
         return row["note"] if row and not row["approved"] else None
 
+    def choices(self, project_id: int) -> dict[str, int]:
+        """What the owner chose in the latest result of each step that offers several."""
+        rows = self._db.execute(
+            "SELECT p.step, p.choice FROM approvals p WHERE p.project_id = ? AND p.approved"
+            " AND p.choice IS NOT NULL AND p.attempt_id = ("
+            " SELECT max(id) FROM attempts a WHERE a.project_id = p.project_id AND a.step = p.step"
+            ") ORDER BY p.id",
+            (project_id,),
+        )
+        return {row["step"]: row["choice"] for row in rows}
+
+    def chosen_titles(self, except_project: int) -> list[str]:
+        """The titles of the other videos whose story was chosen."""
+        rows = self._db.execute(
+            "SELECT title FROM projects WHERE id != ? AND id IN ("
+            " SELECT project_id FROM approvals WHERE step = 'idea' AND approved"
+            ") ORDER BY id",
+            (except_project,),
+        )
+        return [row["title"] for row in rows]
+
     def next_job(self, skip: Collection[str] = ()) -> tuple[int, str] | None:
         """The next step that can run without the owner, from the oldest video first.
 
@@ -134,12 +156,15 @@ class Store:
 
     # --- Working ---
 
-    def create_project(self, concept: str, title: str, steps: Sequence[str], language="en") -> int:
+    def create_project(
+        self, concept: str, title: str, steps: Sequence[str], theme: str = "", language: str = "en"
+    ) -> int:
         check_steps(steps)
         with transaction(self._db):
             project_id = self._db.execute(
-                "INSERT INTO projects (concept, title, language, created_at) VALUES (?, ?, ?, ?)",
-                (concept, title, language, _now()),
+                "INSERT INTO projects (concept, title, theme, language, created_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (concept, title, theme, language, _now()),
             ).lastrowid
             self._db.executemany(
                 "INSERT INTO steps (project_id, name, position) VALUES (?, ?, ?)",
@@ -224,13 +249,27 @@ class Store:
 
     # --- Decisions ---
 
-    def approve(self, project_id: int, step: str, attempt_id: int, note: str = "") -> None:
+    def approve(
+        self,
+        project_id: int,
+        step: str,
+        attempt_id: int,
+        note: str = "",
+        choice: int | None = None,
+        new_title: str | None = None,
+    ) -> None:
         """Approves the exact attempt that the owner looked at.
+
+        `choice` is the position of the chosen item, for a step that offers several.
 
         For publishing, that is the attempt of the step before it, such as the final approval.
         """
         with transaction(self._db):
-            self._decide(project_id, step, attempt_id, True, note)
+            self._decide(project_id, step, attempt_id, True, note, choice)
+            if new_title:
+                self._db.execute(
+                    "UPDATE projects SET title = ? WHERE id = ?", (new_title, project_id)
+                )
             if STEP_BY_NAME[step].approval is Approval.BEFORE:
                 self._set_step(project_id, step, "waiting")  # it may start now
             else:
@@ -327,7 +366,13 @@ class Store:
         return attempts[-1] if attempts else None
 
     def _decide(
-        self, project_id: int, step: str, attempt_id: int, approved: bool, note: str
+        self,
+        project_id: int,
+        step: str,
+        attempt_id: int,
+        approved: bool,
+        note: str,
+        choice: int | None = None,
     ) -> None:
         status = self.step(project_id, step)
         before = STEP_BY_NAME[step].approval is Approval.BEFORE
@@ -346,9 +391,10 @@ class Store:
         if latest is None or latest.id != attempt_id:
             raise NotAllowed("This is not the latest version. Reload the page and look again")
         self._db.execute(
-            "INSERT INTO approvals (project_id, step, attempt_id, approved, note, decided_at)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (project_id, step, attempt_id, int(approved), note, _now()),
+            "INSERT INTO approvals"
+            " (project_id, step, attempt_id, approved, note, choice, decided_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (project_id, step, attempt_id, int(approved), note, choice, _now()),
         )
 
     # --- Small helpers, always called inside a transaction ---
