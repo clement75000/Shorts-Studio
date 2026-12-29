@@ -68,9 +68,10 @@ def worker_thread(
         yield thread
     finally:
         stop.set()
-        # A render can take hours. It stops now, and goes on at the next start.
-        if close := getattr(modules.engine, "stop", None):
-            close()
+        # A render or Claude's 3D work can take hours. It stops now, and goes on at the next start.
+        for tool in (modules.engine, modules.claude):
+            if close := getattr(tool, "stop", None):
+                close()
         if thread.is_alive():
             print("Finishing the current step. Press Ctrl+C again to stop at once.")
             while thread.is_alive():

@@ -1,6 +1,11 @@
 {% macro show_preview(preview, address) %}
 <video controls playsinline preload="metadata" src="{{ address }}"></video>
 <p>{{ "%.1f"|format(preview.seconds) }} seconds, {{ preview.frames }} pictures, made in {{ preview.minutes }} minutes.{% if preview.vram_peak %} The graphics card used at most {{ "{:,}".format(preview.vram_peak) }} MiB.{% endif %}</p>
+{% if preview.scene and preview.scene.code %}
+<p>Claude worked on the 3D scenes: {{ preview.scene.summary }}</p>
+{% elif preview.scene %}
+<p>These are the app's own scenes, because Claude's 3D work could not be used: {{ preview.scene.problem }}</p>
+{% endif %}
 {% if preview.mistakes %}
 <p>The automatic check found mistakes. Look at these moments before you approve:</p>
 <ul>{% for mistake in preview.mistakes %}<li>{{ mistake }}</li>{% endfor %}</ul>

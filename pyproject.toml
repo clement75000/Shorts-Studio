@@ -43,6 +43,7 @@ filterwarnings = ["error"]
 
 [tool.ruff]
 line-length = 100
+extend-exclude = [".claude/skills"] # exact copies of someone else's code
 
 [tool.ruff.per-file-target-version]
 # Blender runs these scripts with its own Python, which is 3.13
