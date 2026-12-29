@@ -126,7 +126,7 @@ def _writing_prompt(job: Job, concept: Concept, story, facts, limits) -> str:
         RULES,
         f"- Write 4 to {MOST_LINES} lines, with {limits[0]} to {limits[1]} spoken words in all.\n",
         "FACTS",
-        _show_facts(facts),
+        show_facts(facts),
     ]
     parts.append(for_prompt(job.lessons))
     if job.feedback:
@@ -140,7 +140,7 @@ def _writing_prompt(job: Job, concept: Concept, story, facts, limits) -> str:
 
 
 def _review(job: Job, note: str, lines: Sequence[Mapping[str, Any]], facts) -> dict[int, str]:
-    prompt = "\n".join([REVIEW, "FACTS", _show_facts(facts), "SCRIPT", _show(lines, note)])
+    prompt = "\n".join([REVIEW, "FACTS", show_facts(facts), "SCRIPT", _show(lines, note)])
     problem = fields({"line": {"type": "integer"}, "problem": TEXT})
     answer = job.modules.claude.ask(prompt, fields({"problems": list_of(problem)}))
     try:
@@ -162,7 +162,7 @@ def _script_schema() -> dict[str, Any]:
     return fields({"source_note": TEXT, "lines": list_of(line)})
 
 
-def _show_facts(facts: Mapping[int, Mapping[str, Any]]) -> str:
+def show_facts(facts: Mapping[int, Mapping[str, Any]]) -> str:
     shown = []
     for number, fact in facts.items():
         shown.append(f"{number}. {fact['text']}")
@@ -218,11 +218,11 @@ def find_problems(
     if not limits[0] <= total <= limits[1]:
         problems.append(f"The script has {total} spoken words; write {limits[0]} to {limits[1]}.")
     for number, line in enumerate(lines, 1):
-        problems += [f"Line {number} {problem}" for problem in _line_problems(line, facts, note)]
+        problems += [f"Line {number} {problem}" for problem in line_problems(line, facts, note)]
     return problems
 
 
-def _line_problems(
+def line_problems(
     line: Mapping[str, Any], facts: Mapping[int, Mapping[str, Any]], note: str
 ) -> list[str]:
     if not line["spoken"] and not line["on_screen"]:

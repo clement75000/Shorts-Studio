@@ -123,6 +123,8 @@ audio { width: 100%; max-width: 40rem; }
 .pictures { list-style: none; margin: 0; padding: 0; max-width: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: 0.5rem; }
 .pictures img { display: block; width: 100%; height: auto; border-radius: 0.25rem; }
 
+.description { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; max-height: none; }
+
 /* Steps */
 .list-title { margin-bottom: 0.5rem; }
 .steps { list-style: none; margin: 0; padding: 0; background: var(--sheet); }

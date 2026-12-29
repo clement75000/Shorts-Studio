@@ -38,6 +38,12 @@ fall_to_knees = "Drops to the knees, hands raised"
 
 [models.roman_soldier]
 description = "A Roman soldier in armor, with a red cloak and a helmet; the sword stays in its sheath"
+[models.roman_soldier.credits]
+# Its licence asks for this in the description of every video that shows it.
+realistic = """
+"Rigged for UE4 - Roman - free" by Andy Woodhead \
+(https://sketchfab.com/3d-models/rigged-for-ue4-roman-free-a488272c15cc4aa5898c28e5141e939d), \
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), modified"""
 [models.roman_soldier.actions]
 stand = "Stands and breathes"
 walk = "Walks from one spot to another"

@@ -43,7 +43,7 @@ StepFunction = Callable[[Job], Any]
 
 
 # The preview shows the shots, so what the owner says about it is for the shot list.
-FEEDBACK_FROM = {"shot_list": "preview"}
+FEEDBACK_FROM = {"shot_list": "preview", "details": "final_approval"}
 LEARNING = "lessons"
 
 
