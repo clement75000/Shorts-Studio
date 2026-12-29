@@ -273,10 +273,15 @@ The names go inside each request. Azure's separate lexicon file is avoided becau
 
 **Voice comparison**
 
-`shorts-studio voice compare` reads the newest script with every voice. In phase 2 the owner listens to the same script in the standard voice and in `en-us-ava:DragonHDOmniLatestNeural`, and compares naturalness, Latin names, word timings and characters used. Two points to know first:
+`shorts-studio voice compare` reads the newest script with every voice. On 29 December 2026 the owner compared them on "The Emperor Behind the Curtain" and **chose the standard voice**:
 
-- Azure's price page lists only "Neural" for the free tier. **Whether Omni works on F0 is not confirmed.** If it does not, the comparison stops there and the owner decides; the app does not switch tier.
-- Omni can say the same text slightly differently each time, so the approved audio file is kept and reused.
+| Voice | Length | Characters | Word timings |
+|---|---|---|---|
+| Draft, edge-tts | 32.0 s | 469 | Match the script |
+| Azure standard, `en-US-AvaMultilingualNeural` | 32.2 s | 469 | Match the script |
+| Azure Omni, `en-us-ava:DragonHDOmniLatestNeural` | 33.6 s | 469 | Match the script |
+
+Omni answered on the F0 tier, although Azure's price page lists only "Neural" for it, so this could change. It can also say the same text slightly differently each time.
 
 ### YouTube
 
@@ -391,7 +396,7 @@ EEVEE stays the default. The full report is a comment on [pull request 4](https:
 
 1. Script, with every line linked or marked, and its approval page
 2. Voice module: edge-tts, cache, character count and pronunciation list
-3. Azure voice and the comparison
+3. Azure voice and the comparison: standard voice chosen
 4. Shot list with lengths taken from the voice
 5. Small Roman kit
 6. Blender module, low-resolution preview and its approval
