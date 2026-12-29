@@ -6,6 +6,8 @@ Status: approved on 29 December 2026. Outside facts were checked on 29 December 
 
 One app that takes a video from idea to published Short, then uses the results to choose better ideas. The owner approves the important moments in a web dashboard; the app does the rest.
 
+**The app is as autonomous as possible** (owner's decision, 29 December 2026). A step that needs the owner's hands, and not only their approval, is a gap to close.
+
 Videos are in English first. Text is kept separate from the 3D scenes so translations can be added later.
 
 Not in scope for now: several users, a hosted version, translations, other platforms than YouTube.
@@ -410,6 +412,17 @@ EEVEE stays the default. The full report is a comment on [pull request 4](https:
 9. Publishing details and final approval
 
 **Finished when:** a 15 to 35 second Pompeii video at 1080 × 1920, with the Azure voice and its publishing details, is ready for approval.
+
+### Phase 2b: the app makes its own 3D parts
+
+Right after the first finished video, because that video shows what is really needed. The shot list already says what is missing from the kit. The app then fills the gap, and the owner approves each new part once:
+
+1. **People** from a description: MakeHuman bodies with an age, a sex and a face, dressed from a shared wardrobe.
+2. **Objects and places** from a recipe: Claude lists simple shapes, sizes and materials as data, and the app builds them. Claude never writes code that runs in Blender.
+3. **A check** of each part with a test picture, before the owner sees it.
+4. **Stories** that need few new parts score better.
+
+Very detailed models may still need a download by the owner. **Not tested:** how good the parts made this way look.
 
 ### Phase 3: YouTube
 

@@ -153,12 +153,14 @@ def fall_to_knees(t: float, seconds: float) -> Pose:
     down = ease(t / min(0.7, seconds * 0.5)) if seconds else 1
     hands = ease((t - 0.25) / min(0.7, seconds * 0.5)) if seconds else 1
     raised = {
-        "upper_l.rx": -104 + 2 * shiver(t, 1),
-        "upper_r.rx": -104 + 2 * shiver(t, 2),
+        "upper_l.rx": -72 + 2 * shiver(t, 1),
+        "upper_r.rx": -72 + 2 * shiver(t, 2),
         "upper_l.ry": -20,
         "upper_r.ry": 20,
-        "fore_l.rx": -62,
-        "fore_r.rx": -62,
+        "upper_l.rz": 26,
+        "upper_r.rz": -26,
+        "fore_l.rx": -66,
+        "fore_r.rx": -66,
         "spine.rx": 6 + shiver(t),
         "head.rx": -20,
         "grip_l.rx": 4,
@@ -172,7 +174,7 @@ def fall_to_knees(t: float, seconds: float) -> Pose:
 
 def notice(t: float, seconds: float) -> Pose:
     down = ease((t - 0.25) / min(0.6, seconds * 0.4))
-    look = {"head.rx": 22 * down, "spine.rx": 7 * down, "face.stern": 1, "face.down": down}
+    look = {"head.rx": 11 * down, "spine.rx": 7 * down, "face.stern": 1, "face.down": down}
     return breathe(t, seconds) | look
 
 
@@ -227,9 +229,9 @@ def kneel(t: float, seconds: float) -> Pose:
     honor = {
         "spine.rx": 12,
         "head.rx": 20,
-        "upper_r.rx": -34,
+        "upper_r.rx": -14,
         "upper_r.ry": 2,
-        "fore_r.rx": -112,
+        "fore_r.rx": -98,
         "fore_r.rz": 50,
         "grip_r.rx": 62,
         "upper_l.rx": -30,

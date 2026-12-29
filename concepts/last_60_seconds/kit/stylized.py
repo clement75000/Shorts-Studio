@@ -1,13 +1,13 @@
-"""The people and things of the Roman kit. Runs inside Blender.
+"""The people and things of the Roman kit, in the stylized look. Runs inside Blender.
 
 They are toys, not reconstructions: big heads, round shapes, a few clear details. Each model is a
 tree of joints that `moves.py` turns. Sizes are in meters, and models look toward -Y.
 """
 
 import math
-from dataclasses import dataclass, field
 
 import bpy
+from actors import Actor
 from mathutils import Matrix, Vector
 from moves import RADIUS, THIGH
 from shapes import Shape, lamp, put, surface
@@ -15,15 +15,6 @@ from shapes import Shape, lamp, put, surface
 HIPS = 0.80
 SHIN = 0.36
 SHOULDERS = 0.50  # above the hips
-
-
-@dataclass
-class Actor:
-    root: bpy.types.Object
-    joints: dict[str, bpy.types.Object]
-    size: float  # height, in meters
-    # Where the camera can look: the joint, and a point in it.
-    focus: dict[str, tuple[str, tuple[float, float, float]]] = field(default_factory=dict)
 
 
 def colors() -> dict[str, bpy.types.Material]:
@@ -270,7 +261,7 @@ def roman_man(name: str) -> Actor:
         _arm(joints["spine"], side, letter, c, "toga" if side > 0 else "tunic", joints)
         _leg(joints["hips"], side, letter, c, False, joints)
     joints["root"] = root
-    return Actor(root, joints, 1.75, _person_focus())
+    return Actor(root, joints, 1.75, _person_focus(), show_face)
 
 
 def _oval(rx: float, ry: float, z: float, count: int):
@@ -423,7 +414,7 @@ def roman_soldier(name: str) -> Actor:
         _arm(joints["spine"], side, letter, c, "red_cloth", joints)
         _leg(joints["hips"], side, letter, c, True, joints)
     joints["root"] = root
-    return Actor(root, joints, 1.95, _person_focus())
+    return Actor(root, joints, 1.95, _person_focus(), show_face)
 
 
 # --- Things -----------------------------------------------------------------------------------
@@ -619,8 +610,6 @@ def show_face(actor: Actor, pose: dict[str, float]) -> dict[str, float]:
     """Turns a feeling into movements of the brows, the eyes and the mouth."""
     afraid, stern = pose.pop("face.afraid", 0.0), pose.pop("face.stern", 0.0)
     look, down = pose.pop("face.look", 0.0), pose.pop("face.down", 0.0)
-    if "mouth" not in actor.joints:
-        return pose
     made = dict(pose)
     for name, side in (("l", 1), ("r", -1)):
         made[f"brow_{name}.ry"] = side * (20 * afraid - 17 * stern)

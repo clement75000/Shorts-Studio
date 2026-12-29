@@ -1,12 +1,15 @@
 """Builds one shot of a shot list, and renders it. Runs inside Blender.
 
 It knows cameras and time, but nothing about a concept: the places, models and movements come from
-the concept's kit folder, which has `places.py`, `models.py` and `moves.py`.
+the concept's kit folder, which has `places.py`, `moves.py`, and one file per look, such as
+`realistic.py`.
 
-    blender --background --python stage.py -- --plan shots.json --shot shot-01 --kit KIT --out DIR
+    blender --background --python stage.py -- --plan shots.json --shot shot-01 \\
+        --kit KIT --ready DIR --out DIR
 """
 
 import argparse
+import importlib
 import json
 import math
 import sys
@@ -16,6 +19,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 FPS = 24
+STYLES = ("stylized", "realistic")
 SENSOR = 36.0  # millimeters, along the height of the picture
 LENS = 50.0
 VIEW = SENSOR / LENS  # height seen at one meter
@@ -30,13 +34,14 @@ SIDES = (22, -22, 38, -38, 8, -8, 55, -55, 72, -72, 90, -90, 108, -108, 130, -13
 
 
 class Stage:
-    def __init__(self, plan: dict, shot: dict, kit: Path):
+    def __init__(self, plan: dict, shot: dict, kit: Path, style: str, assets: Path, ready: Path):
         sys.path[:0] = [str(kit), str(Path(__file__).parent)]
-        import models
         import moves
         import places
 
-        self.models, self.moves = models, moves
+        look = importlib.import_module(style)  # the look of the people and things
+        look.ASSETS, look.READY = assets, ready
+        self.moves = moves
         self.shot = shot
         self.frames = shot["frames"]
         self.seconds = self.frames / FPS
@@ -58,8 +63,12 @@ class Stage:
                 if member["id"] == name
             ]
             self.before[name] = moves.last_state(earlier)
-            self.actors[name] = models.MODELS[kinds[name]](name)
+            self.actors[name] = look.MODELS[kinds[name]](name)
             self.actors[name].root["cast"] = name
+        camera = shot["camera"]
+        # Seen from above, only hair would show: the head tilts back a little.
+        above = camera["height"] == "high" and camera["framing"] == "close"
+        self.looks_up = {camera["target"]} if above else set()
         self.turn = dict.fromkeys(self.members, 0.0)  # extra turn toward the camera
 
     # --- People and things ---
@@ -105,46 +114,15 @@ class Stage:
             self.kinds[name], member["action"], t, self.seconds, self.before[name], far
         )
         pose = dict(pose)
-        if self.turn[name] and "head" in actor.joints:
+        if self.turn[name] and actor.is_person:
             turned = pose.get("head.rz", 0) * 0.6 + self.turn[name] * 0.25
             pose["head.rz"] = max(-48.0, min(48.0, turned))
-        self._apply(actor, self.models.show_face(actor, pose), frame)
+        if name in self.looks_up:
+            pose["head.rx"] = pose.get("head.rx", 0) - 24
+        actor.apply(pose, frame)
         if frame is not None:
             actor.root.keyframe_insert("location", frame=frame)
             actor.root.keyframe_insert("rotation_euler", frame=frame)
-
-    def _apply(self, actor, pose: dict[str, float], frame: int | None) -> None:
-        for joint in actor.joints.values():
-            if "rest" not in joint:
-                joint["rest"] = tuple(joint.location)
-        changes: dict[str, dict[str, float]] = {}
-        for channel, value in pose.items():
-            name, what = channel.split(".")
-            changes.setdefault(name, {})[what] = value
-        for name, change in changes.items():
-            joint = actor.joints[name]
-            rest = joint["rest"]
-            turns = (change.pop("rx", 0.0), change.pop("ry", 0.0), change.pop("rz", 0.0))
-            joint.location = [
-                r + change.pop(d, 0.0) for r, d in zip(rest, ("dx", "dy", "dz"), strict=True)
-            ]
-            joint.rotation_euler = [math.radians(turn) for turn in turns]
-            small = 1 - change.pop("small", 0.0)
-            joint.scale = [change.pop(s, 1.0) * small for s in ("sx", "sy", "sz")]
-            for key, value in change.items():
-                block = joint.data.shape_keys.key_blocks[key]
-                block.value = value
-                if frame is not None:
-                    block.keyframe_insert("value", frame=frame)
-            for child in joint.children:
-                if child.type == "LIGHT":
-                    child.data["full"] = child.data.get("full", child.data.energy)
-                    child.data.energy = child.data["full"] * small**1.5
-                    if frame is not None:
-                        child.data.keyframe_insert("energy", frame=frame)
-            if frame is not None:
-                for path in ("location", "rotation_euler", "scale"):
-                    joint.keyframe_insert(path, frame=frame)
 
     def animate(self) -> None:
         for frame in range(1, self.frames + 1):
@@ -153,7 +131,7 @@ class Stage:
 
     # --- Camera ---
 
-    def focus(self, t: float) -> Vector:
+    def focus(self, t: float, with_cloth: bool = False) -> Vector:
         """The point at which the camera looks."""
         camera = self.shot["camera"]
         target, framing = camera["target"], camera["framing"]
@@ -163,6 +141,10 @@ class Stage:
         for name in self.members:
             self.set_pose(name, t)
         bpy.context.view_layer.update()
+        if with_cloth:
+            for actor in self.actors.values():
+                actor.before_render()
+            bpy.context.view_layer.update()
         actor = self.actors[target]
         part = PARTS[framing]
         if framing == "detail":
@@ -170,14 +152,15 @@ class Stage:
                 part = "feet"
             elif self.members[target]["action"] in HAND_ACTIONS:
                 part = "hand"
-        joint, point = actor.focus[part]
-        spot = actor.joints[joint].matrix_world @ Vector(point)
+        spot = actor.point(part)
         partner = self.partner()
-        return spot.lerp(self.body(partner), 0.5) if partner else spot
+        spot = spot.lerp(self.body(partner), 0.5) if partner else spot
+        if camera["height"] == "floor" and framing != "detail":
+            spot.z += HEIGHTS[framing] * 0.2  # less floor in the picture
+        return spot
 
     def body(self, name: str) -> Vector:
-        joint, point = self.actors[name].focus["body"]
-        return self.actors[name].joints[joint].matrix_world @ Vector(point)
+        return self.actors[name].point("body")
 
     def partner(self) -> str | None:
         """Someone or something in front of the target, that belongs in a medium picture too."""
@@ -197,10 +180,12 @@ class Stage:
         """Chooses the side with the best view: the target visible, and seen from the front."""
         camera = self.shot["camera"]
         target = camera["target"]
-        height = HEIGHTS[camera["framing"]] * (1.3 if self.partner() else 1.0)
+        height = HEIGHTS[camera["framing"]] * (1.25 if self.partner() else 1.0)
+        if target in self.actors and camera["framing"] == "close":
+            height *= getattr(self.actors[target], "close", 1.0)
         distance = height / VIEW
         middle = self.seconds * 0.5
-        focus = self.focus(middle)
+        focus = self.focus(middle, with_cloth=True)
         look = (
             self.facing(target) if target in self.members else Vector((*self.spots[target][1], 0))
         )
@@ -240,7 +225,7 @@ class Stage:
             pair = [self.body(target), self.body(partner)]
             apart = abs((pair[0] - pair[1]).dot(across)) / (pair[0] - pair[1]).length
             seen = [not self._hit(eye, point, own) for point in pair]
-            return 0.5 * sum(seen) - 0.9 * abs(apart - 0.8)
+            return 0.5 * sum(seen) - 0.9 * abs(apart - 0.65)
         return sum(not self._hit(eye, point, own) for point in points) / len(points)
 
     def _hit(self, start: Vector, end: Vector, ignored: set[str]) -> bool:
@@ -268,7 +253,7 @@ class Stage:
         camera = self.shot["camera"]
         offset, side = self.aim()
         target = camera["target"]
-        if target in self.members and abs(side) > 45 and "head" in self.actors[target].joints:
+        if target in self.members and abs(side) > 45 and self.actors[target].is_person:
             # An actor turns a little so that the audience sees the face.
             self.turn[target] = side
         data = bpy.data.cameras.new("camera")
@@ -331,6 +316,9 @@ def main() -> None:
     parser.add_argument("--plan", type=Path, required=True, help="the shot list, as JSON")
     parser.add_argument("--shot", required=True, help="such as shot-01")
     parser.add_argument("--kit", type=Path, required=True)
+    parser.add_argument("--style", choices=STYLES, default="realistic")
+    parser.add_argument("--assets", type=Path, default=Path("assets"), help="downloaded models")
+    parser.add_argument("--ready", type=Path, required=True, help="where prepared models are kept")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--frames", type=int, nargs="+", help="only these; all if left out")
     parser.add_argument("--engine", choices=("eevee", "cycles"), default="eevee")
@@ -341,7 +329,14 @@ def main() -> None:
     plan = json.loads(options.plan.read_text(encoding="utf-8"))
     shot = next(shot for shot in plan["shots"] if shot["name"] == options.shot)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    stage = Stage(plan, shot, options.kit.resolve())
+    stage = Stage(
+        plan,
+        shot,
+        options.kit.resolve(),
+        options.style,
+        options.assets.resolve(),
+        options.ready.resolve(),
+    )
     stage.film()
     stage.animate()
     set_render(options.engine, 1080, 1920, options.percent, options.samples)
@@ -350,6 +345,8 @@ def main() -> None:
     options.out.mkdir(parents=True, exist_ok=True)
     for frame in options.frames or range(1, shot["frames"] + 1):
         scene.frame_set(frame)
+        for actor in stage.actors.values():
+            actor.before_render()
         scene.render.filepath = str(options.out / f"frame_{frame:04}.png")
         bpy.ops.render.render(write_still=True)
 

@@ -41,7 +41,7 @@ def keys(node: ast.Dict) -> set[str]:
 
 
 def test_every_model_and_action_is_built():
-    assert keys(table("models.py", "MODELS")) == set(KIT.models)
+    assert keys(table("stylized.py", "MODELS")) == set(KIT.models)
     assert {name: set(actions) for name, actions in moves.POSES.items()} == {
         name: set(model.actions) for name, model in KIT.models.items()
     }
