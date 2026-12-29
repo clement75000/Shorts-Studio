@@ -12,6 +12,7 @@ from shorts_studio.narration import narrate
 from shorts_studio.pages import WebPages
 from shorts_studio.paths import PRONUNCIATIONS
 from shorts_studio.script import write_script
+from shorts_studio.shots import plan_shots
 from shorts_studio.stories import find_stories, use_theme
 from shorts_studio.voices import ChosenVoice
 from shorts_studio.worker import Job, StepFunction
@@ -50,4 +51,5 @@ def real_functions(concepts: Mapping[str, Concept]) -> dict[str, StepFunction]:
         "fact_check": lambda job: check_facts(job, concept_of(job)),
         "script": lambda job: write_script(job, concept_of(job)),
         "voice": lambda job: narrate(job, concept_of(job), PRONUNCIATIONS),
+        "shot_list": lambda job: plan_shots(job, concept_of(job)),
     }

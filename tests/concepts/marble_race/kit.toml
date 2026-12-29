@@ -1,0 +1,13 @@
+[lights]
+studio = "Even white light"
+
+[places.track]
+description = "A wooden track"
+[places.track.spots]
+start = "The top"
+finish = "The bottom"
+
+[models.marble]
+description = "A glass marble"
+[models.marble.actions]
+roll = "Rolls down"

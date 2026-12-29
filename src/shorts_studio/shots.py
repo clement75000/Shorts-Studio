@@ -1,0 +1,362 @@
+"""Plans the shots: what the viewer sees while the voice speaks.
+
+Claude chooses from the concept's kit, the code checks every name, and the lengths come from the
+recorded voice.
+"""
+
+import json
+import re
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from shorts_studio.concepts import Concept
+from shorts_studio.kit import Kit
+from shorts_studio.modules import FRAMES_PER_SECOND
+from shorts_studio.schemas import TEXT, fields, list_of, one_of
+from shorts_studio.worker import Job
+
+DRAFTS = 3
+MOST_SHOTS = 14
+MOST_MODELS = 6  # in one shot, for the graphics card
+SHORTEST, LONGEST = 1.0, 6.0  # seconds
+ENDING = 1.0  # seconds that the last picture stays after the voice, if the concept has room
+
+FRAMINGS = {
+    "detail": "one small thing fills the picture, such as feet or a hand",
+    "close": "a head and shoulders",
+    "medium": "a person down to the knees, or two people",
+    "wide": "the whole place, people are small",
+}
+HEIGHTS = {"floor": "just above the floor", "eye": "at eye level", "high": "looking down"}
+MOVES = {
+    "still": "does not move",
+    "push_in": "comes slowly closer",
+    "pull_back": "goes slowly away, revealing more",
+    "slide": "moves slowly sideways",
+    "rise": "goes slowly up",
+    "follow": "moves with the target",
+}
+
+RULES = f"""
+Rules:
+
+- Use only the names of the kit below. If the story really needs something else, use the closest
+  thing in the kit, and describe what you missed in "missing". Leave it empty if nothing is.
+- "cast" gives each person or thing a short id, such as "claudius", used in all shots. Two people
+  may use the same model.
+- A shot starts at a word of the narration and lasts until the next shot starts. Give the line and
+  the number of the word. The first shot starts at the first word of the first line. A shot may
+  cover several lines, and a long line may have two shots.
+- Each shot lasts {SHORTEST:.0f} to {LONGEST:.0f} seconds; the time of each word is given. At most
+  {MOST_SHOTS} shots, and at most {MOST_MODELS} members of the cast in each.
+- For each member of the cast in a shot: the spot where it is, its action, what it faces ("camera",
+  a spot of the place, or an id in the shot) and, only if it changes place, the spot it goes to;
+  otherwise leave "goes_to" empty. Two of them never start at the same spot.
+- The camera's target is an id in the shot, or a spot of the place.
+- People and things stay where the last shot left them, unless time has passed.
+- Two shots in a row must not have the same place, framing, height and target.
+- Show nothing that the facts contradict. Never show wounds, blood, bodies or killing.
+- "what" says in one plain sentence what the viewer sees. It never appears in the video.
+"""
+
+
+class BadShots(Exception):
+    """Claude did not manage to follow the rules. Another try usually works."""
+
+
+def plan_shots(job: Job, concept: Concept) -> Any:
+    if "voice" not in job.results:
+        raise NotImplementedError("Shots for a concept without a voice are not built yet")
+    voice = job.results["voice"]
+    lines = words_by_line(voice["words"])
+    length = min(max(concept.longest, voice["seconds"]), voice["seconds"] + ENDING)
+    base = _prompt(job, concept, lines)
+    prompt, problems = base, []
+    for _ in range(DRAFTS):
+        plan = _read(job.modules.claude.ask(prompt, _schema(concept.kit, list(lines))))
+        problems = find_problems(plan, concept.kit, lines, length)
+        if not problems:
+            return _result(plan, lines, length)
+        prompt = "\n".join(
+            [
+                base,
+                "Your last plan:",
+                json.dumps(plan),
+                "",
+                "Correct these problems:",
+                *(f"- {problem}" for problem in problems),
+            ]
+        )
+    raise BadShots(f"The shot list still breaks a rule. {problems[0]} Try again")
+
+
+# --- Lengths ----------------------------------------------------------------------------------
+
+
+def words_by_line(words: Sequence[Mapping[str, Any]]) -> dict[str, list[Mapping[str, Any]]]:
+    lines: dict[str, list[Mapping[str, Any]]] = {}
+    for word in words:
+        lines.setdefault(word["line"], []).append(word)
+    return lines
+
+
+def cut_frames(
+    starts: Sequence[tuple[str, int]], lines: Mapping[str, Sequence[Mapping[str, Any]]], length
+) -> list[int]:
+    """The frame where each shot starts, then the frame where the video ends.
+
+    Cuts fall in the middle of the silence before a word. Counting in whole frames keeps the
+    pictures and the voice together until the end.
+    """
+    words = [word for line in lines.values() for word in line]
+    first = {line: sum(len(x) for x in list(lines.values())[:i]) for i, line in enumerate(lines)}
+    cuts = [0]
+    for line, word in starts[1:]:
+        index = first[line] + word - 1
+        cuts.append(_frame((words[index - 1]["end"] + words[index]["start"]) / 2))
+    return [*cuts, _frame(length)]
+
+
+def _frame(seconds: float) -> int:
+    return round(seconds * FRAMES_PER_SECOND)
+
+
+# --- The question to Claude -------------------------------------------------------------------
+
+
+def _prompt(job: Job, concept: Concept, lines) -> str:
+    story = job.results["idea"]["ideas"][job.choices["idea"]]
+    script = job.results["script"]
+    narration = []
+    for line, words in lines.items():
+        shown = " ".join(f"{i}:{w['text']}({w['start']:.1f})" for i, w in enumerate(words, 1))
+        narration.append(f"{line}, {words[0]['start']:.1f} to {words[-1]['end']:.1f} s: {shown}")
+    facts = [f"- {fact['text']}" for fact in script["facts"].values()]
+    parts = [
+        concept.prompt(
+            "shot_list", title=story["title"], end_point=story["end_point"], look=concept.look
+        ),
+        RULES,
+        "KIT",
+        _show_kit(concept.kit),
+        "FACTS",
+        *facts,
+        "",
+        "NARRATION, with the number and the start time of each word",
+        *narration,
+        f"The voice ends at {job.results['voice']['seconds']:.1f} s.",
+        "",
+    ]
+    if job.feedback:
+        parts.append(f"The owner asked for:\n{job.feedback}\n")
+    return "\n".join(parts)
+
+
+def _show_kit(kit: Kit) -> str:
+    shown = ["Lights:", *_show_names(kit.lights)]
+    for name, place in kit.places.items():
+        shown += [f"Place {name}: {place.description}. Spots:", *_show_names(place.spots)]
+    for name, model in kit.models.items():
+        only = f" Only at: {', '.join(model.only_at)}." if model.only_at else ""
+        shown += [f"Model {name}: {model.description}.{only} Actions:", *_show_names(model.actions)]
+    for title, names in (("framing", FRAMINGS), ("height", HEIGHTS), ("move", MOVES)):
+        shown += [f"Camera {title}:", *_show_names(names)]
+    return "\n".join(shown) + "\n"
+
+
+def _show_names(names: Mapping[str, str]) -> list[str]:
+    return [f"  {name}: {meaning}" for name, meaning in names.items()]
+
+
+def _schema(kit: Kit, lines: Sequence[str]) -> dict[str, Any]:
+    spots = sorted({spot for place in kit.places.values() for spot in place.spots})
+    actions = sorted({action for model in kit.models.values() for action in model.actions})
+    member = {"id": TEXT, "spot": one_of(spots), "action": one_of(actions)}
+    member |= {"faces": TEXT, "goes_to": one_of(["", *spots])}
+    camera = {"framing": one_of(FRAMINGS), "height": one_of(HEIGHTS), "move": one_of(MOVES)}
+    shot = {
+        "line": one_of(lines),
+        "word": {"type": "integer"},
+        "what": TEXT,
+        "place": one_of(kit.places),
+        "light": one_of(kit.lights),
+        "camera": fields(camera | {"target": TEXT}),
+        "cast": list_of(fields(member)),
+    }
+    cast = fields({"id": TEXT, "model": one_of(kit.models), "who": TEXT})
+    return fields({"cast": list_of(cast), "shots": list_of(fields(shot)), "missing": list_of(TEXT)})
+
+
+# --- The rules that the code checks -----------------------------------------------------------
+
+
+def _read(answer: Any) -> dict[str, Any]:
+    """Keeps only the expected parts, so that nothing else can reach the 3D engine."""
+    try:
+        return {
+            "cast": [
+                {name: str(x[name]) for name in ("id", "model", "who")} for x in answer["cast"]
+            ],
+            "shots": [
+                {
+                    "line": str(shot["line"]),
+                    "word": int(shot["word"]),
+                    "what": str(shot["what"]).strip(),
+                    "place": str(shot["place"]),
+                    "light": str(shot["light"]),
+                    "camera": {
+                        name: str(shot["camera"][name])
+                        for name in ("framing", "height", "move", "target")
+                    },
+                    "cast": [
+                        {
+                            name: str(member[name])
+                            for name in ("id", "spot", "action", "faces", "goes_to")
+                        }
+                        for member in shot["cast"]
+                    ],
+                }
+                for shot in answer["shots"]
+            ],
+            "missing": [str(text).strip() for text in answer["missing"] if str(text).strip()],
+        }
+    except (KeyError, TypeError, ValueError) as error:
+        raise BadShots("Claude's shot list is incomplete. Try again") from error
+
+
+def find_problems(plan: Mapping[str, Any], kit: Kit, lines, length: float) -> list[str]:
+    models = {member["id"]: member["model"] for member in plan["cast"]}
+    problems = _cast_problems(plan["cast"], kit)
+    shots = plan["shots"]
+    if not 1 <= len(shots) <= MOST_SHOTS:
+        problems.append(f"There are {len(shots)} shots; plan 1 to {MOST_SHOTS}.")
+    problems += _length_problems(shots, lines, length)
+    for number, shot in enumerate(shots, 1):
+        problems += [f"Shot {number} {text}" for text in _shot_problems(shot, models, kit)]
+    for number, (one, two) in enumerate(zip(shots, shots[1:], strict=False), 2):
+        if _view(one) == _view(two):
+            problems.append(f"Shot {number} shows the same view as the shot before it.")
+    return problems
+
+
+def _view(shot: Mapping[str, Any]) -> tuple[str, ...]:
+    camera = shot["camera"]
+    return shot["place"], camera["framing"], camera["height"], camera["target"]
+
+
+def _cast_problems(cast: Sequence[Mapping[str, str]], kit: Kit) -> list[str]:
+    problems, seen = [], set()
+    every_spot = {spot for place in kit.places.values() for spot in place.spots}
+    for member in cast:
+        name = member["id"]
+        if not re.fullmatch(r"[a-z][a-z0-9_]{0,30}", name):
+            problems.append(f'The id "{name}" may only have small letters, digits and _.')
+        if name in seen:
+            problems.append(f'The id "{name}" is given twice.')
+        if name in every_spot or name == "camera":
+            problems.append(f'The id "{name}" is already the name of something else.')
+        if member["model"] not in kit.models:
+            problems.append(f'The kit has no model "{member["model"]}".')
+        seen.add(name)
+    return problems
+
+
+def _length_problems(shots: Sequence[Mapping[str, Any]], lines, length: float) -> list[str]:
+    order = list(lines)
+    starts = [(shot["line"], shot["word"]) for shot in shots]
+    for number, (line, word) in enumerate(starts, 1):
+        if line not in lines or not 1 <= word <= len(lines[line]):
+            return [f"Shot {number} starts at a word that does not exist: {line}, word {word}."]
+    positions = [(order.index(line), word) for line, word in starts]
+    if positions and positions[0] != (0, 1):
+        return ["Shot 1 must start at the first word of the first line."]
+    if any(two <= one for one, two in zip(positions, positions[1:], strict=False)):
+        return ["The shots do not follow the order of the narration."]
+    if not starts:
+        return []
+    cuts = cut_frames(starts, lines, length)
+    problems = []
+    for number, (start, end) in enumerate(zip(cuts, cuts[1:], strict=False), 1):
+        seconds = (end - start) / FRAMES_PER_SECOND
+        if not SHORTEST <= seconds <= LONGEST:
+            problems.append(
+                f"Shot {number} lasts {seconds:.1f} seconds; it must last {SHORTEST:.0f} to"
+                f" {LONGEST:.0f}."
+            )
+    return problems
+
+
+def _shot_problems(shot: Mapping[str, Any], models: Mapping[str, str], kit: Kit) -> list[str]:
+    problems = []
+    if not shot["what"]:
+        problems.append("does not say what the viewer sees.")
+    if shot["light"] not in kit.lights:
+        problems.append(f'uses a light that the kit does not have: "{shot["light"]}".')
+    for name, known in (("framing", FRAMINGS), ("height", HEIGHTS), ("move", MOVES)):
+        if shot["camera"][name] not in known:
+            problems.append(f'has an unknown camera {name}: "{shot["camera"][name]}".')
+    if shot["place"] not in kit.places:
+        return [*problems, f'uses a place that the kit does not have: "{shot["place"]}".']
+
+    spots = kit.places[shot["place"]].spots
+    present = [member["id"] for member in shot["cast"]]
+    if len(present) > MOST_MODELS:
+        problems.append(f"has {len(present)} members of the cast; the most is {MOST_MODELS}.")
+    if len(set(present)) < len(present):
+        problems.append("has the same member of the cast twice.")
+    where = [member["spot"] for member in shot["cast"]]
+    if len(set(where)) < len(where):
+        problems.append("puts two members of the cast at the same spot.")
+    if shot["camera"]["target"] not in {*spots, *present}:
+        problems.append(f'points the camera at "{shot["camera"]["target"]}", which is not there.')
+    for member in shot["cast"]:
+        problems += _member_problems(member, spots, present, models, kit)
+    return problems
+
+
+def _member_problems(member, spots, present, models, kit: Kit) -> list[str]:
+    name = member["id"]
+    model = kit.models.get(models.get(name, ""))
+    if model is None:
+        return [f'uses "{name}", which is not in the cast.']
+    problems = []
+    if member["action"] not in model.actions:
+        problems.append(f'asks {name} to "{member["action"]}", which its model cannot do.')
+    for spot in filter(None, (member["spot"], member["goes_to"])):
+        if spot not in spots:
+            problems.append(f'puts {name} at "{spot}", which this place does not have.')
+        elif model.only_at and spot not in model.only_at:
+            problems.append(f"puts {name} at {spot}; it can only be at {', '.join(model.only_at)}.")
+    if member["faces"] not in {"camera", *spots, *present} - {name}:
+        problems.append(f'makes {name} face "{member["faces"]}", which is not there.')
+    return problems
+
+
+def _result(plan: Mapping[str, Any], lines, length: float) -> dict[str, Any]:
+    starts = [(shot["line"], shot["word"]) for shot in plan["shots"]]
+    cuts = cut_frames(starts, lines, length)
+    order = [(line, number) for line, words in lines.items() for number in range(1, len(words) + 1)]
+    firsts = [*(order.index(start) for start in starts), len(order)]
+    words = [word["text"] for line in lines.values() for word in line]
+    shots = []
+    for number, shot in enumerate(plan["shots"], 1):
+        start, end = cuts[number - 1], cuts[number]
+        said = " ".join(words[firsts[number - 1] : firsts[number]])
+        shots.append(
+            {
+                "name": f"shot-{number:02}",
+                "start": round(start / FRAMES_PER_SECOND, 3),
+                "seconds": round((end - start) / FRAMES_PER_SECOND, 3),
+                "frames": end - start,
+                "said": said,  # for the dashboard only
+                **{name: shot[name] for name in ("what", "place", "light", "camera", "cast")},
+            }
+        )
+    used = {member["id"] for shot in shots for member in shot["cast"]}
+    return {
+        "seconds": round(cuts[-1] / FRAMES_PER_SECOND, 3),
+        "frames": cuts[-1],
+        "cast": [member for member in plan["cast"] if member["id"] in used],
+        "shots": shots,
+        "missing": plan["missing"],
+    }

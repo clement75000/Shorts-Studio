@@ -1,0 +1,76 @@
+# What the shots of "Last 60 Seconds" can show. Claude chooses only from this list.
+#
+# Add something here only together with its 3D model, or just before building it.
+# "spots" are the marked positions of a place. "only_at" keeps a model at some of them.
+
+[lights]
+daylight = "Clear light from high openings, soft shadows"
+golden = "Low warm sun, long shadows"
+lamps = "Dark, lit by a few small warm oil lamps"
+
+[places.palace_hall]
+description = "A tall hall of a Roman palace: painted walls, columns, a doorway with a curtain rail"
+[places.palace_hall.spots]
+curtain_rail = "In the doorway, where a curtain hangs"
+behind_curtain = "Just behind the curtain rail"
+before_curtain = "One step in front of the curtain rail"
+center = "The middle of the hall"
+column = "Beside a column, halfway to the far end"
+far_end = "The far end of the hall, about ten steps from the curtain"
+
+[places.palace_corridor]
+description = "A long, narrow corridor of the same palace, with columns on one side"
+[places.palace_corridor.spots]
+near = "Close to the viewer"
+middle = "Halfway along"
+far = "The far end, small in the distance"
+
+[places.street]
+description = "A narrow Roman street with houses, shops and paving stones"
+[places.street.spots]
+near = "Close to the viewer"
+middle = "The middle of the street"
+far = "The far end of the street"
+doorway = "In the doorway of a house"
+
+[models.roman_man]
+description = "A Roman man in a tunic and toga"
+[models.roman_man.actions]
+stand = "Stands and breathes"
+hide = "Stands stiff against a wall or curtain; behind a curtain, only the feet show below it"
+tremble = "Stands or crouches, shaking"
+look_around = "Turns the head from side to side"
+walk = "Walks from one spot to another"
+dragged_out = "Is pulled out of a hiding place to the next spot, stumbling"
+fall_to_knees = "Drops to the knees, hands raised"
+
+[models.roman_soldier]
+description = "A Roman soldier in armor, with a red cloak and a helmet; the sword stays in its sheath"
+[models.roman_soldier.actions]
+stand = "Stands and breathes"
+walk = "Walks from one spot to another"
+notice = "Stops, and lowers the head to look at something"
+lean_in = "Leans forward to look closer"
+grab = "Reaches out and takes hold"
+pull = "Pulls backward with both hands"
+salute = "Raises the right arm in a greeting"
+
+[models.curtain]
+description = "A heavy red curtain that stops a hand's width above the floor"
+only_at = ["curtain_rail"]
+[models.curtain.actions]
+still = "Hangs without moving"
+sway = "Moves slightly, as if someone breathed behind it"
+pulled_open = "Is pulled aside"
+
+[models.oil_lamp]
+description = "A small oil lamp on a stand"
+[models.oil_lamp.actions]
+burn = "Burns with a small flame"
+flicker = "The flame almost goes out"
+
+[models.laurel_wreath]
+description = "A golden laurel wreath, the sign of an emperor"
+[models.laurel_wreath.actions]
+lie = "Lies on the floor"
+roll = "Rolls slowly and comes to rest"
