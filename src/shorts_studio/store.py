@@ -280,6 +280,8 @@ class Store:
             for attempt in stopped:
                 state = "unknown" if attempt.step == PUBLISH else "failed"
                 self._stop(attempt, state, "The app stopped during this step")
+                if STEP_BY_NAME[attempt.step].goes_on:
+                    self._set_step(attempt.project_id, attempt.step, "waiting")
         return stopped
 
     def add_voice_use(self, service: str, voice: str, characters: int) -> None:

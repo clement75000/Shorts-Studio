@@ -64,7 +64,7 @@ These are all the steps the app knows. A concept declares which ones it uses (se
 | 5 | Voice | Audio and the time of each word | |
 | 6 | Shot list | Shots, camera, objects, and lengths taken from the voice | |
 | 7 | Preview | Low-resolution video with voice and captions | Approve the preview |
-| 8 | Full render | Image frames per shot | |
+| 8 | Full render | Image frames per shot, at full size | |
 | 9 | Edit | Final video with voice and captions | |
 | 10 | Publishing details | Title, description, altered-content answer, audience setting | |
 | 11 | Final approval | Decision and notes | Approve the video and its publishing details together |
@@ -84,7 +84,7 @@ The voice comes before the shot list because the narration decides how long each
 - `waiting` means that the worker will run the step as soon as the earlier ones are finished. A step that failed, or whose result the owner refused, stays `failed` until the owner asks for a retry.
 - Retrying a step marks the later steps as out of date. They are not deleted, and the worker runs them again in order, stopping at each approval.
 - A worker runs one job at a time, and a lock stops a second copy of the app from working on the same videos, so there is never more than one job on the graphics card.
-- If the app stops mid-step, that attempt becomes `failed` at the next start and can be retried. Publishing is the exception.
+- If the app stops mid-step, that attempt becomes `failed` at the next start and can be retried. There are two exceptions: the preview and the full render go on by themselves, and publishing becomes `unknown`.
 
 ### Publishing never happens twice
 
@@ -103,7 +103,9 @@ Publishing is never retried automatically. Each try needs a new confirmation fro
 - To stay within it: repeated objects are instances of one model, textures are 1K to 2K, and smoke is stylized rather than a heavy simulation.
 - Simulations are short, baked to disk once and reused by the preview and the full render.
 - Each frame is saved under a temporary name, then renamed when complete. After a stop, a new attempt keeps the finished frames if the scene and settings are unchanged, and renders only the missing ones.
-- Long renders can run overnight. The app keeps Windows awake while rendering.
+- Long renders can run overnight. The app keeps Windows awake while rendering, and shows how many pictures are made and about how much time is left.
+- `Ctrl+C` stops a render at once, and closing the window stops Blender too. The preview and the full render go on by themselves at the next start; other steps wait for the owner. A picture cut off by a power failure is made again.
+- The full render starts only if the video has the official voice, the disk has enough space, and the 3D parts are still those of the approved preview. Otherwise the step says what to do.
 - Each shot renders separately, so one bad shot does not mean rendering the whole video again.
 
 ### Cleaning up

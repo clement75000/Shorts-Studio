@@ -1,0 +1,11 @@
+{% macro show_render(render, address) %}
+<p>{{ render.frames }} full-size pictures, made in {{ render.minutes }} minutes.{% if render.vram_peak %} The graphics card used at most {{ "{:,}".format(render.vram_peak) }} MiB.{% endif %}</p>
+{% if render.vram_peak and render.vram_peak > 5120 %}<p class="error">That is more than the 5,120 MiB planned for your graphics card. A heavier scene could fail.</p>{% endif %}
+{% if render.mistakes %}
+<p>The automatic check found mistakes:</p>
+<ul>{% for mistake in render.mistakes %}<li>{{ mistake }}</li>{% endfor %}</ul>
+{% endif %}
+<ul class="pictures">
+  {% for shot in render.shots %}<li><a href="{{ address }}/{{ loop.index }}"><img src="{{ address }}/{{ loop.index }}" alt="{{ shot.name }}" loading="lazy" width="1080" height="1920"></a></li>{% endfor %}
+</ul>
+{% endmacro %}

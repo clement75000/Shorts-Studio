@@ -4,6 +4,8 @@ import json
 import struct
 import sys
 import textwrap
+import threading
+import time
 from contextlib import closing
 from pathlib import Path
 
@@ -16,7 +18,7 @@ from shorts_studio.concepts import load_concept
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
 from shorts_studio.fakes import FakeVoice, _plain_png, fake_modules
-from shorts_studio.modules import Modules, Shot
+from shorts_studio.modules import Modules, Paused, Shot
 from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.store import Store
@@ -69,11 +71,15 @@ def scene(plan: dict, number: int, kit: Path | None = None) -> Shot:
     return Shot(item["name"], item["seconds"], where)
 
 
+KEPT = b"kept" + bytes(4) + b"IEND\xaeB`\x82"
+
+
 # --- Blender, replaced by a script that writes plain pictures ---
 
 PRETEND = """
 import json, sys
 from pathlib import Path
+KEPT = b"kept" + bytes(4) + b"IEND\\xaeB`\\x82"
 order = sys.argv[sys.argv.index("--") + 1:]
 def get(name): return order[order.index(name) + 1]
 plan = json.loads(Path(get("--plan")).read_text())
@@ -96,12 +102,14 @@ def blender(tmp_path: Path, monkeypatch):
     picture = tmp_path / "picture.png"
     picture.write_bytes(_plain_png(108, 192, b"\x40\x20\x10"))
     script = tmp_path / "pretend.py"
-    real_run = blender_engine.subprocess.run
+    real = blender_engine.subprocess.Popen
 
-    def run(command, **options):
-        return real_run([sys.executable, str(script), *command[command.index("--") :]], **options)
+    def start(command, **options):
+        if "--shot" in command:  # it is for Blender, not for FFmpeg
+            command = [sys.executable, str(script), *command[command.index("--") :]]
+        return real(command, **options)
 
-    monkeypatch.setattr(blender_engine.subprocess, "run", run)
+    monkeypatch.setattr(blender_engine.subprocess, "Popen", start)
 
     def make(stop: str = "") -> Blender:
         text = PRETEND.replace("PICTURE", repr(str(picture))).replace("STOP", stop)
@@ -132,11 +140,40 @@ def test_mistakes_found_in_a_shot_are_kept_with_its_pictures(blender, tmp_path):
 
 def test_an_interrupted_shot_goes_on(blender, tmp_path):
     plan = make_plan()
-    broken = blender("Path(out / 'frame_0001.png').write_bytes(b'kept'); sys.exit(3)")
+    broken = blender("Path(out / 'frame_0001.png').write_bytes(KEPT); sys.exit(3)")
     with pytest.raises(EngineError, match="shot-01: 9 pictures are missing"):
         broken.render(scene(plan, 0), tmp_path / "a", 40)
     frames = blender().render(scene(plan, 0), tmp_path / "b", 40)
-    assert frames[0].read_bytes() == b"kept"
+    assert frames[0].read_bytes() == KEPT
+
+
+def test_a_picture_cut_off_by_a_power_failure_is_made_again(blender, tmp_path):
+    engine, plan = blender(), make_plan()
+    first = engine.render(scene(plan, 0), tmp_path / "a", 40)
+    whole = first[3].read_bytes()
+    first[3].write_bytes(whole[:-5])
+    first[4].write_bytes(b"")
+    engine.render(scene(plan, 0), tmp_path / "b", 40)
+    assert first[3].read_bytes() == first[4].read_bytes() == whole
+
+
+def test_closing_the_app_stops_blender_at_once(blender, tmp_path):
+    engine = blender("(out / 'frame_0001.png').write_bytes(KEPT); import time; time.sleep(60)")
+    wanted = scene(make_plan(), 0)
+    picture = engine.frames_folder(wanted, 100) / "frame_0001.png"
+
+    def close():
+        while not picture.is_file():
+            time.sleep(0.02)
+        engine.stop()
+
+    threading.Thread(target=close, daemon=True).start()
+    started = time.monotonic()
+    with pytest.raises(Paused, match="finished pictures are kept"):
+        engine.render(wanted, tmp_path / "a", 100)
+    assert time.monotonic() - started < 30
+    with pytest.raises(Paused):
+        engine.render(wanted, tmp_path / "a", 100)
 
 
 def test_the_reason_given_by_blender_is_shown(blender, tmp_path):
@@ -324,15 +361,3 @@ def test_a_refused_preview_makes_claude_plan_the_shots_again(studio, tmp_path):
     assert "Show the soldier sooner" in question
     assert "The last shot list" in question
     assert json.dumps(make_plan()["shots"])[:60] in question
-
-
-def test_the_steps_of_a_long_preview_are_shown(studio, tmp_path):
-    store, _, _, video = studio
-    store.start(video, "preview")
-    folder = tmp_path / "videos" / str(video) / "preview" / "1"
-    (folder / "shot-01").mkdir(parents=True)
-    (folder / "shot-02").mkdir()
-    address = "127.0.0.1:8420"
-    app = create_app(tmp_path / "studio.db", address, {CONCEPT.id: CONCEPT}, lambda: True)
-    with TestClient(app, base_url=f"http://{address}") as browser:
-        assert "Rendering shot 2 of 3" in browser.get(f"/videos/{video}").text

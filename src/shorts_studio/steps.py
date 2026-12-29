@@ -17,6 +17,7 @@ class Approval(StrEnum):
 class Step:
     name: str
     approval: Approval = Approval.NONE
+    goes_on: bool = False  # after an interruption, it starts again by itself where it stopped
 
 
 PUBLISH = "publish"
@@ -28,8 +29,8 @@ STEPS = (
     Step("script", Approval.AFTER),
     Step("voice"),
     Step("shot_list"),
-    Step("preview", Approval.AFTER),
-    Step("render"),
+    Step("preview", Approval.AFTER, goes_on=True),
+    Step("render", goes_on=True),
     Step("edit"),
     Step("details"),
     Step("final_approval", Approval.AFTER),

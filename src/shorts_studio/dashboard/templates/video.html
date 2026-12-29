@@ -5,6 +5,7 @@
 {% from "voice.html" import show_voice %}
 {% from "shots.html" import show_shots %}
 {% from "preview.html" import show_preview %}
+{% from "render.html" import show_render %}
 {% block title %}{{ video.project.title }} – Shorts Studio{% endblock %}
 {% block page %}
 {% set current = video.current %}
@@ -112,7 +113,8 @@
 {% else %}
 <section class="panel {{ current.look }}">
   <h2>{{ current.label }}: {{ current.state|lower }}</h2>
-  {% if progress %}<p>{{ progress }}</p>{% endif %}
+  {% if progress %}<p>{{ progress }}.</p>{% endif %}
+  {% if current.name == "render" and current.look == "running" %}<p>This can take hours. Leave the app and the computer on; the app keeps Windows awake. You can stop it with Ctrl+C at any time: it goes on where it stopped at the next start.</p>{% endif %}
   {% if current.look == "queued" and current.attempts and current.attempts[0].error %}<p>Last try: {{ current.attempts[0].error }}</p>{% endif %}
 </section>
 {% endif %}
@@ -136,6 +138,7 @@
         {% set latest = loop.first and step.look == "done" and step.can_retry %}
         {{ show_facts(attempt.output, by_hand if loop.first else {}, {"address": address ~ "/fact_check/confirm", "token": form_token, "attempt": attempt.id} if latest else none) }}
         {% elif step.name == "preview" and attempt.output is not none and attempt.output.video %}{{ show_preview(attempt.output, "%s/preview/%d"|format(address, attempt.number)) }}
+        {% elif step.name == "render" and attempt.output is not none and attempt.output.shots %}{{ show_render(attempt.output, "%s/render/%d"|format(address, attempt.number)) }}
         {% elif step.name == "shot_list" and attempt.output is not none %}{{ show_shots(attempt.output) }}
         {% elif step.name == "voice" and attempt.output is not none %}{{ show_voice(attempt.output, "%s/voice/%d"|format(address, attempt.number), voice_use if loop.first else {}, voice_limits) }}
         {% elif step.name == "script" and attempt.output is not none %}{{ show_script(attempt.output, "attempt-%d"|format(attempt.number)) }}

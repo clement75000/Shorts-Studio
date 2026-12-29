@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from shorts_studio.lessons import learn
-from shorts_studio.modules import Modules, NothingUploaded, PlanLimit
+from shorts_studio.modules import Modules, NothingUploaded, Paused, PlanLimit
 from shorts_studio.steps import PUBLISH, STEP_BY_NAME
 from shorts_studio.store import Project, Store
 
@@ -111,6 +111,8 @@ class Worker:
                 modules=self._modules,
             )
             self._store.finish(attempt_id, self._functions[step](job))
+        except Paused as pause:
+            self._store.postpone(attempt_id, str(pause))
         except PlanLimit as limit:
             # Other steps can go on: rendering, for example, does not need Claude.
             if step == PUBLISH:
