@@ -8,7 +8,7 @@ Read `docs/technical-plan.md` before designing or building anything. It holds th
 
 ## Status
 
-Early development. The code is in `src/shorts_studio` and the tests are in `tests`. The pipeline runs with fake tools only (`shorts-studio demo`); no real step is built yet. `steps.py` lists the pipeline's steps, `database.py` holds the tables, and `store.py` enforces the rules for moving from step to step. `worker.py` runs the steps, `modules.py` describes the outside tools, and `fakes.py` holds their fake versions. `dashboard/` holds the web pages, and `dashboard/security.py` protects every button. `tools/blender_test` is a separate test of the 3D look and speed that the owner runs on their computer.
+Early development. The code is in `src/shorts_studio` and the tests are in `tests`. The pipeline runs with fake tools only (`shorts-studio demo`); no real step is built yet. `steps.py` lists the pipeline's steps, `database.py` holds the tables, and `store.py` enforces the rules for moving from step to step. `worker.py` runs the steps, `modules.py` describes the outside tools, and `fakes.py` holds their fake versions. `concepts.py` reads and checks the concepts in `concepts/`; `tests/concepts/marble_race` proves that the pipeline is not tied to one. `dashboard/` holds the web pages, and `dashboard/security.py` protects every button. `tools/blender_test` is a separate test of the 3D look and speed that the owner runs on their computer.
 
 ## Commands
 
@@ -23,6 +23,9 @@ py -3.15 -m venv .venv
 .\.venv\Scripts\shorts-studio.exe
 .\.venv\Scripts\shorts-studio.exe demo
 .\.venv\Scripts\shorts-studio.exe dashboard --demo
+
+# List the concepts and check their settings
+.\.venv\Scripts\shorts-studio.exe concepts
 
 # Check before every commit; GitHub runs the same checks on Windows
 .\.venv\Scripts\python.exe -m ruff check .

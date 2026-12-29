@@ -4,8 +4,10 @@ import argparse
 from collections.abc import Sequence
 
 from shorts_studio import __version__
+from shorts_studio.concepts import load_concepts
 from shorts_studio.dashboard.run import PORT, run_dashboard
 from shorts_studio.demo import run_demo
+from shorts_studio.paths import CONCEPTS
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -16,6 +18,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", title="commands")
     commands.add_parser("demo", help="send a pretend video through every step, with fake tools")
+    commands.add_parser("concepts", help="list the concepts and check their settings")
     dashboard = commands.add_parser("dashboard", help="open the dashboard in your browser")
     dashboard.add_argument("--demo", action="store_true", help="use fake tools and pretend videos")
     dashboard.add_argument("--port", type=int, default=PORT, help=f"default: {PORT}")
@@ -23,11 +26,27 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def show_concepts() -> int:
+    concepts, problems = load_concepts(CONCEPTS)
+    for concept in concepts.values():
+        print(f"{concept.name} ({concept.id})")
+        print(f"  {concept.summary}")
+        print(f"  {concept.shortest} to {concept.longest} seconds, ", end="")
+        print(f"{concept.width} x {concept.height}, {len(concept.steps)} steps")
+        print("  Ideas are scored on: ", end="")
+        print(", ".join(f"{c.name} (x{c.weight})" for c in concept.scoring))
+    for problem in problems:
+        print(f"Problem: {problem}")
+    return 1 if problems else 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     options = parser.parse_args(argv)
     if options.command == "demo":
         run_demo()
+    elif options.command == "concepts":
+        return show_concepts()
     elif options.command == "dashboard":
         return run_dashboard(options.demo, options.port, not options.no_browser)
     else:

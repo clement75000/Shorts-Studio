@@ -1,0 +1,26 @@
+# Only for tests: a concept without facts, script or voice.
+
+name = "Marble race"
+summary = "Colored marbles race down a track."
+look = "Shiny marbles on a wooden track."
+
+steps = [
+  "market_study",
+  "idea",
+  "shot_list",
+  "preview",
+  "render",
+  "edit",
+  "details",
+  "final_approval",
+  "publish",
+  "analytics",
+]
+
+[length]
+shortest = 20
+longest = 30
+
+[format]
+width = 1080
+height = 1920

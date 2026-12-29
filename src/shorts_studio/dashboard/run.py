@@ -15,6 +15,7 @@ from shorts_studio import demo
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
 from shorts_studio.modules import Modules
+from shorts_studio.paths import DATA
 from shorts_studio.store import Store
 from shorts_studio.worker import AlreadyRunning, Job, StepFunction, Worker, only_worker
 
@@ -22,7 +23,6 @@ log = logging.getLogger(__name__)
 
 HOST = "127.0.0.1"  # this computer only
 PORT = 8420
-DATA = Path(__file__).resolve().parents[3] / "data"
 DEMO_SECONDS_PER_STEP = 1.5
 
 
