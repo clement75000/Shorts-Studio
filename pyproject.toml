@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "shorts-studio"
 description = "Manages 3D YouTube Shorts from idea to publication"
 readme = "README.md"
-requires-python = ">=3.13,<3.14"
+requires-python = ">=3.15,<3.16"
 license-files = ["LICENSE"]
 classifiers = ["Private :: Do Not Upload"] # PyPI refuses packages with this line
 dynamic = ["version"]
@@ -29,6 +29,11 @@ filterwarnings = ["error"]
 
 [tool.ruff]
 line-length = 100
+
+[tool.ruff.per-file-target-version]
+# Blender runs these two scripts with its own Python, which is 3.13
+"tools/blender_test/make_video.py" = "py313"
+"tools/blender_test/scene.py" = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S"]

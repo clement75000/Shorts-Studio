@@ -26,7 +26,7 @@ flowchart LR
 
 | Part | Choice | Why |
 |---|---|---|
-| Language | Python 3.13 | Same version as recent Blender releases |
+| Language | Python 3.15 | The latest version. Scripts that run inside Blender must work with its own Python, 3.13 |
 | Database | SQLite | One file, no server to install |
 | Dashboard | FastAPI with server-rendered pages | Small, all Python, no separate front-end project |
 | 3D | Blender 5.2 LTS with EEVEE, run without its window | Supported until July 2028; EEVEE is Blender's fast renderer |
