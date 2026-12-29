@@ -22,6 +22,7 @@ class Model:
     description: str
     actions: Mapping[str, str]
     only_at: tuple[str, ...]  # spots; empty if it can be anywhere
+    credits: Mapping[str, str]  # by style: what every video that shows it must say
 
 
 @dataclass(frozen=True)
@@ -45,7 +46,8 @@ def load_kit(path: Path) -> Kit:
             if spot not in spots:
                 part.fail(f"only_at names a spot that no place has: {spot}")
         actions = _names(part.section("actions"))
-        models[name] = Model(part.text("description"), actions, tuple(only_at))
+        credits = _names(part.section("credits")) if "credits" in part.values else {}
+        models[name] = Model(part.text("description"), actions, tuple(only_at), credits)
         part.refuse_unknown()
     settings.refuse_unknown()
     return Kit(lights, places, models)

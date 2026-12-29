@@ -54,10 +54,13 @@ STATES = {
     "unknown": "Check YouTube",
     "outdated": "Will run again",
 }
+# These steps only show the work of an earlier one, so that one is done again after a refusal.
+REMADE_BY = {"preview": "shot_list", "final_approval": "details"}
 LESSON_GROUPS = {
     "idea": "Story ideas",
     "script": "Script",
     "shot_list": "Shot list",
+    "details": "Title and description",
     APP: "Needs a change of the app",
 }
 FOR_THE_OWNER = ("needs_approval", "failed", "refused", "unknown")
@@ -102,7 +105,8 @@ class VideoView:
 
 
 def _look(status: StepStatus, is_current: bool, refusal: str | None, built: Collection[str]) -> str:
-    if is_current and status.name not in built and status.state in ("waiting", "failed"):
+    unfinished = ("waiting", "failed", "needs_approval")
+    if is_current and status.name not in built and status.state in unfinished:
         return "not_built"
     if status.out_of_date:
         return "outdated"
@@ -257,7 +261,7 @@ def create_app(
 
     @app.get("/videos/{video}/{step}/{number}/video")
     def watch(video: int, step: str, number: int) -> Response:
-        if step not in ("preview", "edit"):
+        if step not in ("preview", "edit", "final_approval"):
             raise LookupError("This step makes no video")
         with open_store() as store:
             attempts = store.attempts(video, step)
@@ -304,9 +308,8 @@ def create_app(
             raise NotAllowed("Say what should change, so the next try can be better")
         with open_store() as store:
             store.reject(video, step, attempt, note.strip())
-            if step == "preview":
-                # Another preview of the same shots would look the same, so plan them again.
-                store.retry(video, "shot_list")
+            if step in REMADE_BY:
+                store.retry(video, REMADE_BY[step])
         return to_video(video)
 
     @app.post("/videos/{video}/fact_check/confirm")
