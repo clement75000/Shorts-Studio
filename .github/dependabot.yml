@@ -1,0 +1,7 @@
+version: 2
+updates:
+  # Keeps the pinned action commits current. Add the app's package ecosystem here once it has one.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

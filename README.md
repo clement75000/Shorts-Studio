@@ -9,3 +9,7 @@ The first concept is **Last 60 Seconds**: the final minute before a famous histo
 ## Status
 
 Planning. No app code yet.
+
+## Licence
+
+All rights reserved: not to be copied or reused without permission. See [LICENSE](LICENSE).
