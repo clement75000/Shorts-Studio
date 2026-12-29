@@ -1,7 +1,9 @@
 """Joins the pictures, the voice and the texts into a video, with FFmpeg."""
 
+import re
 import subprocess
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +13,9 @@ from shorts_studio.modules import FRAMES_PER_SECOND
 
 WIDTH, HEIGHT = 1080, 1920  # the texts are placed for this size, then follow the video's
 MOST_WORDS, MOST_LETTERS = 4, 20  # in one caption
+SILENCE = -60  # LUFS
+LOUDNESS = -14  # LUFS; about the level that YouTube plays videos at
+NO_PEAKS = "alimiter=limit=0.84:level=disabled"  # at most -1.5 dB, so nothing crackles
 STAYS = 0.35  # seconds that a caption stays after its last word
 
 # Positions leave room for YouTube's own buttons, at the bottom and on the right.
@@ -125,13 +130,17 @@ def make_video(
     command += ["-f", "image2pipe", "-framerate", str(FRAMES_PER_SECOND), "-c:v", "png", "-i", "-"]
     if audio:
         command += ["-i", str(audio.resolve())]
-    if texts:
-        # The name is relative, because a Windows path has characters that FFmpeg reads as orders.
-        command += ["-vf", f"subtitles={texts.name}"]
+    # The name is relative, because a Windows path has characters that FFmpeg reads as orders.
+    filters = [f"subtitles={texts.name}"] if texts else []
+    filters.append("scale=out_color_matrix=bt709:out_range=tv,format=yuv420p")
+    command += ["-vf", ",".join(filters)]
     command += ["-c:v", "libx264", "-crf", str(quality), "-preset", "medium"]
-    command += ["-pix_fmt", "yuv420p", "-r", str(FRAMES_PER_SECOND)]
+    # Without these marks, some players would show slightly different colors.
+    command += ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
+    command += ["-color_range", "tv", "-r", str(FRAMES_PER_SECOND)]
     if audio:
-        command += ["-c:a", "aac", "-b:a", "192k", "-af", "apad"]
+        command += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
+        command += ["-af", f"volume={gain(audio):.2f}dB,{NO_PEAKS},apad"]
     command += ["-t", f"{len(frames) / FRAMES_PER_SECOND:.3f}", "-movflags", "+faststart"]
     command += ["-f", "mp4", str(video.resolve())]
     problems = video.with_suffix(".ffmpeg.txt")
@@ -155,3 +164,67 @@ def make_video(
         reason = problems.read_text(encoding="utf-8", errors="replace").strip()[-400:]
         raise VideoError(f"The video could not be made: {reason or 'FFmpeg stopped'}")
     problems.unlink()
+
+
+@dataclass(frozen=True)
+class Measured:
+    """What a finished video really contains."""
+
+    size: tuple[int, int]
+    seconds: float
+    loudness: float | None  # LUFS; None without sound
+    black: list[tuple[float, float]]  # moments without a picture, from and to
+
+
+def measure(video: Path) -> Measured:
+    """Plays a whole video, without showing it, and measures it."""
+    said = _play(video, "-vf", "blackdetect=d=0.15:pix_th=0.06", "-af", "ebur128")
+    size = re.search(r"Stream #.*Video:.*?, (\d+)x(\d+)", said)
+    length = re.search(r"Duration: (\d+):(\d+):([\d.]+)", said)
+    if not size or not length:
+        raise VideoError(f"The finished video cannot be read: {said.strip()[-300:]}")
+    hours, minutes, seconds = length.groups()
+    black = re.findall(r"black_start:([\d.]+) black_end:([\d.]+)", said)
+    return Measured(
+        size=(int(size[1]), int(size[2])),
+        seconds=int(hours) * 3600 + int(minutes) * 60 + float(seconds),
+        loudness=_loudness(said),
+        black=[(float(start), float(end)) for start, end in black],
+    )
+
+
+def gain(audio: Path) -> float:
+    """How many decibels to add to a sound, the same from start to end."""
+    now = _loudness(_play(audio, "-af", "ebur128"))
+    return 0.0 if now is None or now < SILENCE else LOUDNESS - now
+
+
+def _loudness(said: str) -> float | None:
+    levels = re.findall(r"^\s+I:\s+(-?[\d.]+) LUFS", said, re.MULTILINE)
+    return float(levels[-1]) if levels else None
+
+
+def _play(file: Path, *measures: str) -> str:
+    """What FFmpeg says about a file when it plays it without showing it."""
+    command = [imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-nostats", "-i", str(file)]
+    done = subprocess.run(  # noqa: S603 - our own command, without a shell
+        [*command, *measures, "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    if done.returncode:
+        raise VideoError(f"{file.name} cannot be read: {done.stderr.strip()[-300:]}")
+    return done.stderr
+
+
+def find_problems(found: Measured, has_voice: bool) -> list[str]:
+    """What the owner should know before approving, in plain words."""
+    problems = [f"The picture is black from {a:.1f} to {b:.1f} seconds" for a, b in found.black]
+    if has_voice and (found.loudness is None or found.loudness < SILENCE):
+        problems.append("The voice cannot be heard")
+    elif has_voice and abs(found.loudness - LOUDNESS) > 4:
+        problems.append(f"The sound is too {'loud' if found.loudness > LOUDNESS else 'quiet'}")
+    return problems

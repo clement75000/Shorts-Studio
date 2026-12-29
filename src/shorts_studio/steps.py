@@ -31,7 +31,7 @@ STEPS = (
     Step("shot_list"),
     Step("preview", Approval.AFTER, goes_on=True),
     Step("render", goes_on=True),
-    Step("edit"),
+    Step("edit", goes_on=True),
     Step("details"),
     Step("final_approval", Approval.AFTER),
     Step(PUBLISH, Approval.BEFORE),

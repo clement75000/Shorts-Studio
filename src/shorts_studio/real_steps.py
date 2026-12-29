@@ -7,6 +7,7 @@ from typing import Any
 from shorts_studio.blender_engine import Blender
 from shorts_studio.claude_code import ClaudeCode
 from shorts_studio.concepts import Concept
+from shorts_studio.edit import edit_video
 from shorts_studio.facts import check_facts
 from shorts_studio.modules import Modules
 from shorts_studio.narration import narrate
@@ -57,4 +58,5 @@ def real_functions(concepts: Mapping[str, Concept]) -> dict[str, StepFunction]:
         "shot_list": lambda job: plan_shots(job, concept_of(job)),
         "preview": lambda job: make_preview(job, concept_of(job)),
         "render": lambda job: render_video(job, concept_of(job)),
+        "edit": lambda job: edit_video(job, concept_of(job)),
     }

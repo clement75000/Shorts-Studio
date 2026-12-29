@@ -255,10 +255,12 @@ def create_app(
             kind = "audio/wav" if file.read(4) == b"RIFF" else "audio/mpeg"
         return FileResponse(audio, media_type=kind)
 
-    @app.get("/videos/{video}/preview/{number}")
-    def watch(video: int, number: int) -> Response:
+    @app.get("/videos/{video}/{step}/{number}/video")
+    def watch(video: int, step: str, number: int) -> Response:
+        if step not in ("preview", "edit"):
+            raise LookupError("This step makes no video")
         with open_store() as store:
-            attempts = store.attempts(video, "preview")
+            attempts = store.attempts(video, step)
         output = attempts[number - 1].output if 1 <= number <= len(attempts) else None
         if not output or "video" not in output or not Path(output["video"]).is_file():
             raise LookupError("There is no such video")
