@@ -1,0 +1,14 @@
+# Secrets: never commit these. Commit a .env.example with empty values instead.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+# Google / YouTube OAuth and service-account files
+client_secret*.json
+credentials*.json
+service-account*.json
+token.json
+token.pickle
