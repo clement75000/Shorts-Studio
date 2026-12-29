@@ -22,3 +22,7 @@ build/
 dist/
 # Videos, audio, frames and the database made by the app
 /data/
+
+# Downloaded 3D models stay on the computer; only the page that lists them is shared
+/assets/*
+!/assets/README.md
