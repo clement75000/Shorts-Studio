@@ -1,0 +1,204 @@
+"""The real 3D engine: Blender, on the owner's computer.
+
+Each shot is rendered by its own Blender, one at a time. Pictures are kept in a folder named after
+everything that can change them. So a retry or an interruption never renders the same picture
+twice, and changing one shot does not touch the others.
+"""
+
+import ctypes
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+from shorts_studio.modules import Shot
+from shorts_studio.paths import ASSETS
+
+SCRIPTS = Path(__file__).parent / "blender"
+VERSION = "5.2"
+SHOT_MINUTES = 12 * 60  # a full shot may take a night on an old card
+VRAM_LIMIT = 5 * 1024  # MiB
+
+
+class EngineError(Exception):
+    """Blender could not make the pictures. The message says why."""
+
+
+def find_blender() -> Path:
+    usual = Path(rf"C:\Program Files\Blender Foundation\Blender {VERSION}\blender.exe")
+    if usual.is_file():
+        return usual
+    found = shutil.which("blender")
+    if not found:
+        raise EngineError(
+            f"Blender {VERSION} was not found. Install it, then run this step again:"
+            " winget install --id BlenderFoundation.Blender.LTS.5.2 --exact"
+        )
+    return Path(found)
+
+
+class Blender:
+    def __init__(self, data: Path, blender: Path | None = None, samples: int = 64):
+        self._data = data
+        self._blender = blender
+        self._samples = samples
+        self.vram_peak: int | None = None  # MiB, over all shots since the app started
+
+    def frames_folder(self, shot: Shot, percent: int) -> Path:
+        """Where the pictures of this shot are kept: another scene has another folder."""
+        kit = Path(shot.scene["kit"])
+        made = hashlib.sha256()
+        made.update(json.dumps(_what_matters(shot), sort_keys=True).encode())
+        made.update(f"{percent} {self._samples_for(percent)}".encode())
+        for path in sorted([*SCRIPTS.glob("*.py"), *kit.rglob("*")]):
+            if path.is_file() and "__pycache__" not in path.parts:
+                made.update(path.name.encode() + path.read_bytes())
+        return self._data / "frames" / made.hexdigest()[:20]
+
+    def render(self, shot: Shot, folder: Path, percent: int = 100) -> list[Path]:
+        # `folder` belongs to one attempt; the pictures are shared by all attempts.
+        frames = self.frames_folder(shot, percent)
+        wanted = [frames / f"frame_{number:04}.png" for number in range(1, shot.frames + 1)]
+        if all(frame.is_file() for frame in wanted):
+            return wanted
+        frames.mkdir(parents=True, exist_ok=True)
+        folder.mkdir(parents=True, exist_ok=True)
+        plan = folder / "plan.json"
+        plan.write_text(json.dumps(shot.scene["plan"]), encoding="utf-8")
+        log = folder / "blender.txt"
+        command = [
+            *(str(self._blender or find_blender()), "--background", "--factory-startup"),
+            *("--python-exit-code", "1", "--python", str(SCRIPTS / "stage.py"), "--"),
+            *("--plan", str(plan), "--shot", shot.name, "--kit", shot.scene["kit"]),
+            *("--style", shot.scene["style"], "--assets", str(ASSETS)),
+            *("--ready", str(self._data / "models"), "--out", str(frames)),
+            *("--percent", str(percent), "--samples", str(self._samples_for(percent))),
+        ]
+        with log.open("w", encoding="utf-8", errors="replace") as output, _awake():
+            with self._watch_memory():
+                try:
+                    done = subprocess.run(  # noqa: S603 - our own command, without a shell
+                        command,
+                        stdout=output,
+                        stderr=subprocess.STDOUT,
+                        stdin=subprocess.DEVNULL,
+                        timeout=SHOT_MINUTES * 60,
+                        creationflags=_apart(),
+                        env=_environment(),
+                    )
+                except subprocess.TimeoutExpired as error:
+                    raise EngineError(f"{shot.name} took more than 12 hours") from error
+                except OSError as error:
+                    raise EngineError(f"Blender cannot start: {error}") from error
+        missing = [frame for frame in wanted if not frame.is_file()]
+        if done.returncode or missing:
+            raise EngineError(_explain(shot.name, log, len(missing)))
+        return wanted
+
+    def _samples_for(self, percent: int) -> int:
+        return self._samples if percent > 50 else max(16, self._samples // 4)
+
+    @contextmanager
+    def _watch_memory(self) -> Iterator[None]:
+        """Remembers the most memory used on the graphics card, if it can be read."""
+        stop = threading.Event()
+
+        def watch() -> None:
+            while not stop.wait(1):
+                used = vram_used()
+                if used is None:
+                    return
+                self.vram_peak = max(used, self.vram_peak or 0)
+
+        thread = threading.Thread(target=watch, daemon=True)
+        thread.start()
+        try:
+            yield
+        finally:
+            stop.set()
+            thread.join()
+
+
+def _what_matters(shot: Shot) -> Mapping[str, Any]:
+    """What changes the pictures of a shot. The words and the sentences do not."""
+    plan = shot.scene["plan"]
+    names = [item["name"] for item in plan["shots"]]
+    mine = plan["shots"][names.index(shot.name)]
+    seen = {member["id"] for member in mine["cast"]}
+    return {
+        "style": shot.scene["style"],
+        "view": {name: mine[name] for name in ("place", "light", "camera", "cast", "frames")},
+        "cast": [member for member in plan["cast"] if member["id"] in seen],
+        # Movements carry on from the earlier shots.
+        "before": [
+            [member["id"], member["action"]]
+            for item in plan["shots"][: names.index(shot.name)]
+            for member in item["cast"]
+            if member["id"] in seen
+        ],
+    }
+
+
+def _explain(name: str, log: Path, missing: int) -> str:
+    text = log.read_text(encoding="utf-8", errors="replace")
+    found = re.findall(r"^SHOT STOPPED: (.+)$", text, re.MULTILINE)
+    reason = found[-1] if found else f"{missing} pictures are missing"
+    if re.search(r"out of (gpu |video )?memory", text, re.IGNORECASE):
+        reason = "the graphics card has no memory left. Close other programs and try again"
+    return f"{name}: {reason}. The details are in {log}"
+
+
+def vram_used() -> int | None:
+    command = shutil.which("nvidia-smi")
+    if not command:
+        return None
+    query = [command, "--id=0", "--query-gpu=memory.used", "--format=csv,noheader,nounits"]
+    try:
+        answer = subprocess.run(  # noqa: S603 - fixed command
+            query, capture_output=True, text=True, timeout=10, creationflags=_hidden()
+        )
+    except OSError, subprocess.TimeoutExpired:
+        return None
+    value = answer.stdout.strip()
+    return int(value) if answer.returncode == 0 and value.isdigit() else None
+
+
+def _hidden() -> int:
+    return getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def _apart() -> int:
+    """Ctrl+C must stop the app, not the picture that Blender is making."""
+    return _hidden() | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+
+
+def _environment() -> dict[str, str]:
+    """Blender needs Windows' own settings, but not the app's Python or anyone's keys."""
+    kept = (
+        *("SYSTEMROOT", "WINDIR", "PATH", "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE"),
+        *("APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "SYSTEMDRIVE", "NUMBER_OF_PROCESSORS"),
+        *("DISPLAY", "XDG_RUNTIME_DIR", "LANG"),
+    )
+    return {name: os.environ[name] for name in kept if name in os.environ}
+
+
+@contextmanager
+def _awake() -> Iterator[None]:
+    """Asks Windows not to sleep while a shot is rendered."""
+    if sys.platform != "win32":
+        yield
+        return
+    continuous, system = 0x80000000, 0x00000001
+    ctypes.windll.kernel32.SetThreadExecutionState(continuous | system)
+    try:
+        yield
+    finally:
+        ctypes.windll.kernel32.SetThreadExecutionState(continuous)

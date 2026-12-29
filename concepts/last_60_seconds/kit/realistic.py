@@ -5,6 +5,7 @@ soldier is a model by Andy Woodhead, which stays outside the repository (see `as
 The things are the same as in the stylized look.
 """
 
+import hashlib
 import math
 import random
 import zipfile
@@ -39,6 +40,35 @@ def _mesh(name: str, points, faces, material, rig, weights=None, bones=()):
                     group.add([index], float(weights[index, number]), "REPLACE")
         hang_on(thing, rig)
     return thing
+
+
+def _version() -> str:
+    """Changes when this file or the body changes, so that old prepared people are not used."""
+    made = hashlib.sha256()
+    for path in (Path(__file__), HERE / "people" / "roman_man.npz"):
+        made.update(path.read_bytes())
+    return made.hexdigest()[:12]
+
+
+def _keep(ready: Path, make) -> None:
+    """Makes some objects, and keeps them in a Blender file for the next shots."""
+    before = set(bpy.data.objects)
+    make()
+    made = set(bpy.data.objects) - before
+    ready.parent.mkdir(parents=True, exist_ok=True)
+    new = ready.with_suffix(".new.blend")
+    bpy.data.libraries.write(str(new), made, fake_user=True)
+    new.replace(ready)
+    for thing in made:
+        bpy.data.objects.remove(thing)
+
+
+def _bring(ready: Path) -> list:
+    with bpy.data.libraries.load(str(ready)) as (source, target):
+        target.objects = list(source.objects)
+    for thing in target.objects:
+        bpy.context.scene.collection.objects.link(thing)
+    return target.objects
 
 
 def _divide(thing, levels: int) -> None:
@@ -283,33 +313,17 @@ class RomanMan(Figure):
         data = np.load(HERE / "people" / "roman_man.npz")
         points, weights = data["points"], data["weights"]
         names = [str(bone) for bone in data["bones"]]
-        root = put(None, name=name)
-        rig = self._skeleton(root, data, names)
         self.eyes = {side: data[f"eye_{side}"] for side in "lr"}
         middle = Vector((self.eyes["l"][:3] + self.eyes["r"][:3]) / 2)
-
-        skin = _mesh("skin", points, data["faces_body"], _skin(), rig, weights, names)
-        _divide(skin, 2)
-        _paint_face(skin, middle)
-        for part, color in (("teeth", (0.55, 0.47, 0.36)), ("tongue", (0.33, 0.10, 0.08))):
-            _mesh(
-                part, points, data[f"faces_{part}"], surface(part, color, 0.35), rig, weights, names
-            )
-        tree = BVHTree.FromPolygons(
-            [v.co.copy() for v in skin.data.vertices],
-            [list(f.vertices) for f in skin.data.polygons],
-        )
-        brows = ((1, data["brow_l"]), (-1, data["brow_r"]))
-        hang_on(_hair(tree, middle, brows, random.Random(4)), rig, "head")  # noqa: S311
-        ball, eye = {}, _eye()
-        for side, (*center, size) in self.eyes.items():
-            shape = Shape("eyeball")
-            shape.ball((0, 0, 0), 1, eye, detail=48)
-            ball[side] = shape.item(rig, center)
-            ball[side].scale = (size * 0.985,) * 3
-        self.balls = ball
-        self._tunic(points, weights, names, data["faces_body"], rig)
-        self._sandals(points, weights, names, rig)
+        # Making his skin and hair takes a while, so it is done once for each version of this file.
+        ready = READY / f"roman_man_{_version()}.blend"
+        if not ready.is_file():
+            _keep(ready, lambda: self._make(data, points, weights, names, middle))
+        root = put(None, name=name)
+        parts = _bring(ready)
+        rig = next(thing for thing in parts if thing.type == "ARMATURE")
+        rig.parent = root
+        self.balls = {side: next(t for t in parts if t.get("eye") == side) for side in "lr"}
 
         limbs = {
             "hips": ["root"],
@@ -350,11 +364,35 @@ class RomanMan(Figure):
         border = surface("purple_border", (0.15, 0.022, 0.05), 0.9, relief=0.3, grain=420)
         self.toga = Toga(root, self._body_now, wool, border)
 
+    def _make(self, data, points, weights, names, middle: Vector) -> None:
+        rig = self._skeleton(data, names)
+        skin = _mesh("skin", points, data["faces_body"], _skin(), rig, weights, names)
+        _divide(skin, 2)
+        _paint_face(skin, middle)
+        for part, color in (("teeth", (0.80, 0.72, 0.58)), ("tongue", (0.33, 0.10, 0.08))):
+            _mesh(
+                part, points, data[f"faces_{part}"], surface(part, color, 0.35), rig, weights, names
+            )
+        tree = BVHTree.FromPolygons(
+            [v.co.copy() for v in skin.data.vertices],
+            [list(f.vertices) for f in skin.data.polygons],
+        )
+        brows = ((1, data["brow_l"]), (-1, data["brow_r"]))
+        hang_on(_hair(tree, middle, brows, random.Random(4)), rig, "head")  # noqa: S311
+        ball, eye = {}, _eye()
+        for side, (*center, size) in self.eyes.items():
+            shape = Shape("eyeball")
+            shape.ball((0, 0, 0), 1, eye, detail=48)
+            ball[side] = shape.item(rig, center)
+            ball[side].scale = (size * 0.985,) * 3
+            ball[side]["eye"] = side
+        self._tunic(points, weights, names, data["faces_body"], rig)
+        self._sandals(points, weights, names, rig)
+
     @staticmethod
-    def _skeleton(root, data, names):
+    def _skeleton(data, names):
         rig = bpy.data.objects.new("skeleton", bpy.data.armatures.new("skeleton"))
         bpy.context.scene.collection.objects.link(rig)
-        rig.parent = root
         bpy.context.view_layer.objects.active = rig
         bpy.ops.object.mode_set(mode="EDIT")
         for number, name in enumerate(names):
@@ -391,7 +429,7 @@ class RomanMan(Figure):
             of("neck", "head"),
         )
         collar = np.array(rig.data.bones["neck01"].head_local) + (0, -0.045, 0.0)
-        open_neck = np.linalg.norm((points - collar) * (1, 0.9, 1), axis=1) < 0.074
+        open_neck = np.linalg.norm((points - collar) * (1, 0.9, 1), axis=1) < 0.062
         good = (trunk > 0.8) & (lower < 0.72) & (neck < 0.30) & (points[:, 2] > 0.55) & ~open_neck
         faces = faces[good[faces].all(1)]
         used = np.unique(faces)
@@ -669,12 +707,8 @@ class RomanSoldier(Figure):
         ready = READY / "roman_soldier.blend"
         if not ready.is_file():
             _prepare_soldier(ready)
-        with bpy.data.libraries.load(str(ready)) as (source, target):
-            target.objects = list(source.objects)
         root = put(None, name=name)
-        for thing in target.objects:
-            bpy.context.scene.collection.objects.link(thing)
-        rig = next(thing for thing in target.objects if thing.type == "ARMATURE")
+        rig = next(thing for thing in _bring(ready) if thing.type == "ARMATURE")
         rig.parent = root
         limbs = {
             "hips": ["pelvis"],

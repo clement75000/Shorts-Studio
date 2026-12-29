@@ -5,7 +5,7 @@ function isBusy() {
   const typed = [...page.querySelectorAll("input:not([type=hidden])")].some((i) => i.value);
   const typing = ["INPUT", "SELECT"].includes(document.activeElement?.tagName);
   const selecting = !document.getSelection().isCollapsed;
-  const listening = [...page.querySelectorAll("audio")].some((a) => !a.paused);
+  const listening = [...page.querySelectorAll("audio, video")].some((a) => !a.paused);
   return listening || typed || typing || selecting || document.hidden;
 }
 

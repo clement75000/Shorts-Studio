@@ -106,7 +106,8 @@ q { display: block; color: var(--soft); }
 .script ul { padding-left: 1.25rem; }
 .label.not-a-fact { background: var(--you); color: #1d2140; }
 
-/* The voice */
+/* The voice and the preview */
+video { display: block; width: 100%; max-width: 20rem; border-radius: 0.25rem; }
 audio { width: 100%; max-width: 40rem; }
 .times { margin: 0; padding: 0; list-style: none; }
 .times li { display: grid; grid-template-columns: 7rem 1fr; gap: 1rem; padding: 0.25rem 0; }

@@ -13,6 +13,7 @@ import importlib
 import json
 import math
 import sys
+import traceback
 from pathlib import Path
 
 import bpy
@@ -181,6 +182,8 @@ class Stage:
         camera = self.shot["camera"]
         target = camera["target"]
         height = HEIGHTS[camera["framing"]] * (1.25 if self.partner() else 1.0)
+        if self.partner() and self.moves.KEEPS.keys() & self._doing(target):
+            height *= 0.94  # they are down, so the camera can come closer
         if target in self.actors and camera["framing"] == "close":
             height *= getattr(self.actors[target], "close", 1.0)
         distance = height / VIEW
@@ -204,6 +207,9 @@ class Stage:
                     best = (score, (eye - focus), side)
         return best[1], best[2]
 
+    def _doing(self, name: str) -> set[str]:
+        return {self.before[name], self.members[name]["action"]}
+
     def _seen(self, eye: Vector, focus: Vector, height: float) -> float:
         """The part of the target that is not hidden, from 0 to 1. A camera in a wall sees 0."""
         for step in (Vector((0.14, 0, 0)), Vector((0, 0.14, 0)), Vector((0, 0, 0.07))):
@@ -225,7 +231,7 @@ class Stage:
             pair = [self.body(target), self.body(partner)]
             apart = abs((pair[0] - pair[1]).dot(across)) / (pair[0] - pair[1]).length
             seen = [not self._hit(eye, point, own) for point in pair]
-            return 0.5 * sum(seen) - 0.9 * abs(apart - 0.65)
+            return 0.5 * sum(seen) - 0.9 * abs(apart - 0.5)
         return sum(not self._hit(eye, point, own) for point in points) / len(points)
 
     def _hit(self, start: Vector, end: Vector, ignored: set[str]) -> bool:
@@ -264,6 +270,14 @@ class Stage:
         eye = bpy.data.objects.new("camera", data)
         bpy.context.scene.collection.objects.link(eye)
         bpy.context.scene.camera = eye
+        if camera["framing"] in ("close", "medium"):
+            # A small light beside the camera, so that eyes are never lost in the shade.
+            glow = bpy.data.lights.new("eye light", "AREA")
+            glow.color, glow.size = (1.0, 0.9, 0.78), 0.35
+            glow.energy = 3.2 * offset.length_squared
+            near = bpy.data.objects.new("eye light", glow)
+            near.location, near.parent = (-0.25, 0.10, 0.0), eye
+            bpy.context.scene.collection.objects.link(near)
         first = self.focus(self.seconds * 0.5)
         across = offset.cross(Vector((0, 0, 1))).normalized()
         smooth = None
@@ -344,12 +358,22 @@ def main() -> None:
     scene.frame_start, scene.frame_end = 1, shot["frames"]
     options.out.mkdir(parents=True, exist_ok=True)
     for frame in options.frames or range(1, shot["frames"] + 1):
+        picture = options.out / f"frame_{frame:04}.png"
+        if picture.is_file():
+            continue  # made before an interruption
         scene.frame_set(frame)
         for actor in stage.actors.values():
             actor.before_render()
-        scene.render.filepath = str(options.out / f"frame_{frame:04}.png")
+        new = options.out / f"new_{frame:04}.png"
+        scene.render.filepath = str(new)
         bpy.ops.render.render(write_still=True)
+        new.replace(picture)  # a picture with its final name is always complete
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as error:  # the app shows this line to the owner
+        traceback.print_exc()
+        print(f"SHOT STOPPED: {error or type(error).__name__}", flush=True)
+        sys.exit(1)
