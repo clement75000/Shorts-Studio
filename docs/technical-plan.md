@@ -47,7 +47,7 @@ The app runs directly on Windows, without WSL or Docker. All commands are given 
 
 VRAM is the graphics card's own memory. A scene that does not fit renders very slowly or fails.
 
-**Does Blender 5.2 LTS support this card?** On paper, yes: the reported minimum is the GeForce 900 series, and this card is newer. The current official page could not be read, so this comes from a secondary source. The one-shot test in section 9 confirms it on the real machine.
+**Does Blender 5.2 LTS support this card?** Yes. The one-shot test in section 9 ran on the real machine with Blender 5.2.6, in both EEVEE and Cycles.
 
 ## 3. The pipeline
 
@@ -95,7 +95,7 @@ Publishing is never retried automatically. Each try needs a new confirmation fro
 ### Rendering on this computer
 
 - Default: EEVEE, 1080 × 1920, 24 frames per second. A 35-second video is 840 frames. Cycles, the slower and more realistic renderer, is an optional setting.
-- Scene budget: 5 GB of VRAM at the peak, including what Windows uses. This leaves a margin under 6 GB and can be adjusted after the one-shot test.
+- Scene budget: 5 GB of VRAM at the peak, including what Windows uses. This leaves a margin under 6 GB. The one-shot test peaked at 2.9 GB.
 - To stay within it: repeated objects are instances of one model, textures are 1K to 2K, and smoke is stylized rather than a heavy simulation.
 - Simulations are short, baked to disk once and reused by the preview and the full render.
 - Each frame is saved under a temporary name, then renamed when complete. After a stop, a new attempt keeps the finished frames if the scene and settings are unchanged, and renders only the missing ones.
@@ -347,6 +347,18 @@ Eight hours is one night, or about 34 seconds per frame. One shot cannot represe
 
 How to run it: [`tools/blender_test/README.md`](../tools/blender_test/README.md).
 
+**Result on 29 December 2026: passed. The owner approved the look, and no rented GPU is needed.**
+
+| Measure | Result |
+|---|---|
+| EEVEE, average and slowest frame | 1.45 s and 1.78 s |
+| EEVEE, first frame | 2.91 s |
+| Graphics memory, before and at the peak | 1,172 MiB and 2,967 MiB |
+| Estimate for a 35-second video | 0.37 hours, about 22 minutes |
+| Cycles, one frame | 30.76 s, or about 7 hours for a whole video |
+
+EEVEE stays the default. The full report is a comment on [pull request 4](https://github.com/clement75000/Shorts-Studio/pull/4).
+
 ### Phase 1: core pipeline, database, dashboard, story finder
 
 1. This plan and `CLAUDE.md`
@@ -406,7 +418,7 @@ Retention is matched with the shot list to show which shot loses viewers. **Not 
 | Plan limits or rules for `claude -p` change | The Claude module is replaceable, and jobs wait at a limit |
 | Usage credits are turned on in the Claude account | The app pauses when Claude Code warns about it, but this is not certain. The owner keeps the setting off |
 | YouTube may lock uploads from unaudited API projects as private. Versions of Google's own page disagree on whether this still applies. | Read the current rule at the start of phase 3, then test with one private video. Fallback: the app prepares the file and text, and the owner uploads by hand |
-| Scenes do not fit in 6 GB of VRAM, or render too slowly | One-shot test alongside phase 1, scene budget, low-resolution preview, and a rented GPU only with approval |
+| Scenes do not fit in 6 GB of VRAM, or render too slowly | The one-shot test passed with room to spare. Real scenes will differ, so keep the scene budget, check each low-resolution preview, and rent a GPU only with approval |
 | edge-tts stops working | It is only for drafts. Azure can make them too, within the free allowance |
 | Azure's free tier changes, or does not include the chosen voice | Keep the standard voice, stop at the limit, and ask the owner |
 | Videos look mass-produced | Compare each new story with earlier ones before the script |
@@ -425,7 +437,6 @@ Still to do, by the owner:
 
 | Action | Needed by |
 |---|---|
-| Install Blender 5.2 LTS and run the one-shot test | Alongside phase 1 |
 | Check the usage credits setting on the Claude account | Claude module, phase 1 |
 | Create an Azure account and a Speech resource on the F0 tier, in a region with HD voices such as West Europe | Azure voice, phase 2 |
 | Create the YouTube channel | Phase 3 |
