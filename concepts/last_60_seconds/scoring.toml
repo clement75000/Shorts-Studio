@@ -1,0 +1,26 @@
+# How story ideas are scored. Claude marks each question from 0 (no) to 10 (yes).
+# A weight of 2 counts twice as much as a weight of 1.
+
+[countdown]
+question = "Does the story lead to one precise event, so that a countdown makes sense?"
+weight = 3
+
+[opening]
+question = "Can the first two seconds make people stop scrolling?"
+weight = 3
+
+[sources]
+question = "Are there reliable, independent sources for the main facts?"
+weight = 3
+
+[buildable]
+question = "Can it be built from the existing 3D kit, with few new models?"
+weight = 2
+
+[original]
+question = "Is it clearly different from the videos already made?"
+weight = 2
+
+[gentle]
+question = "Can it be told without showing violence?"
+weight = 2

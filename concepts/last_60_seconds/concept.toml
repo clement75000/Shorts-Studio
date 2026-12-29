@@ -1,0 +1,29 @@
+# Last 60 Seconds: the final minute before a famous historical event.
+
+name = "Last 60 Seconds"
+summary = "The final minute before a famous historical event, told as a countdown."
+look = "Stylized miniature 3D: small rounded models, warm low light, shallow focus."
+
+steps = [
+  "market_study",
+  "idea",
+  "fact_check",
+  "script",
+  "voice",
+  "shot_list",
+  "preview",
+  "render",
+  "edit",
+  "details",
+  "final_approval",
+  "publish",
+  "analytics",
+]
+
+[length] # seconds
+shortest = 15
+longest = 35
+
+[format] # pixels
+width = 1080
+height = 1920

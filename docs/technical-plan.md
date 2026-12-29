@@ -137,12 +137,14 @@ Large files go in a `data/` folder that Git ignores, and the database stores the
 
 ```
 concepts/last_60_seconds/
-  concept.toml     name, steps, length limits, format, look
+  concept.toml     name, summary, look, steps, length limits, format
   prompts/         one file per Claude step
   scoring.toml     scoring criteria and weights
   kit/             Blender models, materials, lights
   template/        caption style, intro, ending, music rules
 ```
+
+Each part is added by the pull request that first uses it: the prompts with the Claude steps, the kit and template in phase 2.
 
 The pipeline reads this folder and knows nothing about Rome. Each concept lists its steps:
 
@@ -152,7 +154,7 @@ steps = ["market_study", "idea", "fact_check", "script", "voice", "shot_list",
          "preview", "render", "edit", "details", "final_approval", "publish", "analytics"]
 ```
 
-When a concept loads, the app checks its list:
+When a concept loads, the app checks its settings and names the file and the mistake. A video keeps the steps it was created with, even if the concept changes later. The rules for steps:
 
 - Steps run in the order of section 3. A concept can leave steps out, not reorder them.
 - `idea`, `shot_list`, `preview`, `render`, `edit`, `details`, `final_approval` and `publish` are always required, so no concept can skip an approval of the video.
@@ -176,7 +178,7 @@ steps = ["market_study", "idea", "shot_list", "preview", "render", "edit",
 | Is there on-screen text? | Yes, such as marble names, from the concept's template and the text file |
 | Does the pipeline need special code? | No. The race lives in the concept's kit |
 
-Adding the real second concept in phase 5 without editing the pipeline is the final test.
+The automated tests send this race through the pipeline, from `tests/concepts/marble_race`. Adding the real second concept in phase 5 without editing the pipeline is the final test.
 
 Starting scoring criteria for Last 60 Seconds: clear countdown, strong first two seconds, quality of sources, can be built from the kit, distance from existing videos, can be told without showing violence.
 
