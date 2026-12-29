@@ -1,3 +1,4 @@
+import logging
 import re
 import time
 from collections.abc import Iterator
@@ -9,7 +10,7 @@ from starlette.testclient import TestClient
 
 from shorts_studio.concepts import load_concepts
 from shorts_studio.dashboard.app import LABELS, create_app
-from shorts_studio.dashboard.run import worker_thread
+from shorts_studio.dashboard.run import hide_closed_connections, worker_thread
 from shorts_studio.database import open_database
 from shorts_studio.demo import FUNCTIONS, add_demo_video, demo_modules
 from shorts_studio.paths import CONCEPTS
@@ -336,3 +337,18 @@ def test_protective_headers(browser: TestClient) -> None:
     assert "SameSite=Strict" in cookie
     assert "frame-ancestors 'none'" in answer.headers["content-security-policy"]
     assert "access-control-allow-origin" not in answer.headers
+
+
+@pytest.mark.parametrize(
+    ("message", "error", "shown"),
+    [
+        ("Exception in callback _call_connection_lost()", ConnectionResetError(), False),
+        ("Exception in callback _call_connection_lost()", ValueError(), True),
+        ("Exception in callback something_else()", ConnectionResetError(), True),
+        ("A message without an error", None, True),
+    ],
+)
+def test_only_the_harmless_message_is_hidden(message, error, shown):
+    details = (type(error), error, None) if error else None
+    record = logging.LogRecord("asyncio", logging.ERROR, "", 0, message, (), details)
+    assert hide_closed_connections(record) is shown
