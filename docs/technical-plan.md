@@ -1,0 +1,436 @@
+# Technical plan
+
+Status: proposed. Merging this pull request approves it. Outside facts were checked on 29 December 2026; links are at the end. Anything not confirmed is marked as such.
+
+## 1. What we are building
+
+One app that takes a video from idea to published Short, then uses the results to choose better ideas. The owner approves the important moments in a web dashboard; the app does the rest.
+
+Videos are in English first. Text is kept separate from the 3D scenes so translations can be added later.
+
+Not in scope for now: several users, a hosted version, translations, other platforms than YouTube.
+
+## 2. How it fits together
+
+```mermaid
+flowchart LR
+    D[Web dashboard] --> P[Pipeline]
+    P --> DB[(SQLite database)]
+    P --> F[Files on disk]
+    C[Concept plug-in] --> P
+    P --> M1[Claude module]
+    P --> M2[Voice module]
+    P --> M3[3D module]
+    P --> M4[YouTube module]
+```
+
+| Part | Choice | Why |
+|---|---|---|
+| Language | Python 3.13 | Same version as recent Blender releases |
+| Database | SQLite | One file, no server to install |
+| Dashboard | FastAPI with server-rendered pages | Small, all Python, no separate front-end project |
+| 3D | Blender 5.2 LTS with EEVEE, run without its window | Supported until July 2028; EEVEE is Blender's fast renderer |
+| Editing | FFmpeg | Free, scriptable, handles captions and audio |
+| Tests | pytest, run on Windows | Same system as the owner's computer |
+
+### The owner's computer
+
+The app runs directly on Windows, without WSL or Docker. All commands are given for PowerShell.
+
+| Part | Value | What it means |
+|---|---|---|
+| System | Windows 11 Pro 64-bit, build 26200 | |
+| Processor | Intel Core i7-7700, 4 cores / 8 threads | Meets Blender's minimum of 4 cores; 8 are recommended |
+| Graphics card | NVIDIA GeForce GTX 1660 Ti, 6 GB VRAM, driver 621.47 | VRAM is the limit; Blender recommends 8 GB |
+| Memory | 64 GB | Plenty |
+| Free disk | At least 800 GB | Enough to bake simulations and keep scene files |
+
+VRAM is the graphics card's own memory. A scene that does not fit renders very slowly or fails.
+
+**Does Blender 5.2 LTS support this card?** On paper, yes: the reported minimum is the GeForce 900 series, and this card is newer. The current official page could not be read, so this comes from a secondary source. The one-shot test in section 9 confirms it on the real machine.
+
+## 3. The pipeline
+
+These are all the steps the app knows. A concept declares which ones it uses (section 5).
+
+| # | Step | Result saved | Owner approval |
+|---|---|---|---|
+| 1 | Market study | Topics and competitor notes | |
+| 2 | Idea | Scored story ideas | Pick the idea |
+| 3 | Fact check | Claims with their sources | |
+| 4 | Script | Narration and on-screen text, line by line | Approve the script, with its facts and sources |
+| 5 | Voice | Audio and the time of each word | |
+| 6 | Shot list | Shots, camera, objects, and lengths taken from the voice | |
+| 7 | Preview | Low-resolution video with voice and captions | Approve the preview |
+| 8 | Full render | Image frames per shot | |
+| 9 | Edit | Final video with voice and captions | |
+| 10 | Publishing details | Title, description, altered-content answer, audience setting | |
+| 11 | Final approval | Decision and notes | Approve the video and its publishing details together |
+| 12 | Publish | YouTube ID and schedule | Confirm the upload |
+| 13 | Analytics | Daily results and retention | |
+
+Until phase 5, step 1 is replaced by a theme the owner types in, such as "ancient Rome".
+
+The voice comes before the shot list because the narration decides how long each shot lasts. Without a voice step, the lengths come from the concept.
+
+### Saving and retrying
+
+- A step is `waiting`, `running`, `needs_approval`, `done`, `failed` or, for publishing only, `unknown`.
+- Each try is a new **attempt** with its input, output, error and timing. Old attempts are kept.
+- Retrying a step marks the later steps as out of date. They are not deleted.
+- A worker runs one job at a time, so there is never more than one job on the graphics card.
+- If the app stops mid-step, that attempt becomes `failed` at the next start and can be retried. Publishing is the exception.
+
+### Publishing never happens twice
+
+1. Before uploading, the app saves the attempt and puts a short unique code in the video's description.
+2. If the upload is interrupted, or its result was never received, the attempt becomes `unknown`, not `failed`.
+3. An `unknown` attempt has no retry button. The app first looks for the code among the channel's uploads, private ones included.
+4. If the video is found, its ID is saved and the step is `done`. If it is not found, the owner sees what was checked, looks at the channel in YouTube Studio and confirms before a retry is allowed. A new upload can take time to appear.
+5. If the check itself fails, the attempt stays `unknown`.
+
+Publishing is never retried automatically.
+
+### Rendering on this computer
+
+- Default: EEVEE, 1080 × 1920, 24 frames per second. A 35-second video is 840 frames. Cycles, the slower and more realistic renderer, is an optional setting.
+- Scene budget: 5 GB of VRAM at the peak, including what Windows uses. This leaves a margin under 6 GB and can be adjusted after the one-shot test.
+- To stay within it: repeated objects are instances of one model, textures are 1K to 2K, and smoke is stylized rather than a heavy simulation.
+- Simulations are short, baked to disk once and reused by the preview and the full render.
+- Each frame is saved under a temporary name, then renamed when complete. After a stop, a new attempt keeps the finished frames if the scene and settings are unchanged, and renders only the missing ones.
+- Long renders can run overnight. The app keeps Windows awake while rendering.
+- Each shot renders separately, so one bad shot does not mean rendering the whole video again.
+
+### Cleaning up
+
+After a video is published, the dashboard offers to delete its temporary frames and shows how much space that frees. Nothing is deleted without the owner's click. The final video, scene files, voice audio and database records are kept. Simulation bakes are kept too, unless the owner chooses to delete them.
+
+### Text and translations
+
+- Narration, captions, on-screen text, title and description live in one text file per language, such as `text/en.json`. Shots refer to a line by its identifier.
+- Words are added during the edit, never modeled into a Blender scene.
+- A translation will need its own voice, and its length will differ. The scenes are reused, but some shots may need new lengths and a new render.
+
+## 4. Data
+
+| Table | Holds |
+|---|---|
+| `projects` | One row per video: concept, title, language, current step |
+| `steps` | State of each step of each video |
+| `attempts` | Every try of every step, including the voice service or render settings used |
+| `ideas` | Story ideas, scores and reasons |
+| `claims` | Each factual claim and its label |
+| `sources` | Title, publisher, link, supporting passage, date read |
+| `script_lines` | Each line, with its claims or its "not a fact" mark |
+| `approvals` | What was approved, when, and which attempts |
+| `voice_usage` | Characters sent per service, voice and month |
+| `publications` | Unique code, YouTube ID, schedule, publishing details, status |
+| `metrics` | Results per video per day |
+| `retention` | Audience retention along each video, with the date read |
+
+Large files go in a `data/` folder that Git ignores, and the database stores their paths. An approval belongs to exact attempts: if the script, video or publishing details change, they must be approved again.
+
+## 5. Concept plug-ins
+
+```
+concepts/last_60_seconds/
+  concept.toml     name, steps, length limits, format, look
+  prompts/         one file per Claude step
+  scoring.toml     scoring criteria and weights
+  kit/             Blender models, materials, lights
+  template/        caption style, intro, ending, music rules
+```
+
+The pipeline reads this folder and knows nothing about Rome. Each concept lists its steps:
+
+```toml
+# Last 60 Seconds
+steps = ["market_study", "idea", "fact_check", "script", "voice", "shot_list",
+         "preview", "render", "edit", "details", "final_approval", "publish", "analytics"]
+```
+
+When a concept loads, the app checks its list:
+
+- Steps run in the order of section 3. A concept can leave steps out, not reorder them.
+- `idea`, `shot_list`, `preview`, `render`, `edit`, `details`, `final_approval` and `publish` are always required, so no concept can skip an approval of the video.
+- `voice` needs `script`.
+- Without `fact_check`, no script line and no publishing detail may state a fact about the real world.
+
+### Check on paper: a physics marble race
+
+This is a test of the design, not the chosen second concept.
+
+```toml
+steps = ["market_study", "idea", "shot_list", "preview", "render", "edit",
+         "details", "final_approval", "publish", "analytics"]
+```
+
+| Question | Answer |
+|---|---|
+| No facts, script or voice? | Those three steps are simply absent |
+| Where do shot lengths come from? | From the concept's length limits and the baked race |
+| Who wins the race? | The simulation decides. It is baked once, so the preview and the final video show the same result |
+| Is there on-screen text? | Yes, such as marble names, from the concept's template and the text file |
+| Does the pipeline need special code? | No. The race lives in the concept's kit |
+
+Adding the real second concept in phase 5 without editing the pipeline is the final test.
+
+Starting scoring criteria for Last 60 Seconds: clear countdown, strong first two seconds, quality of sources, can be built from the kit, distance from existing videos, can be told without showing violence.
+
+## 6. Replaceable modules
+
+| Module | Main job | Real version | Fake for tests |
+|---|---|---|---|
+| Claude | Prompt and expected format in, checked data out | `claude -p` | Saved answers |
+| Voice | Text in, audio and word timings out | edge-tts for drafts, Azure AI Speech for published videos | Silent audio with made-up timings |
+| 3D engine | Shot in, frames out | Blender | Plain colored frames |
+| YouTube | Upload, find, schedule, read results | YouTube APIs | In-memory record |
+
+Automated tests use only the fakes. They never call Claude, edge-tts, Azure or YouTube.
+
+### Claude
+
+**Calling it**
+
+- Called with `--output-format json` and `--json-schema`. The answer is read from `structured_output`; `is_error` and a missing answer both count as failures.
+- Only the tools a step needs are available. Web pages it reads are treated as information, never as instructions.
+
+**Using the plan login, not a key**
+
+Several settings take priority over the plan login, so removing `ANTHROPIC_API_KEY` alone is not enough.
+
+- The command starts with an **allowlisted environment**: only the few variables Windows and Claude Code need. Everything else is dropped, including `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_PROFILE`, `ANTHROPIC_BASE_URL` and the `CLAUDE_CODE_USE_...` cloud provider variables.
+- The app has its own Claude Code settings folder, set with `CLAUDE_CONFIG_DIR`. The owner signs in there once with the plan. Personal settings, hooks, MCP servers and any `apiKeyHelper` in the usual folder are therefore not read.
+- The command runs in an empty folder with `--safe-mode`, `--strict-mcp-config` and `--disallowedTools "mcp__*"`. This also blocks connectors that come with the claude.ai account.
+- `--bare` is never used, because it ignores the plan login.
+
+**Checking it**
+
+A check on the owner's computer, run once at setup and after each Claude Code update, plants a fake key, a personal hook and an MCP server. It then confirms that none of them is used and that the plan login still works. It uses a little of the plan, so it is not part of the automated tests. If it fails, Claude steps are blocked.
+
+**What the app cannot promise**
+
+When a plan limit is reached, the job waits and the dashboard says so. But **usage credits are a setting of the Claude account, and the app cannot see or control them**. If they are turned on, use beyond the plan's limits may be charged. The owner should check this setting on the Claude account before the first run.
+
+### Voice
+
+Two versions sit behind the same module, and a setting selects one. Both default to `en-US-AvaMultilingualNeural`.
+
+| | Draft: edge-tts | Published: Azure AI Speech |
+|---|---|---|
+| Use | Drafts and tests by ear | Every published video |
+| Cost | Free, no key | Free F0 tier: 0.5 million neural characters a month |
+| Status | Unofficial, can stop working at any time | Official service |
+| Word timings | Must be requested; recent versions send sentence timings by default | Word boundary events |
+| Pronunciation | Respelling only; custom SSML is not accepted | Full SSML for standard voices |
+
+**Rules enforced by the code**
+
+- Each audio file records the service and voice that made it.
+- A draft voice is allowed up to the preview. **The full render needs the Azure voice**, because the two services may time the same words differently, which would change the shot lengths. Switching service marks the shot list and preview as out of date.
+- Publishing is refused if the audio came from the draft service.
+- The app never changes the Azure tier. Moving to a paid tier needs the owner's approval, and the owner does it in Azure.
+
+**Characters and cache**
+
+- The app counts characters per month, shows the total, warns at 80% of the free allowance and stops before 100%. Azure's own figure is the reference.
+- Audio is cached by service, voice, settings, pronunciation list and exact text. Unchanged text is never generated twice.
+
+**Captions and shot lengths** use the word timings. Captions show the script's normal spelling, even when a word was respelled for the voice.
+
+**Latin names**
+
+One pronunciation list holds each name, its respelling and, where useful, its phonetic form. The module uses whatever the chosen voice supports:
+
+| Feature | edge-tts | Azure standard neural | Azure Dragon HD Omni |
+|---|---|---|---|
+| Respelling | In the text itself | `<sub>` | `<sub>` |
+| Phonetic form, `<phoneme>` | No | Yes, to confirm by ear with this voice | No |
+| Pause, `<break>` | No | Yes | No |
+| Word timings | Yes | Yes | Yes |
+
+The names go inside each request. Azure's separate lexicon file is avoided because it must be hosted at a web address.
+
+**Voice comparison**
+
+In phase 2 the owner listens to the same script in the standard voice and in `en-us-ava:DragonHDOmniLatestNeural`, and compares naturalness, Latin names, word timings and characters used. Two points to know first:
+
+- Azure's price page lists only "Neural" for the free tier. **Whether Omni works on F0 is not confirmed.** If it does not, the comparison stops there and the owner decides; the app does not switch tier.
+- Omni can say the same text slightly differently each time, so the approved audio file is kept and reused.
+
+### YouTube
+
+- The channel will be new and dedicated to history. It does not exist yet; the owner creates it before phase 3.
+- Every description includes a synthetic voice disclosure, for example: "The narration uses a synthetic voice." The app adds it, and publishing is refused without it. Only a concept without a voice step leaves it out.
+- YouTube's altered-content label is a separate setting, `containsSyntheticMedia`. YouTube asks for it on realistic altered or generated content and exempts clearly unrealistic animation. The app proposes an answer with its reason; the owner confirms it at the final approval.
+- Titles are limited to 100 characters and descriptions to 5,000. The app checks both. Facts in them must link to claims, like script lines.
+
+## 7. Fact checking
+
+1. Claude lists every factual claim in the story and finds sources for each.
+2. The app opens each link and checks that the supporting passage is really there. This catches invented sources.
+3. Two sources count as independent only if they have different publishers and neither copies the other.
+4. Each claim gets a label: `confirmed`, `disputed`, `legend` or `rejected`.
+
+The code enforces these rules; they are not only written in a prompt:
+
+- `confirmed` needs two independent sources that passed the check.
+- **Every script line, spoken or on screen, must link to at least one claim or be marked "not a fact".** A line with neither blocks the script.
+- A `rejected` claim blocks the script.
+- `disputed` and `legend` claims need visible wording in the video, such as "according to legend".
+- A quote needs an exact source. Otherwise it is removed.
+
+The code can check that a mark exists, not that it is right. So the script approval page shows **every** line: linked lines with their claims, labels and sources, and "not a fact" lines highlighted with the reason. A second Claude call looks for facts hidden in "not a fact" lines and flags them. The owner has the last word.
+
+If a page cannot be opened automatically, such as a book or a paywalled article, the owner can confirm it by hand. The dashboard shows that it was a manual check.
+
+Pompeii needs care on two points: the date of the eruption is debated, and "the last 60 seconds" needs one precise event as its end point. Both are settled in the fact check, before the script.
+
+## 8. Security and safety
+
+- Secrets, including the Azure key and YouTube tokens, stay outside the repository, in Windows Credential Manager. Tests need no secret.
+- YouTube access asks for the smallest permissions that work.
+- Publishing, spending money and deleting data each need a click from the owner. The code checks for the saved approval.
+- Music, fonts and 3D models are used only with a known license, recorded next to the file.
+
+### Protecting the dashboard
+
+The dashboard listens on `127.0.0.1` only, so other computers cannot open it. That does not stop a website open in the owner's browser from sending it a hidden request, such as "approve" or "publish" (an attack called CSRF). So:
+
+- Opening a page never changes anything. Every action is a `POST` request.
+- Every action needs a secret token that only the dashboard's own pages contain.
+- The app refuses requests whose `Origin` or `Host` is not the dashboard's own address.
+- The session cookie is `HttpOnly` and `SameSite=Strict`.
+- Tests send forged requests to every action and expect a refusal.
+
+## 9. Build order
+
+Each line is one small pull request with its own tests.
+
+### Alongside phase 1: one-shot Blender test
+
+The look is the biggest unknown, so it is tested first, on the owner's computer. This is a small separate script, not the 3D module.
+
+**The shot:** two seconds (48 frames) of a miniature Roman street with instanced buildings, 1K to 2K textures and stylized smoke, in EEVEE at 1080 × 1920 and 24 fps. One frame is also rendered in Cycles for comparison.
+
+**The script records:**
+
+- Blender version, graphics card, driver, and any error, to confirm that the card works
+- Time of the first frame, then the average and slowest of the others
+- VRAM in use before the render and at its peak, read from `nvidia-smi`
+- Estimate for a 35-second video: 840 × average frame time, plus the start-up time of each shot
+
+**Then the owner decides:**
+
+| Result | Next step |
+|---|---|
+| The look is right, peak VRAM is 5 GB or less, and the estimate is 8 hours or less | Render on this computer. No rented GPU |
+| Too much VRAM or too slow | Simplify the scene or settings and test again |
+| Still too much or too slow, and the owner wants to keep the look | Compare rented GPU prices. Nothing is rented without approval |
+| The look is wrong | Change the style before building the kit |
+
+Eight hours is one night, or about 34 seconds per frame. One shot cannot represent a whole video, so the estimate is checked again on the first complete preview.
+
+Useful commands in PowerShell, not yet run on this computer:
+
+```powershell
+# Card, driver and memory in use
+nvidia-smi --query-gpu=name,driver_version,memory.used,memory.total --format=csv
+
+# Blender version, if installed in the usual place
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --version
+```
+
+### Phase 1: core pipeline, database, dashboard, story finder
+
+1. This plan and `CLAUDE.md`
+2. Project skeleton, tests and automatic checks on GitHub, on Windows
+3. Database and step states, with retry
+4. Worker and module interfaces, with the fakes
+5. Dashboard: list of videos, detail page, retry and approve buttons, CSRF protection
+6. Concept loader with declared steps, the Last 60 Seconds folder, and a marble race test concept
+7. Claude module, with the isolation check
+8. Story finder: theme in, scored ideas out
+9. Fact check with sources
+
+**Finished when:** the owner types "ancient Rome", gets scored ideas, picks one, sees its claims with checked sources, and can retry any step after restarting the app.
+
+### Phase 2: first 3D video
+
+1. Script, with every line linked or marked, and its approval page
+2. Voice module: edge-tts, cache, character count and pronunciation list
+3. Azure voice and the comparison
+4. Shot list with lengths taken from the voice
+5. Small Roman kit
+6. Blender module, low-resolution preview and its approval
+7. Full render, resumable overnight
+8. Edit with captions
+9. Publishing details and final approval
+
+**Finished when:** a 15 to 35 second Pompeii video at 1080 × 1920, with the Azure voice and its publishing details, is ready for approval.
+
+### Phase 3: YouTube
+
+Sign-in, upload, the `unknown` state with its channel check, scheduling, and the offer to delete temporary frames. **Finished when:** an approved video is uploaded privately, then published at the chosen time, and an upload interrupted on purpose does not create a second video.
+
+### Phase 4: analytics
+
+Daily results, retention, comparison between videos, and results used in idea scoring.
+
+YouTube's Analytics API provides a retention report, one video at a time:
+
+| Data | What it tells us |
+|---|---|
+| `audienceWatchRatio` | Share of views still watching at each point. It can pass 1 when people rewatch |
+| `relativeRetentionPerformance` | The same, compared with videos of similar length |
+| `startedWatching`, `stoppedWatching` | Where viewers join and leave |
+| `averageViewPercentage`, `averageViewDuration` | How much of the video is watched. Looping clips are not counted |
+
+Retention is matched with the shot list to show which shot loses viewers. **Not confirmed:** whether the full report is available for Shorts, and from how many views. The first published video will tell. If it is missing, the app uses the averages and says so.
+
+### Phase 5: market study and second concept
+
+**Finished when:** a second concept works without any change to the pipeline.
+
+## 10. Risks
+
+| Risk | What we do |
+|---|---|
+| Claude Code's documentation says `--bare` will become the default for `claude -p`. That mode ignores the plan login. | Record the Claude Code version, run the check in section 6 after each update, and look for a way to keep the plan login before upgrading |
+| Plan limits or rules for `claude -p` change | The Claude module is replaceable, and jobs wait at a limit |
+| Usage credits are turned on in the Claude account | The app cannot detect this. The owner checks the account setting |
+| YouTube may lock uploads from unaudited API projects as private. Versions of Google's own page disagree on whether this still applies. | Read the current rule at the start of phase 3, then test with one private video. Fallback: the app prepares the file and text, and the owner uploads by hand |
+| Scenes do not fit in 6 GB of VRAM, or render too slowly | One-shot test alongside phase 1, scene budget, low-resolution preview, and a rented GPU only with approval |
+| edge-tts stops working | It is only for drafts. Azure can make them too, within the free allowance |
+| Azure's free tier changes, or does not include the chosen voice | Keep the standard voice, stop at the limit, and ask the owner |
+| Videos look mass-produced | Compare each new story with earlier ones before the script |
+| A wrong fact is published | Checks in section 7, and the owner sees every line and its sources before approving |
+
+## 11. Owner's answers
+
+| Question | Answer |
+|---|---|
+| Computer | Windows 11, GTX 1660 Ti with 6 GB. Details in section 2 |
+| Language | English first, with text separate from the scenes |
+| Voice | edge-tts for drafts, Azure free tier for published videos |
+| YouTube channel | New, dedicated to history, not created yet |
+
+Still to do, by the owner:
+
+| Action | Needed by |
+|---|---|
+| Install Blender 5.2 LTS and run the one-shot test | Alongside phase 1 |
+| Check the usage credits setting on the Claude account | Claude module, phase 1 |
+| Create an Azure account and a Speech resource on the F0 tier, in a region with HD voices such as West Europe | Azure voice, phase 2 |
+| Create the YouTube channel | Phase 3 |
+
+## Sources
+
+- Claude Code: [run programmatically](https://code.claude.com/docs/en/headless), [authentication order](https://code.claude.com/docs/en/authentication), [command options](https://code.claude.com/docs/en/cli-reference), [clean configuration](https://code.claude.com/docs/en/debug-your-config)
+- Claude Help Center, [Agent SDK and `claude -p` with a plan](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)
+- Blender: [5.2 LTS](https://www.blender.org/releases/5-2/), [Python 3.13 in Blender 5.1](https://developer.blender.org/docs/release_notes/5.1/python_api/), and [requirements for 5.2, secondary source](https://www.renderahouse.com/blog/blender-system-requirements)
+- Azure AI Speech: [prices and free tier](https://azure.microsoft.com/en-in/pricing/details/speech/), [HD voices and supported SSML](https://learn.microsoft.com/azure/ai-services/speech-service/high-definition-voices), [pronunciation](https://learn.microsoft.com/azure/ai-services/speech-service/speech-synthesis-markup-pronunciation), [regions](https://learn.microsoft.com/azure/ai-services/speech-service/regions)
+- [edge-tts](https://pypi.org/project/edge-tts/), and [a port's note on the change to sentence timings](https://github.com/difyz9/edge-tts-go)
+- YouTube Data API: [video settings](https://developers.google.com/youtube/v3/docs/videos), [videos.insert, older version of the page](https://developers.google.com/youtube/v3/docs/videos/insert?hl=pt) (uploads locked) and [current version](https://developers.google.com/youtube/data/reference/rest/v3/videos/insert) (not locked)
+- YouTube Analytics API: [retention report](https://developers.google.com/youtube/analytics/channel_reports) and [metrics](https://developers.google.com/youtube/analytics/metrics)
+- YouTube Help, [altered or synthetic content](https://support.google.com/youtube/answer/14328491)
