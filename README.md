@@ -40,6 +40,24 @@ Try the dashboard with pretend videos. It opens in your browser; press `Ctrl+C` 
 .\.venv\Scripts\shorts-studio.exe dashboard --demo
 ```
 
+## Connect Claude
+
+The app uses your own Claude plan, never a paid key. It has its own sign-in, separate from VS Code and the desktop app.
+
+1. Turn **usage credits** off in your [Claude usage settings](https://claude.ai/settings/usage). The app cannot control this setting, and with credits on, use beyond your plan's limits can be charged.
+2. If `claude --version` does not work in PowerShell, install Claude Code, then open a new window:
+
+   ```powershell
+   irm https://claude.ai/install.ps1 | iex
+   ```
+
+3. Sign in, then run the check. The check asks Claude one short question:
+
+   ```powershell
+   .\.venv\Scripts\shorts-studio.exe claude login
+   .\.venv\Scripts\shorts-studio.exe claude check
+   ```
+
 ## Licence
 
 All rights reserved: not to be copied or reused without permission. See [LICENSE](LICENSE).

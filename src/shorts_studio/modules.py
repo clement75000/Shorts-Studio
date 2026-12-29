@@ -6,7 +6,7 @@ these descriptions, so a tool can be replaced without changing anything else.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -15,7 +15,19 @@ FRAMES_PER_SECOND = 24
 
 class Claude(Protocol):
     def ask(self, prompt: str, schema: dict[str, Any], tools: Sequence[str] = ()) -> Any:
-        """Answers in the format of the JSON schema, using only the tools listed."""
+        """Answers in the format of the JSON schema, using only the tools listed.
+
+        Raises PlanLimit if it must wait.
+        """
+
+
+class PlanLimit(Exception):
+    """Claude's plan has no room left for now. The step waits instead of failing."""
+
+    def __init__(self, reason: str, until: datetime | None = None):
+        self.until = until or datetime.now(UTC) + timedelta(minutes=30)
+        time = self.until.astimezone().strftime("%d %b, %H:%M")
+        super().__init__(f"{reason}. The next try is on {time}")
 
 
 @dataclass(frozen=True)

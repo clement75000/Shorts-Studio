@@ -197,7 +197,7 @@ Automated tests use only the fakes. They never call Claude, edge-tts, Azure or Y
 
 **Calling it**
 
-- Called with `--output-format json` and `--json-schema`. The answer is read from `structured_output`; `is_error` and a missing answer both count as failures.
+- Called with `--output-format stream-json` and `--json-schema`, with the prompt sent through standard input. The answer is read from `structured_output`; `is_error` and a missing answer both count as failures.
 - Only the tools a step needs are available. Web pages it reads are treated as information, never as instructions.
 
 **Using the plan login, not a key**
@@ -206,16 +206,24 @@ Several settings take priority over the plan login, so removing `ANTHROPIC_API_K
 
 - The command starts with an **allowlisted environment**: only the few variables Windows and Claude Code need. Everything else is dropped, including `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_PROFILE`, `ANTHROPIC_BASE_URL` and the `CLAUDE_CODE_USE_...` cloud provider variables.
 - The app has its own Claude Code settings folder, set with `CLAUDE_CONFIG_DIR`. The owner signs in there once with the plan. Personal settings, hooks, MCP servers and any `apiKeyHelper` in the usual folder are therefore not read.
-- The command runs in an empty folder with `--safe-mode`, `--strict-mcp-config` and `--disallowedTools "mcp__*"`. This also blocks connectors that come with the claude.ai account.
+- The command runs in an empty folder with `--safe-mode`, `--setting-sources=`, `--strict-mcp-config` and `--disallowedTools "mcp__*"`. This also blocks connectors that come with the claude.ai account.
+- The settings folder is `%LOCALAPPDATA%\ShortsStudio\claude`. It holds the login, so it is outside the project.
 - `--bare` is never used, because it ignores the plan login.
 
 **Checking it**
 
-A check on the owner's computer, run once at setup and after each Claude Code update, plants a fake key, a personal hook and an MCP server. It then confirms that none of them is used and that the plan login still works. It uses a little of the plan, so it is not part of the automated tests. If it fails, Claude steps are blocked.
+- Before each question, `claude auth status` must report the plan login. Anything else stops the step before Claude is asked. This uses nothing from the plan.
+- At the start of each answer, Claude Code reports its login, connectors and tools. If there is a key, a connector or an unexpected tool, the run is stopped.
+- `shorts-studio claude check` plants fake keys, a hook and a connector, then confirms that none of them is used and that Claude answers. The owner runs it at setup and after a Claude Code update. It asks one short question, so it is not part of the automated tests.
+
+**When the plan's limit is near or reached**
+
+- At the limit, the step waits until the reset time and starts again by itself. The dashboard shows the reason. Steps that do not need Claude go on.
+- Close to a limit, Claude Code also says whether usage credits are turned on. If they are, the app stops asking Claude until the reset, so that nothing is charged.
 
 **What the app cannot promise**
 
-When a plan limit is reached, the job waits and the dashboard says so. But **usage credits are a setting of the Claude account, and the app cannot see or control them**. If they are turned on, use beyond the plan's limits may be charged. The owner should check this setting on the Claude account before the first run.
+**Usage credits are a setting of the Claude account, and the app cannot control them.** The warning above depends on Claude Code sending it, and one long answer could pass the limit before the app can stop. The only sure protection is to keep usage credits off in [the account's usage settings](https://claude.ai/settings/usage). The owner should check this before the first run.
 
 ### Voice
 
@@ -396,7 +404,7 @@ Retention is matched with the shot list to show which shot loses viewers. **Not 
 |---|---|
 | Claude Code's documentation says `--bare` will become the default for `claude -p`. That mode ignores the plan login. | Record the Claude Code version, run the check in section 6 after each update, and look for a way to keep the plan login before upgrading |
 | Plan limits or rules for `claude -p` change | The Claude module is replaceable, and jobs wait at a limit |
-| Usage credits are turned on in the Claude account | The app cannot detect this. The owner checks the account setting |
+| Usage credits are turned on in the Claude account | The app pauses when Claude Code warns about it, but this is not certain. The owner keeps the setting off |
 | YouTube may lock uploads from unaudited API projects as private. Versions of Google's own page disagree on whether this still applies. | Read the current rule at the start of phase 3, then test with one private video. Fallback: the app prepares the file and text, and the owner uploads by hand |
 | Scenes do not fit in 6 GB of VRAM, or render too slowly | One-shot test alongside phase 1, scene budget, low-resolution preview, and a rented GPU only with approval |
 | edge-tts stops working | It is only for drafts. Azure can make them too, within the free allowance |
@@ -424,7 +432,7 @@ Still to do, by the owner:
 
 ## Sources
 
-- Claude Code: [run programmatically](https://code.claude.com/docs/en/headless), [authentication order](https://code.claude.com/docs/en/authentication), [command options](https://code.claude.com/docs/en/cli-reference), [clean configuration](https://code.claude.com/docs/en/debug-your-config)
+- Claude Code: [run programmatically](https://code.claude.com/docs/en/headless), [authentication order](https://code.claude.com/docs/en/authentication), [command options](https://code.claude.com/docs/en/cli-reference), [clean configuration](https://code.claude.com/docs/en/debug-your-config), [rate limit events](https://code.claude.com/docs/en/agent-sdk/typescript), [usage credits](https://code.claude.com/docs/en/costs)
 - Claude Help Center, [Agent SDK and `claude -p` with a plan](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)
 - Blender: [5.2 LTS](https://www.blender.org/releases/5-2/), [Python 3.13 in Blender 5.1](https://developer.blender.org/docs/release_notes/5.1/python_api/), and [requirements for 5.2, secondary source](https://www.renderahouse.com/blog/blender-system-requirements)
 - Azure AI Speech: [prices and free tier](https://azure.microsoft.com/en-in/pricing/details/speech/), [HD voices and supported SSML](https://learn.microsoft.com/azure/ai-services/speech-service/high-definition-voices), [pronunciation](https://learn.microsoft.com/azure/ai-services/speech-service/speech-synthesis-markup-pronunciation), [regions](https://learn.microsoft.com/azure/ai-services/speech-service/regions)
