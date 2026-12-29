@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
@@ -204,6 +204,7 @@ def create_app(
         with open_store() as store:
             view = _view(store, store.project(video), built)
             by_hand = store.facts_by_hand(video)
+            voice_use = store.voice_use()
             to_approve = None
             if view.current and view.current.look == "needs_approval":
                 to_approve = store.attempt_to_approve(video, view.current.name)
@@ -215,9 +216,23 @@ def create_app(
             video=view,
             to_approve=to_approve,
             by_hand=by_hand,
+            voice_use=voice_use,
             confirms=bool(view.current)
             and STEP_BY_NAME[view.current.name].approval is Approval.BEFORE,
         )
+
+    @app.get("/videos/{video}/voice/{number}")
+    def hear(video: int, number: int) -> Response:
+        with open_store() as store:
+            attempts = store.attempts(video, "voice")
+        if not 1 <= number <= len(attempts) or not attempts[number - 1].output:
+            raise LookupError("There is no such audio")
+        audio = Path(attempts[number - 1].output["audio"])
+        if not audio.is_file():
+            raise LookupError("The audio was deleted")
+        with audio.open("rb") as file:
+            kind = "audio/wav" if file.read(4) == b"RIFF" else "audio/mpeg"
+        return FileResponse(audio, media_type=kind)
 
     @app.post("/videos/{video}/{step}/approve")
     def approve(

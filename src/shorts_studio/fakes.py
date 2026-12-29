@@ -38,9 +38,12 @@ class FakeClaude:
 class FakeVoice:
     """Writes silence, with made-up word timings."""
 
-    def speak(self, text: str, audio: Path) -> Speech:
+    service, voice, is_draft = "fake", "silence", True
+
+    def speak(self, text: str, audio: Path, speed: int = 0) -> Speech:
+        each = SECONDS_PER_WORD / (1 + speed / 100)
         words = tuple(
-            Word(word, round(i * SECONDS_PER_WORD, 3), round((i + 1) * SECONDS_PER_WORD, 3))
+            Word(word, round(i * each, 3), round((i + 1) * each, 3))
             for i, word in enumerate(text.split())
         )
         seconds = words[-1].end if words else 0.0
@@ -50,7 +53,7 @@ class FakeVoice:
             file.setsampwidth(2)
             file.setframerate(SAMPLES_PER_SECOND)
             file.writeframes(bytes(2 * round(seconds * SAMPLES_PER_SECOND)))
-        return Speech(audio, words, seconds, service="fake", voice="silence", is_draft=True)
+        return Speech(audio, words, seconds, self.service, self.voice, self.is_draft)
 
 
 class FakeEngine3D:

@@ -64,7 +64,13 @@ The app uses your own Claude plan, never a paid key. It has its own sign-in, sep
 .\.venv\Scripts\shorts-studio.exe dashboard
 ```
 
-Type a theme, such as "ancient Rome", and click **Find stories**. After you choose a story, its facts are checked on the web: open **Fact check** in the list of steps to see each claim with its sources. The app then writes a script from the proven facts and waits for your approval. Each step uses some of your Claude plan; the fact check uses the most. Videos are kept in the `data` folder.
+Type a theme, such as "ancient Rome", and click **Find stories**. After you choose a story, its facts are checked on the web: open **Fact check** in the list of steps to see each claim with its sources. The app then writes a script from the proven facts and waits for your approval. Each of these steps uses some of your Claude plan; the fact check uses the most. Videos are kept in the `data` folder.
+
+## Listen to the voice
+
+After you approve the script, a free draft voice reads it. Open **Voice** in the list of steps to listen. It is only for your ears: published videos will use Azure's official voice, which is not connected yet.
+
+If a name sounds wrong, open `pronunciations/en.toml`, write the name as it should sound, and click **Run again** in the Voice step. Captions keep the normal spelling.
 
 ## Licence
 

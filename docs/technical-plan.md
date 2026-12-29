@@ -227,7 +227,7 @@ Several settings take priority over the plan login, so removing `ANTHROPIC_API_K
 
 ### Voice
 
-Two versions sit behind the same module, and a setting selects one. Both default to `en-US-AvaMultilingualNeural`.
+Two versions sit behind the same module, and a setting will select one. Only the draft version is built so far, so there is no setting yet. Both default to `en-US-AvaMultilingualNeural`.
 
 | | Draft: edge-tts | Published: Azure AI Speech |
 |---|---|---|
@@ -249,7 +249,9 @@ Two versions sit behind the same module, and a setting selects one. Both default
 - The app counts characters per month, shows the total, warns at 80% of the free allowance and stops before 100%. Azure's own figure is the reference.
 - Audio is cached by service, voice, settings, pronunciation list and exact text. Unchanged text is never generated twice.
 
-**Captions and shot lengths** use the word timings. Captions show the script's normal spelling, even when a word was respelled for the voice.
+**Length**: if the narration is slightly longer than the concept allows, it is spoken up to 12% faster. Beyond that the step fails and asks for a shorter script.
+
+**Captions and shot lengths** use the word timings. The voice cuts words in its own way, so each piece it reports is matched to a word of the script, in order. Captions show the script's normal spelling, even when a word was respelled for the voice.
 
 **Latin names**
 
@@ -261,6 +263,8 @@ One pronunciation list holds each name, its respelling and, where useful, its ph
 | Phonetic form, `<phoneme>` | No | Yes, to confirm by ear with this voice | No |
 | Pause, `<break>` | No | Yes | No |
 | Word timings | Yes | Yes | Yes |
+
+The list is `pronunciations/<language>.toml`, shared by all concepts because names sound the same everywhere. For now it holds one-word names and their respelling. The owner adds a name after hearing the voice say it badly.
 
 The names go inside each request. Azure's separate lexicon file is avoided because it must be hosted at a web address.
 

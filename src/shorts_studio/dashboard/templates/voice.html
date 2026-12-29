@@ -1,0 +1,12 @@
+{% macro show_voice(speech, address, voice_use) %}
+<audio controls preload="metadata" src="{{ address }}"></audio>
+<p>{{ "%.1f"|format(speech.seconds) }} seconds{% if speech.speed %}, spoken {{ speech.speed }}% faster to fit{% endif %}. Voice: {{ speech.voice }} ({{ speech.service }}).</p>
+{% if speech.is_draft %}<p>This is a draft voice, for your ears only. The published video will need the official one.</p>{% endif %}
+{% if speech.said %}<p>Names respelled for the voice: {% for name, said in speech.said.items() %}{{ name }} as “{{ said }}”{{ ", " if not loop.last }}{% endfor %}.</p>{% endif %}
+<ol class="times">
+  {% for line in speech.lines %}
+  <li><span class="when">{{ "%.1f"|format(line.start) }} to {{ "%.1f"|format(line.end) }} s</span> {{ speech.words|selectattr("line", "equalto", line.id)|map(attribute="text")|join(" ") }}</li>
+  {% endfor %}
+</ol>
+{% for service, characters in voice_use.items() %}<p class="when">Characters sent to {{ service }} this month: {{ characters }}.</p>{% endfor %}
+{% endmacro %}
