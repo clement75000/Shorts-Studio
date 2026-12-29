@@ -1,0 +1,88 @@
+"""What the app expects from each outside tool.
+
+Every tool has a real version and a fake one (see fakes.py). The rest of the app only knows
+these descriptions, so a tool can be replaced without changing anything else.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Protocol
+
+FRAMES_PER_SECOND = 24
+
+
+class Claude(Protocol):
+    def ask(self, prompt: str, schema: dict[str, Any], tools: Sequence[str] = ()) -> Any:
+        """Answers in the format of the JSON schema, using only the tools listed."""
+
+
+@dataclass(frozen=True)
+class Word:
+    text: str
+    start: float  # seconds from the beginning of the audio
+    end: float
+
+
+@dataclass(frozen=True)
+class Speech:
+    audio: Path
+    words: tuple[Word, ...]
+    seconds: float
+    service: str
+    voice: str
+    is_draft: bool  # a draft voice may never be published
+
+
+class Voice(Protocol):
+    def speak(self, text: str, audio: Path) -> Speech:
+        """Reads the text aloud into the audio file and says when each word is spoken."""
+
+
+@dataclass(frozen=True)
+class Shot:
+    name: str
+    seconds: float
+    scene: dict[str, Any]
+
+    @property
+    def frames(self) -> int:
+        return max(1, round(self.seconds * FRAMES_PER_SECOND))
+
+
+class Engine3D(Protocol):
+    def render(self, shot: Shot, folder: Path, percent: int = 100) -> list[Path]:
+        """Renders the frames missing from the folder, and returns all of them in order.
+
+        `percent` makes smaller pictures for previews.
+        """
+
+
+class YouTube(Protocol):
+    def upload(self, video: Path, title: str, description: str) -> str:
+        """Uploads a private video and returns its YouTube ID.
+
+        Raises NothingUploaded only if it is certain that nothing reached YouTube.
+        """
+
+    def find(self, code: str) -> str | None:
+        """Looks for a code in the descriptions of the channel's videos, private ones included."""
+
+    def schedule(self, youtube_id: str, when: datetime) -> None:
+        """Makes a private video public at the given time."""
+
+    def results(self, youtube_id: str) -> dict[str, Any]:
+        """Reads the video's views and other results."""
+
+
+class NothingUploaded(Exception):
+    """The upload failed before anything reached YouTube, so trying again is safe."""
+
+
+@dataclass(frozen=True)
+class Modules:
+    claude: Claude
+    voice: Voice
+    engine: Engine3D
+    youtube: YouTube

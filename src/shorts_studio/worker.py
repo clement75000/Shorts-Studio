@@ -1,0 +1,117 @@
+"""Runs the steps one at a time, and saves what happened."""
+
+import logging
+import secrets
+import sqlite3
+import threading
+import traceback
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from shorts_studio.modules import Modules, NothingUploaded
+from shorts_studio.steps import PUBLISH
+from shorts_studio.store import Project, Store
+
+log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class Job:
+    """Everything that a step needs to do its work."""
+
+    project: Project
+    step: str
+    input: dict[str, Any]
+    results: Mapping[str, Any]  # what each earlier step made
+    feedback: str | None  # why the owner refused the previous result, if they did
+    folder: Path  # for this attempt's files only
+    modules: Modules
+
+
+# Does the work of one step. What it returns is saved as JSON, so files are given as text paths.
+StepFunction = Callable[[Job], Any]
+
+
+class Worker:
+    def __init__(
+        self, store: Store, functions: Mapping[str, StepFunction], modules: Modules, data: Path
+    ):
+        self._store = store
+        self._functions = functions
+        self._modules = modules
+        self._data = data
+
+    def run_next(self) -> bool:
+        """Runs the next step that is ready. Returns False if there is nothing to do."""
+        ready = self._store.next_job()
+        if ready is None:
+            return False
+        project_id, step = ready
+        used = self._store.latest_results(project_id, before=step)
+        input = {"uses_attempts": {name: attempt.id for name, attempt in used.items()}}
+        if step == PUBLISH:
+            # Saved before the upload, so that an interrupted upload can be found on the channel.
+            input["code"] = f"SS-{secrets.token_hex(4)}"
+        feedback = self._store.last_refusal(project_id, step)
+        attempt_id = self._store.start(project_id, step, input)
+        number = self._store.attempts(project_id, step)[-1].number
+        folder = self._data / "videos" / str(project_id) / step / str(number)
+        log.info("Video %s: %s, attempt %s", project_id, step, number)
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            if step not in self._functions:
+                raise NotImplementedError(f"The step {step} is not built yet")
+            results = {name: attempt.output for name, attempt in used.items()}
+            project = self._store.project(project_id)
+            job = Job(project, step, input, results, feedback, folder, self._modules)
+            self._store.finish(attempt_id, self._functions[step](job))
+        except Exception as error:
+            self._record_error(attempt_id, step, folder, error)
+        return True
+
+    def _record_error(self, attempt_id: int, step: str, folder: Path, error: Exception) -> None:
+        message = str(error) or type(error).__name__
+        nothing_happened = isinstance(error, NothingUploaded | NotImplementedError)
+        if step == PUBLISH and not nothing_happened:
+            # Anything unexpected may have happened after the upload, so never assume it failed.
+            self._store.lose_track(attempt_id, message)
+        else:
+            self._store.fail(attempt_id, message)
+        log.warning("%s stopped: %s", step, message)
+        try:
+            (folder / "error.txt").write_text(traceback.format_exc(), encoding="utf-8")
+        except OSError:
+            log.warning("The details of the error could not be saved in %s", folder)
+
+    def run(self, stop: threading.Event, pause: float = 1.0) -> None:
+        """Works until `stop` is set. The step in progress is finished first."""
+        self._store.recover()
+        while not stop.is_set():
+            if not self.run_next():
+                stop.wait(pause)
+
+
+class AlreadyRunning(Exception):
+    """Another copy of the app is already working on these videos."""
+
+
+@contextmanager
+def only_worker(data: Path) -> Iterator[None]:
+    """Makes sure that one worker at a time uses the data folder.
+
+    A second one would think that the first one's step was interrupted. The lock is held by
+    SQLite, so it disappears even if the app crashes.
+    """
+    data.mkdir(parents=True, exist_ok=True)
+    lock = sqlite3.connect(data / "worker.lock", timeout=0, autocommit=True)
+    try:
+        try:
+            lock.execute("BEGIN EXCLUSIVE")
+        except sqlite3.OperationalError as error:
+            raise AlreadyRunning("Shorts Studio is already running") from error
+        yield
+    finally:
+        lock.close()

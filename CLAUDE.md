@@ -8,7 +8,7 @@ Read `docs/technical-plan.md` before designing or building anything. It holds th
 
 ## Status
 
-Early development. The code is in `src/shorts_studio` and the tests are in `tests`. The app starts but has no features yet. `steps.py` lists the pipeline's steps, `database.py` holds the tables, and `store.py` enforces the rules for moving from step to step. `tools/blender_test` is a separate test of the 3D look and speed that the owner runs on their computer.
+Early development. The code is in `src/shorts_studio` and the tests are in `tests`. The pipeline runs with fake tools only (`shorts-studio demo`); no real step is built yet. `steps.py` lists the pipeline's steps, `database.py` holds the tables, and `store.py` enforces the rules for moving from step to step. `worker.py` runs the steps, `modules.py` describes the outside tools, and `fakes.py` holds their fake versions. `tools/blender_test` is a separate test of the 3D look and speed that the owner runs on their computer.
 
 ## Commands
 
@@ -19,8 +19,9 @@ For PowerShell, from the project folder:
 py -3.15 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 
-# Run the app
+# Run the app, or a pretend video through every step
 .\.venv\Scripts\shorts-studio.exe
+.\.venv\Scripts\shorts-studio.exe demo
 
 # Check before every commit; GitHub runs the same checks on Windows
 .\.venv\Scripts\python.exe -m ruff check .
