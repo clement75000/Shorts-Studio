@@ -9,6 +9,8 @@ from shorts_studio.concepts import load_concepts
 from shorts_studio.dashboard.run import PORT, run_dashboard
 from shorts_studio.demo import run_demo
 from shorts_studio.paths import CONCEPTS
+from shorts_studio.voice_tools import use_voice
+from shorts_studio.voices import CHOICES
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -26,6 +28,14 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("login", "check"),
         help="login opens your browser; check asks Claude one short question",
     )
+    voice = commands.add_parser("voice", help="set up the official Azure voice, or change voice")
+    voice.add_argument(
+        "action",
+        choices=("key", "check", "compare", "use", "forget-key"),
+        help="key saves your Azure key; check says one short sentence; compare reads your newest"
+        " script with every voice; use changes the voice of the next narrations",
+    )
+    voice.add_argument("choice", nargs="?", choices=CHOICES, help="only for use")
     dashboard = commands.add_parser("dashboard", help="open the dashboard in your browser")
     dashboard.add_argument("--demo", action="store_true", help="use fake tools and pretend videos")
     dashboard.add_argument("--port", type=int, default=PORT, help=f"default: {PORT}")
@@ -67,6 +77,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return show_concepts()
     elif options.command == "claude":
         return use_claude(options.action)
+    elif options.command == "voice":
+        if options.choice and options.action != "use":
+            parser.error("a voice can only be named after: voice use")
+        return use_voice(options.action, options.choice)
     elif options.command == "dashboard":
         return run_dashboard(options.demo, options.port, not options.no_browser)
     else:

@@ -39,6 +39,10 @@ class FakeVoice:
     """Writes silence, with made-up word timings."""
 
     service, voice, is_draft = "fake", "silence", True
+    monthly_limit = None
+
+    def billed(self, text: str, speed: int = 0) -> int:
+        return len(text)
 
     def speak(self, text: str, audio: Path, speed: int = 0) -> Speech:
         each = SECONDS_PER_WORD / (1 + speed / 100)

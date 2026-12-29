@@ -11,9 +11,11 @@ license-files = ["LICENSE"]
 classifiers = ["Private :: Do Not Upload"] # PyPI refuses packages with this line
 dynamic = ["version"]
 dependencies = [
+  "azure-cognitiveservices-speech==1.53.2", # the official voice
   "edge-tts==7.4.3", # the draft voice
   "fastapi==0.170.1",
   "jinja2==3.1.6",
+  "keyring==25.7.0", # keeps the Azure key in Windows Credential Manager
   "python-multipart==0.0.37", # lets FastAPI read forms
   "truststore==0.10.5", # lets Windows check the certificates of websites
   "uvicorn==0.58.0",

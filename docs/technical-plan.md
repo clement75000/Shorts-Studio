@@ -227,7 +227,7 @@ Several settings take priority over the plan login, so removing `ANTHROPIC_API_K
 
 ### Voice
 
-Two versions sit behind the same module, and a setting will select one. Only the draft version is built so far, so there is no setting yet. Both default to `en-US-AvaMultilingualNeural`.
+Two versions sit behind the same module, and `shorts-studio voice use` selects one: `draft` (the default), `azure` or `azure-omni`. The choice applies to the next narrations. The first two default to `en-US-AvaMultilingualNeural`.
 
 | | Draft: edge-tts | Published: Azure AI Speech |
 |---|---|---|
@@ -246,10 +246,11 @@ Two versions sit behind the same module, and a setting will select one. Only the
 
 **Characters and cache**
 
+- Azure counts the text and its markup, except the `<speak>` and `<voice>` tags, and so does the app.
 - The app counts characters per month, shows the total, warns at 80% of the free allowance and stops before 100%. Azure's own figure is the reference.
 - Audio is cached by service, voice, settings, pronunciation list and exact text. Unchanged text is never generated twice.
 
-**Length**: if the narration is slightly longer than the concept allows, it is spoken up to 12% faster. Beyond that the step fails and asks for a shorter script.
+**Length**: if the narration is slightly longer than the concept allows, it is spoken up to 12% faster. Beyond that the step fails and asks for a shorter script. Omni cannot be sped up.
 
 **Captions and shot lengths** use the word timings. The voice cuts words in its own way, so each piece it reports is matched to a word of the script, in order. Captions show the script's normal spelling, even when a word was respelled for the voice.
 
@@ -264,13 +265,15 @@ One pronunciation list holds each name, its respelling and, where useful, its ph
 | Pause, `<break>` | No | Yes | No |
 | Word timings | Yes | Yes | Yes |
 
-The list is `pronunciations/<language>.toml`, shared by all concepts because names sound the same everywhere. For now it holds one-word names and their respelling. The owner adds a name after hearing the voice say it badly.
+The list is `pronunciations/<language>.toml`, shared by all concepts because names sound the same everywhere. For now it holds one-word names and their respelling, written into the text for every voice. Phonetic forms come only if respelling is not enough. The owner adds a name after hearing the voice say it badly.
 
 The names go inside each request. Azure's separate lexicon file is avoided because it must be hosted at a web address.
 
+**The key** is in Windows Credential Manager. The resource is on F0 in France Central, where the standard voice runs in the region itself and HD voices are processed in the European data zone.
+
 **Voice comparison**
 
-In phase 2 the owner listens to the same script in the standard voice and in `en-us-ava:DragonHDOmniLatestNeural`, and compares naturalness, Latin names, word timings and characters used. Two points to know first:
+`shorts-studio voice compare` reads the newest script with every voice. In phase 2 the owner listens to the same script in the standard voice and in `en-us-ava:DragonHDOmniLatestNeural`, and compares naturalness, Latin names, word timings and characters used. Two points to know first:
 
 - Azure's price page lists only "Neural" for the free tier. **Whether Omni works on F0 is not confirmed.** If it does not, the comparison stops there and the owner decides; the app does not switch tier.
 - Omni can say the same text slightly differently each time, so the approved audio file is kept and reused.
@@ -449,7 +452,6 @@ Still to do, by the owner:
 | Action | Needed by |
 |---|---|
 | Check the usage credits setting on the Claude account | Claude module, phase 1 |
-| Create an Azure account and a Speech resource on the F0 tier, in a region with HD voices such as West Europe | Azure voice, phase 2 |
 | Create the YouTube channel | Phase 3 |
 
 ## Sources

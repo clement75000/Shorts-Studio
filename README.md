@@ -68,9 +68,21 @@ Type a theme, such as "ancient Rome", and click **Find stories**. After you choo
 
 ## Listen to the voice
 
-After you approve the script, a free draft voice reads it. Open **Voice** in the list of steps to listen. It is only for your ears: published videos will use Azure's official voice, which is not connected yet.
+After you approve the script, a free draft voice reads it. Open **Voice** in the list of steps to listen. It is only for your ears: published videos use Azure's official voice.
 
 If a name sounds wrong, open `pronunciations/en.toml`, write the name as it should sound, and click **Run again** in the Voice step. Captions keep the normal spelling.
+
+## Connect the official voice
+
+You need an Azure Speech resource on the free F0 tier. In the Azure portal, open it, click **Manage keys** and copy **KEY 1**. Never send this key to anyone, and never put it in a file.
+
+```powershell
+.\.venv\Scripts\shorts-studio.exe voice key      # asks for the location and the key
+.\.venv\Scripts\shorts-studio.exe voice check    # says one short sentence
+.\.venv\Scripts\shorts-studio.exe voice compare  # reads your newest script with every voice
+```
+
+Then choose one with `voice use azure`, `voice use azure-omni` or `voice use draft`, and run the Voice step again. The app stops before 500,000 characters a month. `voice forget-key` deletes the key from your computer.
 
 ## Licence
 

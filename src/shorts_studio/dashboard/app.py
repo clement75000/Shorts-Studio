@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
+from shorts_studio.azure_voice import AzureVoice
 from shorts_studio.concepts import Concept
 from shorts_studio.dashboard.security import OnlyFromDashboard
 from shorts_studio.database import open_database
@@ -217,6 +218,7 @@ def create_app(
             to_approve=to_approve,
             by_hand=by_hand,
             voice_use=voice_use,
+            voice_limits={AzureVoice.service: AzureVoice.monthly_limit},
             confirms=bool(view.current)
             and STEP_BY_NAME[view.current.name].approval is Approval.BEFORE,
         )
