@@ -1,6 +1,6 @@
 # Technical plan
 
-Status: proposed. Merging this pull request approves it. Outside facts were checked on 29 December 2026; links are at the end. Anything not confirmed is marked as such.
+Status: approved on 29 December 2026. Outside facts were checked on 29 December 2026; links are at the end. Anything not confirmed is marked as such.
 
 ## 1. What we are building
 

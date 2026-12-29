@@ -8,7 +8,31 @@ The first concept is **Last 60 Seconds**: the final minute before a famous histo
 
 ## Status
 
-Planning. No app code yet.
+Early development. The app installs and starts, but has no features yet. The [technical plan](docs/technical-plan.md) lists what comes next.
+
+## Install on Windows
+
+Run these commands in PowerShell. You need [Git](https://git-scm.com) and Python 3.13. If Python 3.13 is missing, install it, then open a new PowerShell window:
+
+```powershell
+winget install --id Python.Python.3.13 --exact
+```
+
+Download the project and install it in its own folder, `.venv`:
+
+```powershell
+git clone https://github.com/clement75000/Shorts-Studio.git
+cd Shorts-Studio
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+```
+
+Check that it works:
+
+```powershell
+.\.venv\Scripts\shorts-studio.exe --version
+.\.venv\Scripts\python.exe -m pytest
+```
 
 ## Licence
 
