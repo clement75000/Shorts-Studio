@@ -32,6 +32,16 @@ LONGEST_PASSAGE = 60
 EXCERPT = 900  # characters
 EXCERPTS_PER_PAGE = 7
 
+# Only these kinds of page count. Claude names the kind, and the dashboard shows it.
+KINDS = (
+    "original text",  # a text of the time, or its translation
+    "academic",
+    "museum or heritage body",
+    "encyclopedia",
+    "news organization",
+)
+OTHER_KIND = "other website"
+
 # Anyone can write on these sites, so they never count as sources.
 NOT_RELIABLE = frozenset(
     "wikipedia.org wikimedia.org wikiquote.org fandom.com reddit.com quora.com medium.com"
@@ -49,6 +59,10 @@ Your task now: list the factual claims and find sources for them.
 - Use reliable pages: universities, museums, academic publishers, established encyclopedias, and
   translations of the ancient or original texts. Never use Wikipedia, forums, blogs, social
   networks, or pages written by an AI.
+- For each page, give its "kind". Use "academic" only for universities, scholars and academic
+  publishers. Use "{OTHER_KIND}" for sites by enthusiasts, travel sites, shops and any other page
+  whose authors are not known experts, even if it is well written. These pages do not count, so
+  look for better ones.
 - Prefer web pages that anyone can open. Avoid PDF files and pages that need a subscription.
 - Look for sources that disagree too, not only for those that agree.
 - Give only addresses that you have opened. Never guess an address.
@@ -142,7 +156,8 @@ def _research(job: Job, concept: Concept, story: Mapping[str, Any], saved: Path)
 
 
 def _research_schema() -> dict[str, Any]:
-    source = _object({"url": TEXT, "title": TEXT, "publisher": TEXT})
+    kind = {"type": "string", "enum": [*KINDS, OTHER_KIND]}
+    source = _object({"url": TEXT, "title": TEXT, "publisher": TEXT, "kind": kind})
     claim = _object({"text": TEXT, "sources": {"type": "array", "items": source}})
     return _object({"claims": {"type": "array", "items": claim}})
 
@@ -156,7 +171,8 @@ def _number_pages(answer: Any) -> dict[str, Any]:
             used = []
             for source in claim["sources"]:
                 url = source["url"].strip().split("#")[0]
-                if not text or not _is_web(url) or site(url) in NOT_RELIABLE:
+                known = source["kind"] in KINDS and site(url) not in NOT_RELIABLE
+                if not text or not _is_web(url) or not known:
                     continue
                 if url not in numbers:
                     if len(numbers) == MOST_PAGES:
@@ -166,6 +182,7 @@ def _number_pages(answer: Any) -> dict[str, Any]:
                         "url": url,
                         "title": source["title"].strip() or url,
                         "publisher": source["publisher"].strip() or site(url),
+                        "kind": source["kind"],
                     }
                 used.append(numbers[url])
             if text:
@@ -375,7 +392,7 @@ def _count(number: int, about: str) -> str:
 
 
 def _public(page: Mapping[str, Any]) -> dict[str, Any]:
-    return {name: page[name] for name in ("title", "publisher", "url")}
+    return {name: page[name] for name in ("title", "publisher", "url", "kind")}
 
 
 def _object(properties: dict[str, Any]) -> dict[str, Any]:

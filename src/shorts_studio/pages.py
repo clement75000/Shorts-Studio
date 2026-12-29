@@ -14,6 +14,8 @@ from collections.abc import Callable
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
+import truststore
+
 SECONDS = 20
 LARGEST_PAGE = 5_000_000  # bytes
 MOST_REDIRECTS = 5
@@ -69,7 +71,10 @@ class WebPages:
         connection.default_port = 443 if secure else 80  # some sites refuse "name:443"
         try:
             if secure:
-                plug = ssl.create_default_context().wrap_socket(plug, server_hostname=host)
+                # Asks Windows itself whether a certificate is trusted. Python's own list misses
+                # the authorities that Windows only fetches when they are first needed.
+                context = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+                plug = context.wrap_socket(plug, server_hostname=host)
             connection.sock = plug
             path = _ascii(parts.path or "/") + (f"?{_ascii(parts.query)}" if parts.query else "")
             connection.request("GET", path, headers=HEADERS)

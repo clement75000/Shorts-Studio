@@ -11,7 +11,7 @@
       {% for source in claim.sources %}
       <li>
         {{ "Supports it" if source.verdict == "supports" else "Contradicts it" }}:
-        <a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.title }}</a>, {{ source.publisher }}
+        <a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.title }}</a>, {{ source.publisher }}{% if source.kind %} ({{ source.kind }}){% endif %}
         <q>{{ source.passage }}</q>
       </li>
       {% endfor %}

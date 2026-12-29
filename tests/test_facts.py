@@ -38,7 +38,12 @@ TEXTS = {
 
 
 def source(url: str) -> dict:
-    return {"url": url, "title": f"Page {url}", "publisher": f"Publisher of {site(url)}"}
+    return {
+        "url": url,
+        "title": f"Page {url}",
+        "publisher": f"Publisher of {site(url)}",
+        "kind": "academic",
+    }
 
 
 def found(*claims: tuple[str, list[str]]) -> dict:
@@ -222,6 +227,14 @@ def test_unreliable_sites_are_ignored(studio: Studio) -> None:
     wiki = ["https://en.wikipedia.org/wiki/Claudius", "https://someone.medium.com/x", "ftp://x.y/z"]
     failed = studio.check(found(("Claudius hid.", wiki)))
     assert "no claim with a reliable source" in failed.error
+
+
+def test_sites_by_enthusiasts_are_ignored(studio: Studio) -> None:
+    given = found(("Claudius hid.", [ONE, TWO]))
+    given["claims"][0]["sources"][1]["kind"] = "other website"
+    failed = studio.check(given, PROVEN)
+    assert "No claim has enough sources" in failed.error
+    assert TEXTS[TWO] not in studio.modules.claude.prompts[-1]
 
 
 def test_pages_that_cannot_be_opened_fail_the_step(studio: Studio) -> None:

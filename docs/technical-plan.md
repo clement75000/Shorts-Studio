@@ -293,7 +293,7 @@ The code enforces these rules; they are not only written in a prompt:
 - A claim with too few checked sources is `unproven`, whatever Claude thinks. Like `rejected`, it cannot be used in the script.
 - If every source relies on one older account, such as Suetonius, the claim becomes `disputed` and the video must name the author, unless the claim already does.
 - If a checked source contradicts a `confirmed` claim, it becomes `disputed`.
-- Wikipedia, forums, blogs and social networks never count as sources.
+- Wikipedia, forums, blogs and social networks never count as sources. For other pages, Claude names the kind, and only original texts, academic pages, museums and heritage bodies, encyclopedias and news organizations count. The dashboard shows the kind, because Claude can be wrong about it.
 - `disputed` and `legend` claims need visible wording in the video, such as "according to legend".
 - **Every script line, spoken or on screen, must link to at least one claim or be marked "not a fact".** A line with neither blocks the script.
 - A quote needs an exact source. Otherwise it is removed.

@@ -40,6 +40,7 @@ def _claim(text: str, label: str, wording: str = "") -> dict[str, Any]:
         "title": "A pretend page",
         "publisher": "Nobody",
         "url": "https://example.com/",
+        "kind": "other website",
         "verdict": "supports",
         "passage": "A pretend passage that no page contains.",
         "origin": "",
