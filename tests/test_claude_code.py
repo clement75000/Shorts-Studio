@@ -12,7 +12,7 @@ from shorts_studio import claude_code
 from shorts_studio.claude_code import ClaudeCode, ClaudeError, check, clean_environment
 from shorts_studio.database import open_database
 from shorts_studio.fakes import fake_modules
-from shorts_studio.modules import PlanLimit
+from shorts_studio.modules import Paused, PlanLimit
 from shorts_studio.store import Store
 from shorts_studio.worker import Worker
 
@@ -315,3 +315,41 @@ def test_check_reports_a_trap_that_worked(fake: Fake) -> None:
     shown: list[str] = []
     assert not check(fake.claude, shown.append)
     assert "paid key" in shown[-1]
+
+
+# --- The 3D work, which may run commands ---
+
+
+def test_the_3d_work_may_run_commands_but_not_read_the_web(fake: Fake, tmp_path: Path) -> None:
+    folder = tmp_path / "scenes"
+    folder.mkdir()
+    (folder / "scene.py").touch()
+    tools = [*claude_code.WORK_TOOLS, "StructuredOutput"]
+    fake.will(start(tools=tools), result())
+    assert fake.claude.work(folder, "Improve it", SCHEMA) == {"title": "Pompeii"}
+    [call] = fake.questions
+    assert call["files"] == ["scene.py"]
+    assert f"--allowedTools={','.join(claude_code.WORK_TOOLS)}" in call["arguments"]
+    assert "--safe-mode" in call["arguments"]
+    assert not {"WebFetch", "WebSearch"} & set(claude_code.WORK_TOOLS)
+
+
+def test_a_question_never_gets_commands(fake: Fake) -> None:
+    fake.will(start(tools=["StructuredOutput", claude_code.SHELL]), result())
+    with pytest.raises(ClaudeError, match="unexpected tools"):
+        fake.ask()
+
+
+def test_the_3d_work_never_uses_a_paid_key(fake: Fake, tmp_path: Path) -> None:
+    fake.will(start(apiKeySource="ANTHROPIC_API_KEY"), result())
+    with pytest.raises(ClaudeError, match="paid key"):
+        fake.claude.work(tmp_path, "Improve it", SCHEMA)
+
+
+def test_closing_the_app_stops_the_3d_work_at_once(fake: Fake, tmp_path: Path) -> None:
+    fake.will(start(), "wait", result())
+    fake.claude.stop()
+    started = time.monotonic()
+    with pytest.raises(Paused):
+        fake.claude.work(tmp_path, "Improve it", SCHEMA)
+    assert time.monotonic() - started < 30

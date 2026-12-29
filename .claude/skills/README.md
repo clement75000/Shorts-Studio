@@ -2,7 +2,7 @@
 
 These folders teach Claude to write and check Blender scripts. They are exact copies from [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills), version 2.1.3, commit `d26a1324ab74b5e1b952b1f7d5e776231d3aae8e`. Their license is MIT: see `LICENSE-blender-skills.txt`.
 
-Claude Code can use them when it works on this project. The app does not use them yet: it starts Claude with `--safe-mode`, which turns skills off.
+Claude Code can use them when it works on this project. The app uses them too: when Claude works on the 3D scenes of a video, `scene_work.py` lists them in the prompt, and Claude opens the ones it needs.
 
 ## Rules
 

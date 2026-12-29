@@ -4,6 +4,7 @@ name = "Last 60 Seconds"
 summary = "The final minute before a famous historical event, told as a countdown."
 look = "Cinematic 3D, like a serious video game: realistic people, worn metal, warm light, shallow focus."
 style = "realistic" # or "stylized"
+claude_builds = true # Claude improves the scenes with its own Blender code, without restriction
 countdown = 60 # seconds, shown on the screen; it reaches zero at the end
 
 steps = [

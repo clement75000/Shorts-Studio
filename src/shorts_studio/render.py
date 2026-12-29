@@ -56,9 +56,11 @@ def render_video(job: Job, concept: Concept) -> Any:
     return result
 
 
-def render_shots(job: Job, concept: Concept, percent: int) -> tuple[list[Path], dict[str, Any]]:
+def render_shots(
+    job: Job, concept: Concept, percent: int, code: str | Path | None = None
+) -> tuple[list[Path], dict[str, Any]]:
     """Renders every shot, and returns the pictures with what the owner should know."""
-    engine, shots = job.modules.engine, shots_of(job, concept)
+    engine, shots = job.modules.engine, shots_of(job, concept, code)
     started = time.monotonic()
     folders = _folders(job, shots, percent)
     progress = {
@@ -85,9 +87,12 @@ def render_shots(job: Job, concept: Concept, percent: int) -> tuple[list[Path], 
     }
 
 
-def shots_of(job: Job, concept: Concept) -> list[Shot]:
+def shots_of(job: Job, concept: Concept, code: str | Path | None = None) -> list[Shot]:
+    """The shots, with Claude's 3D code: the one given, or the one of the approved preview."""
     plan = job.results["shot_list"]
+    code = code or (job.results.get("preview", {}).get("scene") or {}).get("code")
     scene = {"plan": plan, "kit": str(concept.folder / "kit"), "style": concept.style}
+    scene["code"] = str(code) if code else None
     return [Shot(shot["name"], shot["seconds"], scene) for shot in plan["shots"]]
 
 
@@ -101,6 +106,8 @@ def describe_progress(folder: Path, now: float | None = None) -> str:
         saved = json.loads((folder / PROGRESS).read_text(encoding="utf-8"))
     except OSError, ValueError:
         return "Getting ready"
+    if "text" in saved:
+        return saved["text"]
     counts = [(count_pictures(Path(place)), wanted) for place, wanted in saved["shots"]]
     done, total = sum(count for count, _ in counts), sum(wanted for _, wanted in counts)
     if done >= total:
