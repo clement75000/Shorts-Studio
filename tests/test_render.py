@@ -236,6 +236,7 @@ def test_a_program_never_outlives_the_app(tmp_path: Path) -> None:
         time.sleep(0.05)
     running.kill()
     running.wait()
+    running.stdout.close()
     time.sleep(1)
     before = sign.read_text()
     time.sleep(1)
