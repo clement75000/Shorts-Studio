@@ -221,7 +221,7 @@ def walk(distance: float, step: float = STEP) -> Pose:
         "fore_l.rx": -20 + 9 * math.cos(turn - 0.8),
         "fore_r.rx": -20 - 9 * math.cos(turn - 0.8),
         "grip_l.rx": 42,
-        "grip_r.rx": 42,
+        "grip_r.rx": 54,
     }
 
 

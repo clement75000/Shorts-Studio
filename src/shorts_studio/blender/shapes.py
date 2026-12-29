@@ -59,14 +59,33 @@ def surface(
 
 
 def light_beam(name: str, color: Sequence[float], strength: float) -> bpy.types.Material:
-    """A faint glow that lets everything behind it show, for shafts of light."""
+    """A faint glow that lets everything behind it show, for round shafts of light.
+
+    It fades toward the sides of the shaft, and along it as its "fade" color says, so that no edge
+    can be seen.
+    """
     material = bpy.data.materials.new(name)
     nodes, links = material.node_tree.nodes, material.node_tree.links
     nodes.clear()
     glow, clear = nodes.new("ShaderNodeEmission"), nodes.new("ShaderNodeBsdfTransparent")
     both, out = nodes.new("ShaderNodeAddShader"), nodes.new("ShaderNodeOutputMaterial")
     glow.inputs["Color"].default_value = (*color, 1)
-    glow.inputs["Strength"].default_value = strength
+    side, along = nodes.new("ShaderNodeLayerWeight"), nodes.new("ShaderNodeAttribute")
+    along.attribute_name = "fade"
+    middle = nodes.new("ShaderNodeMath")
+    middle.operation, middle.inputs[0].default_value = "SUBTRACT", 1.0
+    links.new(side.outputs["Facing"], middle.inputs[1])
+    last = middle
+    for factor in (middle.outputs[0], along.outputs["Fac"], strength):
+        times = nodes.new("ShaderNodeMath")
+        times.operation = "MULTIPLY"
+        links.new(last.outputs[0], times.inputs[0])
+        if isinstance(factor, float):
+            times.inputs[1].default_value = factor
+        else:
+            links.new(factor, times.inputs[1])
+        last = times
+    links.new(last.outputs[0], glow.inputs["Strength"])
     links.new(glow.outputs[0], both.inputs[0])
     links.new(clear.outputs[0], both.inputs[1])
     links.new(both.outputs[0], out.inputs["Surface"])

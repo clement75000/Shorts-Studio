@@ -95,6 +95,7 @@ class Actor:
 
 
 # The joints of a pose, and what each of them hangs from.
+THUMB_OPEN = 13  # degrees between a relaxed thumb and the fingers
 TREE = {
     "hips": None,
     "spine": "hips",
@@ -157,6 +158,7 @@ class Figure:
         self.first = {joint: names[0] for joint, names in bones.items()}
         self.neutral = self._arms_down(bones)
         self.fingers = self._finger_axes(fingers)
+        self.thumbs = self._close_thumbs(fingers)
         self.palms = {side: self._palm(bones, fingers, side) for side in "lr"}
         for bone in rig.pose.bones:
             bone.rotation_mode = "QUATERNION"
@@ -191,6 +193,16 @@ class Figure:
                     axes[bone] = (axis, share * (1.0, 1.15, 0.8)[part])
         return axes
 
+    def _close_thumbs(self, fingers: dict) -> dict[str, Matrix]:
+        """Brings each thumb beside the hand. Models are made with it wide open, to dress them."""
+        turns = {}
+        for hand in fingers.values():
+            thumb = self.at(hand[0][1]) - self.at(hand[0][0])
+            finger = self.at(hand[2][1]) - self.at(hand[2][0])
+            close = max(0.0, thumb.angle(finger) - math.radians(THUMB_OPEN))
+            turns[hand[0][0]] = Matrix.Rotation(close, 3, thumb.cross(finger))
+        return turns
+
     def _palm(self, bones: dict, fingers: dict, side: str) -> tuple[Vector, Matrix]:
         """The middle of the palm, and the turn of the hand, when the person is at rest."""
         wrist = self.at(bones[f"hand_{side}"][0])
@@ -219,6 +231,8 @@ class Figure:
                 side = "l" if self.at(name).x > 0 else "r"
                 angle = math.radians(changes.get(f"grip_{side}", {}).get("rx", 14.0) * share)
                 world[name] = world[parent] @ Matrix.Rotation(angle, 3, axis)
+                if name in self.thumbs:
+                    world[name] = world[name] @ self.thumbs[name]
             elif name in self.twists:
                 world[name] = turns.get(f"twist_{self.twists[name]}", world[parent])
             else:
