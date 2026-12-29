@@ -309,7 +309,7 @@ Each line is one small pull request with its own tests.
 
 ### Alongside phase 1: one-shot Blender test
 
-The look is the biggest unknown, so it is tested first, on the owner's computer. This is a small separate script, not the 3D module.
+The look is the biggest unknown, so it is tested first, on the owner's computer. This is a small separate script in `tools/blender_test`, not the 3D module.
 
 **The shot:** two seconds (48 frames) of a miniature Roman street with instanced buildings, 1K to 2K textures and stylized smoke, in EEVEE at 1080 × 1920 and 24 fps. One frame is also rendered in Cycles for comparison.
 
@@ -318,7 +318,7 @@ The look is the biggest unknown, so it is tested first, on the owner's computer.
 - Blender version, graphics card, driver, and any error, to confirm that the card works
 - Time of the first frame, then the average and slowest of the others
 - VRAM in use before the render and at its peak, read from `nvidia-smi`
-- Estimate for a 35-second video: 840 × average frame time, plus the start-up time of each shot
+- Estimate for a 35-second video: 840 × average frame time, plus the start-up time of each shot, counting 8 shots
 
 **Then the owner decides:**
 
@@ -331,15 +331,7 @@ The look is the biggest unknown, so it is tested first, on the owner's computer.
 
 Eight hours is one night, or about 34 seconds per frame. One shot cannot represent a whole video, so the estimate is checked again on the first complete preview.
 
-Useful commands in PowerShell, not yet run on this computer:
-
-```powershell
-# Card, driver and memory in use
-nvidia-smi --query-gpu=name,driver_version,memory.used,memory.total --format=csv
-
-# Blender version, if installed in the usual place
-& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --version
-```
+How to run it: [`tools/blender_test/README.md`](../tools/blender_test/README.md).
 
 ### Phase 1: core pipeline, database, dashboard, story finder
 

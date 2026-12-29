@@ -8,7 +8,7 @@ Read `docs/technical-plan.md` before designing or building anything. It holds th
 
 ## Status
 
-Early development. The code is in `src/shorts_studio` and the tests are in `tests`. The app starts but has no features yet.
+Early development. The code is in `src/shorts_studio` and the tests are in `tests`. The app starts but has no features yet. `tools/blender_test` is a separate test of the 3D look and speed that the owner runs on their computer.
 
 ## Commands
 
