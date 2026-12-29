@@ -2,7 +2,50 @@
 
 import socket
 
+import keyring
+import keyring.backend
+import keyring.errors
 import pytest
+
+from shorts_studio import azure_voice
+
+
+class MemoryKeyring(keyring.backend.KeyringBackend):
+    """A pretend Windows Credential Manager."""
+
+    priority = 1
+
+    def __init__(self):
+        super().__init__()
+        self.keys = {}
+
+    def get_password(self, service, username):
+        return self.keys.get((service, username))
+
+    def set_password(self, service, username, password):
+        self.keys[service, username] = password
+
+    def delete_password(self, service, username):
+        if self.keys.pop((service, username), None) is None:
+            raise keyring.errors.PasswordDeleteError
+
+
+@pytest.fixture(autouse=True)
+def protect_azure(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keeps tests away from the owner's real key, and from Azure.
+
+    Azure's package does not use Python's sockets, so `block_internet` cannot stop it.
+    """
+    real = keyring.get_keyring()
+    keyring.set_keyring(MemoryKeyring())
+
+    def refuse(*_args):
+        pytest.fail("A test tried to call Azure")
+
+    monkeypatch.setattr(azure_voice, "ask_azure", refuse)
+    yield
+    keyring.set_keyring(real)
+
 
 LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost"}
 

@@ -1,12 +1,16 @@
-{% macro show_voice(speech, address, voice_use) %}
+{% macro show_voice(speech, address, voice_use, voice_limits) %}
 <audio controls preload="metadata" src="{{ address }}"></audio>
 <p>{{ "%.1f"|format(speech.seconds) }} seconds{% if speech.speed %}, spoken {{ speech.speed }}% faster to fit{% endif %}. Voice: {{ speech.voice }} ({{ speech.service }}).</p>
-{% if speech.is_draft %}<p>This is a draft voice, for your ears only. The published video will need the official one.</p>{% endif %}
+{% if speech.is_draft %}<p>This is a draft voice, for your ears only. The published video will need the official one, from Azure.</p>{% endif %}
 {% if speech.said %}<p>Names respelled for the voice: {% for name, said in speech.said.items() %}{{ name }} as “{{ said }}”{{ ", " if not loop.last }}{% endfor %}.</p>{% endif %}
 <ol class="times">
   {% for line in speech.lines %}
   <li><span class="when">{{ "%.1f"|format(line.start) }} to {{ "%.1f"|format(line.end) }} s</span> {{ speech.words|selectattr("line", "equalto", line.id)|map(attribute="text")|join(" ") }}</li>
   {% endfor %}
 </ol>
-{% for service, characters in voice_use.items() %}<p class="when">Characters sent to {{ service }} this month: {{ characters }}.</p>{% endfor %}
+{% for service, characters in voice_use.items() %}
+{% set limit = voice_limits.get(service) %}
+<p class="when">Characters sent to {{ service }} this month: {{ "{:,}".format(characters) }}{% if limit %} of {{ "{:,}".format(limit) }} free{% endif %}.</p>
+{% if limit and characters >= limit * 0.8 %}<p><strong>More than 80% of the free characters are used.</strong> The app stops before the limit, until next month.</p>{% endif %}
+{% endfor %}
 {% endmacro %}

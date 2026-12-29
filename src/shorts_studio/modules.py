@@ -47,10 +47,18 @@ class Speech:
     is_draft: bool  # a draft voice may never be published
 
 
+class VoiceError(Exception):
+    """The voice could not speak. The message says why."""
+
+
 class Voice(Protocol):
     service: str
     voice: str
     is_draft: bool
+    monthly_limit: int | None  # characters
+
+    def billed(self, text: str, speed: int = 0) -> int:
+        """How many characters the service counts for this text."""
 
     def speak(self, text: str, audio: Path, speed: int = 0) -> Speech:
         """Reads the text aloud into the audio file and says when each word is spoken.

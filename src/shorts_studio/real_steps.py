@@ -13,7 +13,7 @@ from shorts_studio.pages import WebPages
 from shorts_studio.paths import PRONUNCIATIONS
 from shorts_studio.script import write_script
 from shorts_studio.stories import find_stories, use_theme
-from shorts_studio.voices import EdgeVoice, SavedVoice
+from shorts_studio.voices import ChosenVoice
 from shorts_studio.worker import Job, StepFunction
 
 
@@ -30,7 +30,7 @@ class NotConnected:
 def real_modules(data: Path) -> Modules:
     return Modules(
         claude=ClaudeCode(minutes=30),  # searching and reading many pages takes time
-        voice=SavedVoice(EdgeVoice(), data),
+        voice=ChosenVoice(data),
         engine=NotConnected("Blender"),
         youtube=NotConnected("YouTube"),
         pages=WebPages(),

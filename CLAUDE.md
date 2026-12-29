@@ -8,7 +8,7 @@ Read `docs/technical-plan.md` before designing or building anything. It holds th
 
 ## Status
 
-Early development. The code is in `src/shorts_studio` and the tests are in `tests`. `shorts-studio dashboard` finds real stories with Claude, checks their facts, writes the script and reads it aloud with the draft voice; the steps after the voice are not built yet, and `--demo` shows them with pretend ones. `real_steps.py` lists the steps that are really built, and `stories.py` is the story finder, `facts.py` the fact check, `pages.py` the web page reader, `script.py` the script, `narration.py` the voice step with its word times, and `voices.py` the real voices and their saved audio. `steps.py` lists the pipeline's steps, `database.py` holds the tables, and `store.py` enforces the rules for moving from step to step. `worker.py` runs the steps, `modules.py` describes the outside tools, and `fakes.py` holds their fake versions. `claude_code.py` is the real Claude module; the Azure voice, Blender and YouTube are not connected yet. `concepts.py` reads and checks the concepts in `concepts/`; `tests/concepts/marble_race` proves that the pipeline is not tied to one. `dashboard/` holds the web pages, and `dashboard/security.py` protects every button. `tools/blender_test` is a separate test of the 3D look and speed that the owner runs on their computer.
+Early development. The code is in `src/shorts_studio` and the tests are in `tests`. `shorts-studio dashboard` finds real stories with Claude, checks their facts, writes the script and reads it aloud; the steps after the voice are not built yet, and `--demo` shows them with pretend ones. `real_steps.py` lists the steps that are really built, and `stories.py` is the story finder, `facts.py` the fact check, `pages.py` the web page reader, `script.py` the script, `narration.py` the voice step with its word times, `voices.py` the draft voice, the saved audio and the choice of voice, `azure_voice.py` the official voice, and `voice_tools.py` the `voice` commands. `steps.py` lists the pipeline's steps, `database.py` holds the tables, and `store.py` enforces the rules for moving from step to step. `worker.py` runs the steps, `modules.py` describes the outside tools, and `fakes.py` holds their fake versions. `claude_code.py` is the real Claude module; Blender and YouTube are not connected yet. `concepts.py` reads and checks the concepts in `concepts/`; `tests/concepts/marble_race` proves that the pipeline is not tied to one. `dashboard/` holds the web pages, and `dashboard/security.py` protects every button. `tools/blender_test` is a separate test of the 3D look and speed that the owner runs on their computer.
 
 ## Commands
 
@@ -31,13 +31,19 @@ py -3.15 -m venv .venv
 .\.venv\Scripts\shorts-studio.exe claude login
 .\.venv\Scripts\shorts-studio.exe claude check
 
+# Save the Azure key, test it, compare the voices, choose one. Only the owner runs these
+.\.venv\Scripts\shorts-studio.exe voice key
+.\.venv\Scripts\shorts-studio.exe voice check
+.\.venv\Scripts\shorts-studio.exe voice compare
+.\.venv\Scripts\shorts-studio.exe voice use azure
+
 # Check before every commit; GitHub runs the same checks on Windows
 .\.venv\Scripts\python.exe -m ruff check .
 .\.venv\Scripts\python.exe -m ruff format --check .
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-`tests/conftest.py` blocks the internet in every test. Do not work around it.
+`tests/conftest.py` blocks the internet, Azure and the real key store in every test. Do not work around it.
 
 ## Architecture rules
 
