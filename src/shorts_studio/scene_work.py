@@ -43,6 +43,26 @@ def before_picture(stage, frame):
     """Called before each picture."""
 '''
 
+# Blender may read a short address such as "tries/a" from the root of the disk, so it always gets
+# the full one, and the tries stay in Claude's folder.
+HELPER = """import subprocess
+import sys
+from pathlib import Path
+
+COMMAND = {command!r}
+HERE = Path(__file__).resolve().parent
+shot, *options = sys.argv[1:]
+options = [part for option in options for part in option.split("=", 1)]
+if "--out" in options[:-1]:
+    place = options.index("--out") + 1
+    out = (HERE / options[place]).resolve()
+    if not out.is_relative_to(HERE):
+        out = HERE / "tries" / out.name
+    options[place] = str(out)
+    print("The pictures go to", out, flush=True)
+sys.exit(subprocess.run([*COMMAND, "--shot", shot, *options]).returncode)
+"""
+
 PROMPT = """
 You are the 3D artist of a short video. The app has already built every shot in Blender {version}
 from simple code. Make the pictures look like a finished, cinematic film: light, materials, dust
@@ -181,12 +201,7 @@ def _prompt(job: Job, concept: Concept, folder: Path) -> str:
     # The helper starts Blender with the right options, so that every try is like the real thing.
     first = shots_of(job, concept, folder / CODE)[0]
     command = engine.try_command(first, folder / "plan.json")
-    (folder / TRY).write_text(
-        f"import subprocess\nimport sys\n\nCOMMAND = {command!r}\n"
-        "shot, *options = sys.argv[1:]\n"
-        "sys.exit(subprocess.run([*COMMAND, '--shot', shot, *options]).returncode)\n",
-        encoding="utf-8",
-    )
+    (folder / TRY).write_text(HELPER.format(command=command), encoding="utf-8")
     facts = job.results.get("script", {}).get("facts", {}).values()
     parts = [
         PROMPT.format(

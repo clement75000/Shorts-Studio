@@ -1,6 +1,9 @@
 """Claude's 3D work. Claude and Blender are always pretend ones."""
 
+import ast
 import json
+import subprocess
+import sys
 from contextlib import closing
 from pathlib import Path
 
@@ -14,6 +17,7 @@ from shorts_studio.modules import Modules, Paused, PlanLimit
 from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.render import describe_progress
+from shorts_studio.scene_work import HELPER
 from shorts_studio.store import Store
 from shorts_studio.worker import Worker
 
@@ -110,6 +114,27 @@ def test_claude_improves_every_shot(studio: Studio) -> None:
     work = studio.folder / "scenes" / str(studio.video)
     assert json.loads((work / "plan.json").read_text())["shots"] == PLAN["shots"]
     compile((work / "try_shot.py").read_text(encoding="utf-8"), "try_shot.py", "exec")
+
+
+@pytest.mark.parametrize(
+    ("asked", "used"),
+    [
+        (["--out", "tries/a"], "tries/a"),
+        (["--out=tries/a"], "tries/a"),
+        (["--out", "/tries/a"], "tries/a"),  # as when Claude left files in C:\\tries
+        (["--out", "../elsewhere"], "tries/elsewhere"),
+    ],
+)
+def test_claudes_tries_stay_in_its_folder(tmp_path: Path, asked, used) -> None:
+    show = [sys.executable, "-c", "import sys; print(sys.argv[1:])"]
+    helper = tmp_path / "work" / "try_shot.py"
+    helper.parent.mkdir()
+    helper.write_text(HELPER.format(command=show), encoding="utf-8")
+    command = [sys.executable, str(helper), "shot-01", "--frames", "1", *asked]
+    said = subprocess.run(command, capture_output=True, text=True, check=True, cwd=tmp_path)  # noqa: S603
+    given = ast.literal_eval(said.stdout.splitlines()[-1])
+    wanted = str((helper.parent / used).resolve())
+    assert given == ["--shot", "shot-01", "--frames", "1", "--out", wanted]
 
 
 def test_claude_knows_the_skills_and_the_rules(studio: Studio) -> None:
