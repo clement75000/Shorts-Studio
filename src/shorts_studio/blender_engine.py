@@ -5,14 +5,12 @@ everything that can change them. So a retry or an interruption never renders the
 twice, and changing one shot does not touch the others.
 """
 
-import ctypes
 import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
-import sys
 import threading
 import time
 from collections.abc import Iterator, Mapping
@@ -22,7 +20,7 @@ from typing import IO, Any
 
 from shorts_studio.modules import Paused, Shot
 from shorts_studio.paths import ASSETS
-from shorts_studio.processes import tie_to_app
+from shorts_studio.processes import awake, tie_to_app
 
 SCRIPTS = Path(__file__).parent / "blender"
 VERSION = "5.2"
@@ -97,7 +95,7 @@ class Blender:
             *(*self.try_command(shot, plan), "--shot", shot.name, "--out", str(frames)),
             *("--percent", str(percent), "--samples", str(self._samples_for(percent))),
         ]
-        with log.open("w", encoding="utf-8", errors="replace") as output, _awake():
+        with log.open("w", encoding="utf-8", errors="replace") as output, awake():
             with self._watch_memory():
                 code = self._run(command, output, shot.name)
         missing = [frame for frame in wanted if not frame.is_file()]
@@ -256,17 +254,3 @@ def _environment() -> dict[str, str]:
         *("DISPLAY", "XDG_RUNTIME_DIR", "LANG"),
     )
     return {name: os.environ[name] for name in kept if name in os.environ}
-
-
-@contextmanager
-def _awake() -> Iterator[None]:
-    """Asks Windows not to sleep while a shot is rendered."""
-    if sys.platform != "win32":
-        yield
-        return
-    continuous, system = 0x80000000, 0x00000001
-    ctypes.windll.kernel32.SetThreadExecutionState(continuous | system)
-    try:
-        yield
-    finally:
-        ctypes.windll.kernel32.SetThreadExecutionState(continuous)

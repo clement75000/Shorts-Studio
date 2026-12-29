@@ -7,6 +7,7 @@
 {% from "preview.html" import show_preview %}
 {% from "render.html" import show_render %}
 {% from "edit.html" import show_edit %}
+{% from "details.html" import show_details %}
 {% block title %}{{ video.project.title }} – Shorts Studio{% endblock %}
 {% block page %}
 {% set current = video.current %}
@@ -61,6 +62,11 @@
   <p>This is a quick, small version. Check the story, the movements and the captions, not the sharpness.</p>
   {{ show_preview(to_approve.output, "%s/preview/%d/video"|format(address, to_approve.number)) }}
   <p>If you refuse, Claude plans the shots again from your note, and a new preview is made.</p>
+  {% elif current.name == "final_approval" and to_approve.output.details.texts %}
+  <p>This is what YouTube will get, with a short reference code added at the end of the description. Nothing is uploaded yet: you confirm the upload in the next step.</p>
+  <video controls playsinline preload="metadata" src="{{ address }}/final_approval/{{ to_approve.number }}/video"></video>
+  {{ show_details(to_approve.output.details, "approve") }}
+  <p>If you refuse, Claude writes the title and description again from your note. To change the video itself, run an earlier step again from the list below.</p>
   {% else %}
   <pre tabindex="0">{{ to_approve.output|pretty }}</pre>
   {% endif %}
@@ -140,6 +146,8 @@
         {{ show_facts(attempt.output, by_hand if loop.first else {}, {"address": address ~ "/fact_check/confirm", "token": form_token, "attempt": attempt.id} if latest else none) }}
         {% elif step.name == "preview" and attempt.output is not none and attempt.output.video %}{{ show_preview(attempt.output, "%s/preview/%d/video"|format(address, attempt.number)) }}
         {% elif step.name == "edit" and attempt.output is not none and attempt.output.megabytes %}{{ show_edit(attempt.output, "%s/edit/%d/video"|format(address, attempt.number)) }}
+        {% elif step.name == "details" and attempt.output is not none and attempt.output.texts %}{{ show_details(attempt.output, "details-%d"|format(attempt.number)) }}
+        {% elif step.name == "final_approval" and attempt.output is not none and attempt.output.details.texts %}<p>The video of the Edit step, with the title “{{ attempt.output.details.title }}”.</p>
         {% elif step.name == "render" and attempt.output is not none and attempt.output.shots %}{{ show_render(attempt.output, "%s/render/%d"|format(address, attempt.number)) }}
         {% elif step.name == "shot_list" and attempt.output is not none %}{{ show_shots(attempt.output) }}
         {% elif step.name == "voice" and attempt.output is not none %}{{ show_voice(attempt.output, "%s/voice/%d"|format(address, attempt.number), voice_use if loop.first else {}, voice_limits) }}

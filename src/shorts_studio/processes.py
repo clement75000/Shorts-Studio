@@ -1,8 +1,10 @@
-"""Ties a program that the app starts to the app, so that it never goes on alone."""
+"""Ties a program that the app starts to the app, and keeps the computer awake for it."""
 
 import ctypes
 import subprocess
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 
@@ -70,3 +72,17 @@ class _Tie:
 
     def __del__(self) -> None:
         self.close()
+
+
+@contextmanager
+def awake() -> Iterator[None]:
+    """Asks Windows not to sleep during long work."""
+    if sys.platform != "win32":
+        yield
+        return
+    continuous, system = 0x80000000, 0x00000001
+    ctypes.windll.kernel32.SetThreadExecutionState(continuous | system)
+    try:
+        yield
+    finally:
+        ctypes.windll.kernel32.SetThreadExecutionState(continuous)

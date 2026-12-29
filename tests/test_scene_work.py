@@ -1,6 +1,8 @@
 """Claude's 3D work. Claude and Blender are always pretend ones."""
 
 import json
+import subprocess
+import sys
 from contextlib import closing
 from pathlib import Path
 
@@ -14,6 +16,7 @@ from shorts_studio.modules import Modules, Paused, PlanLimit
 from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.render import describe_progress
+from shorts_studio.scene_work import HELPER
 from shorts_studio.store import Store
 from shorts_studio.worker import Worker
 
@@ -182,3 +185,14 @@ def test_the_page_says_what_is_going_on(studio: Studio) -> None:
         "Checking Claude's work: shot 1 of 2",
         "Checking Claude's work: shot 2 of 2",
     ]
+
+
+@pytest.mark.parametrize("option", [["--out", "tries/a"], ["--out=tries/a"]])
+def test_tries_are_saved_in_claudes_folder(tmp_path: Path, option: list[str]) -> None:
+    show = [sys.executable, "-c", "import sys; print(sys.argv[-1])"]
+    (tmp_path / "try_shot.py").write_text(HELPER.format(command=show), encoding="utf-8")
+    order = [sys.executable, "try_shot.py", "shot-01", *option]
+    done = subprocess.run(order, cwd=tmp_path, capture_output=True, text=True, check=True)  # noqa: S603
+    saved = Path(done.stdout.strip().removeprefix("--out="))
+    assert saved.is_absolute()
+    assert saved == (tmp_path / "tries" / "a").resolve()

@@ -19,6 +19,7 @@ from shorts_studio.concepts import Concept
 from shorts_studio.lessons import for_prompt
 from shorts_studio.modules import Paused, PlanLimit
 from shorts_studio.paths import SKILLS
+from shorts_studio.processes import awake
 from shorts_studio.render import PROGRESS, shots_of
 from shorts_studio.schemas import TEXT, fields
 from shorts_studio.worker import Job
@@ -31,6 +32,21 @@ ROUNDS = 3  # times that Claude may repair code that does not run
 ANSWER = fields({"summary": TEXT | {"description": "What you changed, in two plain sentences"}})
 
 PROBLEM = "problem.txt"
+
+# Blender on Windows saves to the root of the disk if the folder's path is not complete.
+HELPER = """import subprocess
+import sys
+from pathlib import Path
+
+COMMAND = {command!r}
+shot, *options = sys.argv[1:]
+for number, option in enumerate(options):
+    if option.startswith("--out="):
+        options[number] = "--out=" + str(Path(option[6:]).resolve())
+    elif option == "--out" and options[number + 1 :]:
+        options[number + 1] = str(Path(options[number + 1]).resolve())
+sys.exit(subprocess.run([*COMMAND, "--shot", shot, *options]).returncode)
+"""
 
 EMPTY = '''"""Claude's work on the scenes of this video. The app runs it inside Blender."""
 
@@ -114,7 +130,8 @@ def work_on_scenes(job: Job, concept: Concept) -> SceneWork | None:
             (folder / "plan.json").write_text(plan, encoding="utf-8")
             if not (folder / CODE).is_file():
                 (folder / CODE).write_text(EMPTY, encoding="utf-8")
-            summary = _work(job, concept, folder, prompt)
+            with awake():
+                summary = _work(job, concept, folder, prompt)
             done.parent.mkdir(exist_ok=True)
             shutil.copyfile(folder / CODE, done.with_suffix(".py"))
             done.with_suffix(".json").write_text(json.dumps(summary), encoding="utf-8")
@@ -181,12 +198,7 @@ def _prompt(job: Job, concept: Concept, folder: Path) -> str:
     # The helper starts Blender with the right options, so that every try is like the real thing.
     first = shots_of(job, concept, folder / CODE)[0]
     command = engine.try_command(first, folder / "plan.json")
-    (folder / TRY).write_text(
-        f"import subprocess\nimport sys\n\nCOMMAND = {command!r}\n"
-        "shot, *options = sys.argv[1:]\n"
-        "sys.exit(subprocess.run([*COMMAND, '--shot', shot, *options]).returncode)\n",
-        encoding="utf-8",
-    )
+    (folder / TRY).write_text(HELPER.format(command=command), encoding="utf-8")
     facts = job.results.get("script", {}).get("facts", {}).values()
     parts = [
         PROMPT.format(

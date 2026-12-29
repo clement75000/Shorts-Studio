@@ -30,6 +30,7 @@ PROMPTS = {
     "fact_check": ("title", "story", "opening", "end_point", "caution"),
     "script": ("title", "story", "opening", "end_point"),
     "shot_list": ("title", "end_point", "look"),
+    "details": ("title",),
 }
 STYLES = ("stylized", "realistic")  # how the people look; each has its own file in the kit
 LONGEST_SHORT = 180  # seconds; YouTube treats longer videos as normal ones
@@ -54,6 +55,7 @@ class Concept:
     style: str  # one of STYLES
     claude_builds: bool  # Claude writes and runs Blender code for the scenes, unrestricted
     countdown: int | None  # seconds shown on the screen, down to zero
+    for_children: bool  # YouTube asks it for every video
     steps: tuple[str, ...]
     shortest: int  # seconds
     longest: int
@@ -92,6 +94,8 @@ def load_concept(folder: Path) -> Concept:
         claude_builds="claude_builds" in settings.values
         and settings.take("claude_builds", bool, "true or false"),
         countdown=settings.number("countdown") if "countdown" in settings.values else None,
+        for_children="for_children" in settings.values
+        and settings.take("for_children", bool, "true or false"),
         steps=_steps(settings),
         shortest=length.number("shortest"),
         longest=length.number("longest"),
@@ -106,6 +110,10 @@ def load_concept(folder: Path) -> Concept:
         settings.fail(f"style must be one of: {', '.join(STYLES)}")
     if not concept.shortest <= concept.longest <= LONGEST_SHORT:
         length.fail(f"shortest must not pass longest, and longest must not pass {LONGEST_SHORT}")
+    for name, model in concept.kit.models.items():
+        for style in model.credits:
+            if style not in STYLES:
+                settings.fail(f"kit.toml: the credits of {name} name an unknown style: {style}")
     if concept.width >= concept.height:
         size.fail("a Short is taller than it is wide")
     if concept.width % 2 or concept.height % 2:
