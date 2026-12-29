@@ -362,10 +362,12 @@ def test_a_refused_preview_makes_claude_plan_the_shots_again(studio, tmp_path):
     app = create_app(tmp_path / "studio.db", address, {CONCEPT.id: CONCEPT}, lambda: True)
     with TestClient(app, base_url=f"http://{address}") as browser:
         page = browser.get(f"/videos/{video}").text
-        assert f'src="/videos/{video}/preview/1"></video>' in page
-        assert browser.get(f"/videos/{video}/preview/1").headers["content-type"] == "video/mp4"
+        assert f'src="/videos/{video}/preview/1/video"></video>' in page
+        assert (
+            browser.get(f"/videos/{video}/preview/1/video").headers["content-type"] == "video/mp4"
+        )
         for wrong in ("0", "2", "-1"):
-            assert browser.get(f"/videos/{video}/preview/{wrong}").status_code == 404
+            assert browser.get(f"/videos/{video}/preview/{wrong}/video").status_code == 404
         token = page.split('name="form_token" value="')[1].split('"')[0]
         form = {
             "form_token": token,

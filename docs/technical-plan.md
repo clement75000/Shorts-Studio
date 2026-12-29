@@ -84,7 +84,7 @@ The voice comes before the shot list because the narration decides how long each
 - `waiting` means that the worker will run the step as soon as the earlier ones are finished. A step that failed, or whose result the owner refused, stays `failed` until the owner asks for a retry.
 - Retrying a step marks the later steps as out of date. They are not deleted, and the worker runs them again in order, stopping at each approval.
 - A worker runs one job at a time, and a lock stops a second copy of the app from working on the same videos, so there is never more than one job on the graphics card.
-- If the app stops mid-step, that attempt becomes `failed` at the next start and can be retried. There are two exceptions: the preview and the full render go on by themselves, and publishing becomes `unknown`.
+- If the app stops mid-step, that attempt becomes `failed` at the next start and can be retried. There are two exceptions: the preview, the full render and the edit go on by themselves, and publishing becomes `unknown`.
 
 ### Publishing never happens twice
 
@@ -104,7 +104,7 @@ Publishing is never retried automatically. Each try needs a new confirmation fro
 - Simulations are short, baked to disk once and reused by the preview and the full render.
 - Each frame is saved under a temporary name, then renamed when complete. After a stop, a new attempt keeps the finished frames if the scene and settings are unchanged, and renders only the missing ones.
 - Long renders can run overnight. The app keeps Windows awake while rendering, and shows how many pictures are made and about how much time is left.
-- `Ctrl+C` stops a render at once, and closing the window stops Blender too. The preview and the full render go on by themselves at the next start; other steps wait for the owner. A picture cut off by a power failure is made again.
+- `Ctrl+C` stops a render at once, and closing the window stops Blender too. The preview, the full render and the edit go on by themselves at the next start; other steps wait for the owner. A picture cut off by a power failure is made again.
 - The full render starts only if the video has the official voice, the disk has enough space, and the 3D parts are still those of the approved preview. Otherwise the step says what to do.
 - Each shot renders separately, so one bad shot does not mean rendering the whole video again.
 
@@ -116,6 +116,13 @@ After a video is published, the dashboard offers to delete its temporary frames 
 
 - Narration, captions, on-screen text, title and description live in one text file per language, such as `text/en.json`. Shots refer to a line by its identifier.
 - Words are added during the edit, never modeled into a Blender scene.
+
+### The edit
+
+- FFmpeg joins the full-size pictures, the voice and the texts. The preview uses the same code, so both have the same captions at the same moments.
+- The sound is brought to -14 LUFS, about the level YouTube plays at, and the colors are marked as BT.709 so that every player shows the same ones.
+- The app then measures the finished file: a wrong size or length stops the step, and a black moment or a voice that is too quiet or too loud is shown to the owner.
+- There is no music yet. It would need a known license (section 8).
 - A translation will need its own voice, and its length will differ. The scenes are reused, but some shots may need new lengths and a new render.
 
 ## 4. Data
