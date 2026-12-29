@@ -197,7 +197,7 @@ def run(tmp_path: Path):
             assert worker.run_next()
             return store.attempts(video, "shot_list")[-1]
 
-        go.claude = modules.claude
+        go.claude, go.store = modules.claude, store
         yield go
 
 
@@ -215,6 +215,12 @@ def test_the_step_gives_each_shot_its_length_and_its_words(run):
 def test_a_cast_member_that_is_never_seen_is_left_out(run):
     plan = changed(lambda x: x["cast"].append({"id": "ghost", "model": "roman_man", "who": "G"}))
     assert "ghost" not in [x["id"] for x in run(plan).output["cast"]]
+
+
+def test_lessons_reach_claude(run):
+    run.store.add_lesson(CONCEPT.id, "shot_list", "Show faces when someone is afraid")
+    run(PLAN)
+    assert "- Show faces when someone is afraid" in run.claude.prompts[0]
 
 
 def test_mistakes_go_back_to_claude(run):

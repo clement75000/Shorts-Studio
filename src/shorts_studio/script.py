@@ -11,6 +11,7 @@ from typing import Any
 
 from shorts_studio.concepts import Concept
 from shorts_studio.facts import USABLE, words
+from shorts_studio.lessons import for_prompt
 from shorts_studio.schemas import TEXT, fields, list_of
 from shorts_studio.worker import Job
 
@@ -127,6 +128,7 @@ def _writing_prompt(job: Job, concept: Concept, story, facts, limits) -> str:
         "FACTS",
         _show_facts(facts),
     ]
+    parts.append(for_prompt(job.lessons))
     if job.feedback:
         if job.history:
             parts.append(

@@ -220,6 +220,12 @@ def test_refusal_is_passed_with_the_old_script(studio: Studio) -> None:
     assert "refused this script:\nSource note: " in studio.prompts[-2]
 
 
+def test_lessons_reach_claude(studio: Studio) -> None:
+    studio.store.add_lesson(CONCEPT.id, "script", "Start with a question")
+    studio.write(GOOD, CLEAN)
+    assert "- Start with a question" in studio.prompts[0]
+
+
 def test_fact_checked_by_the_owner_can_be_used(studio: Studio) -> None:
     studio.store.confirm_fact(studio.video, studio.facts, 3, "Smith, page 12")
     done = studio.write(script(line("The palace was looted.", [3])), CLEAN)

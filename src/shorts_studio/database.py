@@ -90,6 +90,18 @@ MIGRATIONS = (
         PRIMARY KEY (month, service, voice)
     ) STRICT;
     """,
+    # What the owner's notes teach for later videos, and which notes were already read.
+    """
+    ALTER TABLE approvals ADD COLUMN learned INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE lessons (
+        id INTEGER PRIMARY KEY,
+        concept TEXT NOT NULL,
+        step TEXT NOT NULL,
+        text TEXT NOT NULL,
+        approval_id INTEGER REFERENCES approvals(id),
+        created_at TEXT NOT NULL
+    ) STRICT;
+    """,
 )
 
 

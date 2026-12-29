@@ -64,9 +64,13 @@
   {% endif %}
   <div class="actions">
     {% if current.name != "idea" %}
-    <form method="post" action="{{ address }}/{{ current.name }}/approve">
+    <form method="post" action="{{ address }}/{{ current.name }}/approve" class="refuse">
       <input type="hidden" name="form_token" value="{{ form_token }}">
       <input type="hidden" name="attempt" value="{{ to_approve.id }}">
+      {% if not confirms %}
+      <label for="remark">Approve, and do something better next time? (optional)</label>
+      <input id="remark" name="note" maxlength="2000" autocomplete="off">
+      {% endif %}
       <button class="main">{{ "Upload to YouTube" if confirms else "Approve" }}</button>
     </form>
     {% endif %}
@@ -80,6 +84,7 @@
     </form>
     {% endif %}
   </div>
+  {% if not confirms %}<p class="when">Your notes also become <a href="/lessons">lessons</a> for later videos.</p>{% endif %}
 </section>
 {% elif current.look == "not_built" %}
 <section class="panel">

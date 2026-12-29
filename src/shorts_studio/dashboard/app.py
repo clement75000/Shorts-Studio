@@ -18,6 +18,7 @@ from shorts_studio.azure_voice import AzureVoice
 from shorts_studio.concepts import Concept
 from shorts_studio.dashboard.security import OnlyFromDashboard
 from shorts_studio.database import open_database
+from shorts_studio.lessons import APP, FOR, LONGEST_LESSON, check
 from shorts_studio.steps import PUBLISH, STEP_BY_NAME, Approval
 from shorts_studio.store import Attempt, NotAllowed, Project, StepStatus, Store
 
@@ -51,6 +52,12 @@ STATES = {
     "refused": "Refused",
     "unknown": "Check YouTube",
     "outdated": "Will run again",
+}
+LESSON_GROUPS = {
+    "idea": "Story ideas",
+    "script": "Script",
+    "shot_list": "Shot list",
+    APP: "Needs a change of the app",
 }
 FOR_THE_OWNER = ("needs_approval", "failed", "refused", "unknown")
 
@@ -197,7 +204,7 @@ def create_app(
 
     @app.exception_handler(LookupError)
     def not_found(request: Request, error: LookupError) -> Response:
-        return problem(request, 404, "This video or step does not exist")
+        return problem(request, 404, "This video, step or lesson does not exist")
 
     @app.exception_handler(HTTPException)
     def wrong_address(request: Request, error: HTTPException) -> Response:
@@ -266,12 +273,13 @@ def create_app(
         step: str,
         attempt: Annotated[int, Form()],
         choice: Annotated[int | None, Form()] = None,
+        note: Annotated[str, Form()] = "",
     ) -> Response:
         with open_store() as store:
             title = None
             if step == "idea":
                 title = _chosen_title(store.attempt_to_approve(video, step), choice)
-            store.approve(video, step, attempt, choice=choice, new_title=title)
+            store.approve(video, step, attempt, note.strip(), choice=choice, new_title=title)
         return to_video(video)
 
     @app.post("/videos/{video}/{step}/refuse")
@@ -314,5 +322,46 @@ def create_app(
         with open_store() as store:
             video = store.create_project(concept, theme, concepts[concept].steps, theme=theme)
         return to_video(video)
+
+    @app.get("/lessons")
+    def lessons(request: Request) -> Response:
+        with open_store() as store:
+            learned, waiting = store.lessons(), len(store.notes_to_learn())
+        # A concept that is missing or has a mistake still shows its lessons.
+        names = {lesson.concept: lesson.concept for lesson in learned}
+        names |= {concept.id: concept.name for concept in concepts.values()}
+        return page(
+            request,
+            "lessons.html",
+            lessons=learned,
+            names=names,
+            waiting=waiting,
+            groups=LESSON_GROUPS,
+            longest=LONGEST_LESSON,
+        )
+
+    @app.post("/lessons")
+    def add_lesson(
+        concept: Annotated[str, Form()],
+        step: Annotated[str, Form()],
+        text: Annotated[str, Form()] = "",
+    ) -> Response:
+        if concept not in concepts or step not in FOR or step == APP:
+            raise NotAllowed("Choose a concept and what the lesson is for")
+        with open_store() as store:
+            store.add_lesson(concept, step, check(text))
+        return RedirectResponse("/lessons", 303)
+
+    @app.post("/lessons/{lesson}/change")
+    def change_lesson(lesson: int, text: Annotated[str, Form()] = "") -> Response:
+        with open_store() as store:
+            store.change_lesson(lesson, check(text))
+        return RedirectResponse("/lessons", 303)
+
+    @app.post("/lessons/{lesson}/delete")
+    def delete_lesson(lesson: int) -> Response:
+        with open_store() as store:
+            store.delete_lesson(lesson)
+        return RedirectResponse("/lessons", 303)
 
     return OnlyFromDashboard(app, address)

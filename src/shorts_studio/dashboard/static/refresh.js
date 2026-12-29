@@ -2,8 +2,8 @@
 const page = document.getElementById("page");
 
 function isBusy() {
-  const typed = [...page.querySelectorAll("input:not([type=hidden])")].some((i) => i.value);
-  const typing = ["INPUT", "SELECT"].includes(document.activeElement?.tagName);
+  const typed = [...page.querySelectorAll("input:not([type=hidden]), textarea")].some((i) => i.value);
+  const typing = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName);
   const selecting = !document.getSelection().isCollapsed;
   const listening = [...page.querySelectorAll("audio, video")].some((a) => !a.paused);
   return listening || typed || typing || selecting || document.hidden;
