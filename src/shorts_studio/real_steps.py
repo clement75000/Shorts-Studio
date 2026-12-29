@@ -8,6 +8,7 @@ from shorts_studio.concepts import Concept
 from shorts_studio.facts import check_facts
 from shorts_studio.modules import Modules
 from shorts_studio.pages import WebPages
+from shorts_studio.script import write_script
 from shorts_studio.stories import find_stories, use_theme
 from shorts_studio.worker import Job, StepFunction
 
@@ -43,4 +44,5 @@ def real_functions(concepts: Mapping[str, Concept]) -> dict[str, StepFunction]:
         "market_study": use_theme,
         "idea": lambda job: find_stories(job, concept_of(job)),
         "fact_check": lambda job: check_facts(job, concept_of(job)),
+        "script": lambda job: write_script(job, concept_of(job)),
     }

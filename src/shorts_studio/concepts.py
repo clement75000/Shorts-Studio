@@ -28,6 +28,7 @@ REQUIRED_STEPS = (
 PROMPTS = {
     "idea": ("theme", "shortest", "longest"),
     "fact_check": ("title", "story", "opening", "end_point", "caution"),
+    "script": ("title", "story", "opening", "end_point"),
 }
 LONGEST_SHORT = 180  # seconds; YouTube treats longer videos as normal ones
 

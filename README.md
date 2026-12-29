@@ -8,7 +8,7 @@ The first concept is **Last 60 Seconds**: the final minute before a famous histo
 
 ## Status
 
-Early development. The app finds and scores real story ideas with Claude, then checks their facts. The steps after that work only with pretend videos and fake tools. The [technical plan](docs/technical-plan.md) lists what comes next.
+Early development. The app finds and scores real story ideas with Claude, checks their facts and writes the script. The steps after that work only with pretend videos and fake tools. The [technical plan](docs/technical-plan.md) lists what comes next.
 
 ## Install on Windows
 
@@ -64,7 +64,7 @@ The app uses your own Claude plan, never a paid key. It has its own sign-in, sep
 .\.venv\Scripts\shorts-studio.exe dashboard
 ```
 
-Type a theme, such as "ancient Rome", and click **Find stories**. After you choose a story, its facts are checked on the web: open **Fact check** in the list of steps to see each claim with its sources. Both use some of your Claude plan, and the fact check uses more. Videos are kept in the `data` folder.
+Type a theme, such as "ancient Rome", and click **Find stories**. After you choose a story, its facts are checked on the web: open **Fact check** in the list of steps to see each claim with its sources. The app then writes a script from the proven facts and waits for your approval. Each step uses some of your Claude plan; the fact check uses the most. Videos are kept in the `data` folder.
 
 ## Licence
 

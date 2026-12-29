@@ -28,6 +28,7 @@ class Job:
     input: dict[str, Any]
     results: Mapping[str, Any]  # what each earlier step made
     choices: Mapping[str, int]  # which item the owner chose, for steps that offer several
+    confirmed_by_owner: Mapping[int, str]  # facts checked by hand, with the owner's notes
     history: list[Any]  # what this step made before, oldest first
     other_titles: list[str]  # the stories of the other videos
     feedback: str | None  # why the owner refused the previous result, if they did
@@ -61,6 +62,9 @@ class Worker:
         project_id, step = ready
         used = self._store.latest_results(project_id, before=step)
         input = {"uses_attempts": {name: attempt.id for name, attempt in used.items()}}
+        by_hand = self._store.facts_by_hand(project_id)
+        if by_hand and step != "fact_check":
+            input["facts_confirmed_by_owner"] = by_hand
         if step == PUBLISH:
             # Saved before the upload, so that an interrupted upload can be found on the channel.
             input["code"] = f"SS-{secrets.token_hex(4)}"
@@ -80,6 +84,7 @@ class Worker:
                 input=input,
                 results=results,
                 choices=self._store.choices(project_id),
+                confirmed_by_owner=by_hand,
                 history=[a.output for a in earlier if a.output is not None],
                 other_titles=self._store.chosen_titles(except_project=project_id),
                 feedback=feedback,

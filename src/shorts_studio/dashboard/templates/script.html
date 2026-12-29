@@ -1,0 +1,26 @@
+{% from "facts.html" import show_sources %}
+{% macro show_script(script, prefix) %}
+<p>{{ script.words }} spoken words, about {{ script.seconds }} seconds. The real length comes from the voice.</p>
+<ol class="script">
+  {% for line in script.lines %}
+  <li class="{{ "" if line.facts else "no-fact" }}">
+    {% if line.spoken %}<p class="spoken">{{ line.spoken }}</p>{% endif %}
+    {% if line.on_screen %}<p>On screen: <strong>{{ line.on_screen }}</strong></p>{% endif %}
+    {% if line.warning %}<p class="error">Please check: {{ line.warning }}</p>{% endif %}
+    {% if line.facts %}
+    <details id="{{ prefix }}-{{ line.id }}">
+      <summary>{% for number in line.facts %}<span class="label {{ script.facts[number|string].label }}">{{ script.facts[number|string].label|capitalize }}</span>{% endfor %} See the proof</summary>
+      {% for number in line.facts %}
+      {% set fact = script.facts[number|string] %}
+      <p class="claim">{{ fact.text }}</p>
+      {% if fact.note %}<p>{{ fact.note }}</p>{% endif %}
+      {{ show_sources(fact) }}
+      {% endfor %}
+    </details>
+    {% else %}
+    <p><span class="label not-a-fact">Not a fact</span> {{ line.not_a_fact_because }}</p>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}

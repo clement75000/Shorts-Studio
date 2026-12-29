@@ -68,7 +68,30 @@ ANSWERS = {
         "unopened": [],
         "read_on": "2026-01-01",
     },
-    "script": {"lines": [{"text": "This is a demo", "not_a_fact": True}]},
+    "script": {
+        "language": "en",
+        "lines": [
+            {
+                "id": "line-1",
+                "spoken": "This is a pretend line about a pretend fact.",
+                "on_screen": "Pretend text",
+                "facts": [1],
+                "not_a_fact_because": "",
+                "warning": "",
+            },
+            {
+                "id": "line-2",
+                "spoken": "And this is a question, is it not?",
+                "on_screen": "",
+                "facts": [],
+                "not_a_fact_because": "It is only a question.",
+                "warning": "A pretend warning.",
+            },
+        ],
+        "facts": {"1": _claim("This pretend claim is confirmed.", "confirmed")},
+        "words": 17,
+        "seconds": 7,
+    },
     "details": {
         "title": "Demo video",
         "description": "The narration uses a synthetic voice.",
@@ -96,7 +119,7 @@ def _ask_claude(job: Job) -> Any:
 
 
 def _voice(job: Job) -> Any:
-    text = " ".join(line["text"] for line in job.results["script"]["lines"])
+    text = " ".join(line["spoken"] for line in job.results["script"]["lines"])
     speech = job.modules.voice.speak(text, job.folder / "voice.wav")
     return asdict(speech) | {"audio": str(speech.audio)}
 

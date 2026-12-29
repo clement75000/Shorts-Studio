@@ -128,6 +128,16 @@ class Store:
         )
         return {row["step"]: row["choice"] for row in rows}
 
+    def facts_by_hand(self, project_id: int) -> dict[int, str]:
+        """The claims of the latest fact check that the owner confirmed, with their notes."""
+        rows = self._db.execute(
+            "SELECT claim, note FROM checks_by_hand WHERE attempt_id = ("
+            " SELECT max(id) FROM attempts WHERE project_id = ? AND step = 'fact_check'"
+            ") ORDER BY claim",
+            (project_id,),
+        )
+        return {row["claim"]: row["note"] for row in rows}
+
     def chosen_titles(self, except_project: int) -> list[str]:
         """The titles of the other videos whose story was chosen."""
         rows = self._db.execute(
@@ -285,6 +295,27 @@ class Store:
         with transaction(self._db):
             self._decide(project_id, step, attempt_id, False, note)
             self._set_step(project_id, step, "failed")
+
+    def confirm_fact(self, project_id: int, attempt_id: int, claim: int, note: str) -> None:
+        """The owner checked an unproven claim by hand. The note says where they found it.
+
+        Scripts that are already written do not change: the owner can run that step again.
+        """
+        if not note.strip():
+            raise NotAllowed("Say where you checked this fact")
+        with transaction(self._db):
+            self._check_order(project_id, "fact_check")
+            attempts = self.attempts(project_id, "fact_check")
+            if not self.step(project_id, "fact_check").finished or attempts[-1].id != attempt_id:
+                raise NotAllowed("This is not the latest version. Reload the page and look again")
+            claims = attempts[-1].output["claims"]
+            if not 1 <= claim <= len(claims) or claims[claim - 1]["label"] != "unproven":
+                raise NotAllowed("Only an unproven fact can be confirmed by hand")
+            self._db.execute(
+                "INSERT OR REPLACE INTO checks_by_hand (attempt_id, claim, note, decided_at)"
+                " VALUES (?, ?, ?, ?)",
+                (attempt_id, claim, note.strip(), _now()),
+            )
 
     def upload_found(self, attempt_id: int, output: Any) -> None:
         """The channel check found the video, so it was published after all."""

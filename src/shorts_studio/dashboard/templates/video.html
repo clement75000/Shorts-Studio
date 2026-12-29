@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "track.html" import track %}
 {% from "facts.html" import show_facts %}
+{% from "script.html" import show_script %}
 {% block title %}{{ video.project.title }} – Shorts Studio{% endblock %}
 {% block page %}
 {% set current = video.current %}
@@ -48,6 +49,9 @@
       {% endfor %}
     </ol>
   </form>
+  {% elif current.name == "script" %}
+  <p>Read it aloud once. Lines marked “Not a fact” need your attention: nothing in them may be false.</p>
+  {{ show_script(to_approve.output, "approve") }}
   {% else %}
   <pre tabindex="0">{{ to_approve.output|pretty }}</pre>
   {% endif %}
@@ -115,7 +119,10 @@
         <h3>Attempt {{ attempt.number }}: {{ attempt.state }}</h3>
         <p class="when">Started {{ attempt.started_at|local_time }}{% if attempt.finished_at %}, ended {{ attempt.finished_at|local_time }}{% endif %}</p>
         {% if attempt.error %}<p class="error">{{ attempt.error }}</p>{% endif %}
-        {% if step.name == "fact_check" and attempt.output is not none %}{{ show_facts(attempt.output) }}
+        {% if step.name == "fact_check" and attempt.output is not none %}
+        {% set latest = loop.first and step.look == "done" and step.can_retry %}
+        {{ show_facts(attempt.output, by_hand if loop.first else {}, {"address": address ~ "/fact_check/confirm", "token": form_token, "attempt": attempt.id} if latest else none) }}
+        {% elif step.name == "script" and attempt.output is not none %}{{ show_script(attempt.output, "attempt-%d"|format(attempt.number)) }}
         {% elif attempt.output is not none %}<pre tabindex="0">{{ attempt.output|pretty }}</pre>{% endif %}
       </article>
       {% else %}

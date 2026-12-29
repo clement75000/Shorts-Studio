@@ -70,6 +70,16 @@ MIGRATIONS = (
     ALTER TABLE projects ADD COLUMN theme TEXT NOT NULL DEFAULT '';
     ALTER TABLE approvals ADD COLUMN choice INTEGER;
     """,
+    # Facts that the app could not prove, and that the owner checked by hand.
+    """
+    CREATE TABLE checks_by_hand (
+        attempt_id INTEGER NOT NULL REFERENCES attempts(id),
+        claim INTEGER NOT NULL,
+        note TEXT NOT NULL,
+        decided_at TEXT NOT NULL,
+        PRIMARY KEY (attempt_id, claim)
+    ) STRICT;
+    """,
 )
 
 
