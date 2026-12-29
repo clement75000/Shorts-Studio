@@ -150,16 +150,11 @@ def test_claude_is_told_every_question() -> None:
     assert set(item["properties"]["marks"]["required"]) == {c.name for c in CONCEPT.scoring}
 
 
-def test_missing_concept_and_unbuilt_step_are_explained(studio: Studio) -> None:
+def test_missing_concept_and_tool_are_explained(studio: Studio) -> None:
     gone = studio.store.create_project("gone", "Old", CONCEPT.steps, theme="Old")
     while studio.worker.run_next():
         pass
     assert "concept gone is missing" in studio.ideas(gone).error
-    video = studio.new("ancient Rome")
-    studio.suggest(video, answer("Pompeii"))
-    studio.store.approve(video, "idea", studio.ideas(video).id, choice=0)
-    studio.worker.run_next()
-    assert "not built yet" in studio.store.attempts(video, "fact_check")[-1].error
     with pytest.raises(NotImplementedError, match="Blender is not connected"):
         NotConnected("Blender").render()
 

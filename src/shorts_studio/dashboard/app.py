@@ -1,7 +1,7 @@
 """The pages and buttons of the dashboard."""
 
 import json
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -42,6 +42,7 @@ LABELS = {
 STATES = {
     "waiting": "Not started",
     "queued": "Next in line",
+    "not_built": "Not built yet",
     "running": "Running",
     "needs_approval": "Needs you",
     "done": "Done",
@@ -91,7 +92,9 @@ class VideoView:
         return sum(step.look == "done" for step in self.steps)
 
 
-def _look(status: StepStatus, is_current: bool, refusal: str | None) -> str:
+def _look(status: StepStatus, is_current: bool, refusal: str | None, built: Collection[str]) -> str:
+    if is_current and status.name not in built and status.state in ("waiting", "failed"):
+        return "not_built"
     if status.out_of_date:
         return "outdated"
     if status.state == "failed" and refusal is not None:
@@ -101,7 +104,7 @@ def _look(status: StepStatus, is_current: bool, refusal: str | None) -> str:
     return status.state
 
 
-def _view(store: Store, project: Project) -> VideoView:
+def _view(store: Store, project: Project, built: Collection[str]) -> VideoView:
     current = store.current_step(project.id)
     steps = []
     for status in store.steps(project.id):
@@ -110,7 +113,7 @@ def _view(store: Store, project: Project) -> VideoView:
         steps.append(
             StepView(
                 name=status.name,
-                look=_look(status, is_current, refusal),
+                look=_look(status, is_current, refusal, built),
                 is_current=is_current,
                 can_retry=store.can_retry(project.id, status.name),
                 refusal=refusal,
@@ -145,6 +148,7 @@ def create_app(
     worker_is_on: Callable[[], bool],
     demo: bool = False,
     problems: Sequence[str] = (),
+    built: Collection[str] = tuple(LABELS),
 ) -> OnlyFromDashboard:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -191,14 +195,14 @@ def create_app(
     @app.get("/")
     def videos(request: Request) -> Response:
         with open_store() as store:
-            views = [_view(store, project) for project in reversed(store.projects())]
+            views = [_view(store, project, built) for project in reversed(store.projects())]
         views.sort(key=lambda view: not view.needs_owner)
         return page(request, "videos.html", videos=views)
 
     @app.get("/videos/{video}")
     def video_page(request: Request, video: int) -> Response:
         with open_store() as store:
-            view = _view(store, store.project(video))
+            view = _view(store, store.project(video), built)
             to_approve = None
             if view.current and view.current.look == "needs_approval":
                 to_approve = store.attempt_to_approve(video, view.current.name)

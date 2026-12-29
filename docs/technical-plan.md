@@ -121,8 +121,6 @@ After a video is published, the dashboard offers to delete its temporary frames 
 | `projects` | One row per video: concept, theme, title, language |
 | `steps` | State of each step of each video |
 | `attempts` | Every try of every step, including the voice service or render settings used |
-| `claims` | Each factual claim and its label |
-| `sources` | Title, publisher, link, supporting passage, date read |
 | `script_lines` | Each line, with its claims or its "not a fact" mark |
 | `approvals` | What was approved, when, which attempts, and which item if there were several |
 | `voice_usage` | Characters sent per service, voice and month |
@@ -130,7 +128,7 @@ After a video is published, the dashboard offers to delete its temporary frames 
 | `metrics` | Results per video per day |
 | `retention` | Audience retention along each video, with the date read |
 
-The current step is not stored: it is the first step that is not finished. Tables are added by the pull request that first uses them. Story ideas have no table of their own: they are the result of the idea step, and the approval records which one was chosen.
+The current step is not stored: it is the first step that is not finished. Tables are added by the pull request that first uses them. Story ideas, claims and sources have no table of their own: they are the results of the idea and fact check steps, and the approval records which idea was chosen.
 
 Large files go in a `data/` folder that Git ignores, and the database stores their paths. An approval belongs to exact attempts: if the script, video or publishing details change, they must be approved again.
 
@@ -188,6 +186,7 @@ Starting scoring criteria for Last 60 Seconds: clear countdown, strong first two
 | Module | Main job | Real version | Fake for tests |
 |---|---|---|---|
 | Claude | Prompt and expected format in, checked data out | `claude -p` | Saved answers |
+| Web pages | Address in, text out | Python's own web client | Saved pages |
 | Voice | Text in, audio and word timings out | edge-tts for drafts, Azure AI Speech for published videos | Silent audio with made-up timings |
 | 3D engine | Shot in, frames out | Blender | Plain colored frames |
 | YouTube | Upload, find, schedule, read results | YouTube APIs | In-memory record |
@@ -281,22 +280,27 @@ In phase 2 the owner listens to the same script in the standard voice and in `en
 
 ## 7. Fact checking
 
-1. Claude lists every factual claim in the story and finds sources for each.
-2. The app opens each link and checks that the supporting passage is really there. This catches invented sources.
-3. Two sources count as independent only if they have different publishers and neither copies the other.
-4. Each claim gets a label: `confirmed`, `disputed`, `legend` or `rejected`.
+1. Claude lists 4 to 10 factual claims and searches the web for pages about each one.
+2. The app opens the pages itself. Only public websites are allowed, and the text is kept as proof.
+3. Claude, now without web access, copies the passages that support or contradict each claim from the text that the app read.
+4. The app looks for each passage in its page, word for word. This catches invented sources and changed quotes.
+5. The app gives each claim a label: `confirmed`, `disputed`, `legend`, `rejected` or `unproven`.
 
 The code enforces these rules; they are not only written in a prompt:
 
-- `confirmed` needs two independent sources that passed the check.
-- **Every script line, spoken or on screen, must link to at least one claim or be marked "not a fact".** A line with neither blocks the script.
-- A `rejected` claim blocks the script.
+- `confirmed` needs two independent sources whose passages were found. `disputed` and `legend` need two sources about the claim, for or against.
+- Two sources are independent only if they have different websites and different publishers.
+- A claim with too few checked sources is `unproven`, whatever Claude thinks. Like `rejected`, it cannot be used in the script.
+- If every source relies on one older account, such as Suetonius, the claim becomes `disputed` and the video must name the author, unless the claim already does.
+- If a checked source contradicts a `confirmed` claim, it becomes `disputed`.
+- Wikipedia, forums, blogs and social networks never count as sources. For other pages, Claude names the kind, and only original texts, academic pages, museums and heritage bodies, encyclopedias and news organizations count. The dashboard shows the kind, because Claude can be wrong about it.
 - `disputed` and `legend` claims need visible wording in the video, such as "according to legend".
+- **Every script line, spoken or on screen, must link to at least one claim or be marked "not a fact".** A line with neither blocks the script.
 - A quote needs an exact source. Otherwise it is removed.
 
-The code can check that a mark exists, not that it is right. So the script approval page shows **every** line: linked lines with their claims, labels and sources, and "not a fact" lines highlighted with the reason. A second Claude call looks for facts hidden in "not a fact" lines and flags them. The owner has the last word.
+What the code cannot judge is whether a passage really proves the claim, or whether two publishers copied each other. The dashboard therefore shows every passage with a link to its page. For the script, the approval page shows **every** line: linked lines with their claims, labels and sources, and "not a fact" lines highlighted with the reason. A second Claude call looks for facts hidden in "not a fact" lines and flags them. The owner has the last word.
 
-If a page cannot be opened automatically, such as a book or a paywalled article, the owner can confirm it by hand. The dashboard shows that it was a manual check.
+Some pages cannot be opened automatically, such as PDF files, books, paywalled articles and sites that refuse programs. They are listed, but not counted. Later, with the script, the owner will be able to confirm one by hand; the dashboard will show that it was a manual check.
 
 Pompeii needs care on two points: the date of the eruption is debated, and "the last 60 seconds" needs one precise event as its end point. Both are settled in the fact check, before the script.
 
@@ -372,7 +376,7 @@ EEVEE stays the default. The full report is a comment on [pull request 4](https:
 8. Story finder: theme in, scored ideas out
 9. Fact check with sources
 
-**Finished when:** the owner types "ancient Rome", gets scored ideas, picks one, sees its claims with checked sources, and can retry any step after restarting the app.
+**Finished when:** the owner types "ancient Rome", gets scored ideas, picks one, sees its claims with checked sources, and can retry any step after restarting the app. **Reached on 29 December 2026**, with "The Emperor Behind the Curtain".
 
 ### Phase 2: first 3D video
 

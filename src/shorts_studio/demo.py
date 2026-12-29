@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from shorts_studio.database import open_database
-from shorts_studio.fakes import FakeEngine3D, FakeVoice, FakeYouTube
+from shorts_studio.fakes import FakeEngine3D, FakePages, FakeVoice, FakeYouTube
 from shorts_studio.modules import Modules, Shot
 from shorts_studio.steps import STEPS
 from shorts_studio.store import NotAllowed, Store
@@ -35,10 +35,39 @@ def _idea(number: int, mark: int) -> dict[str, Any]:
     }
 
 
+def _claim(text: str, label: str, wording: str = "") -> dict[str, Any]:
+    source = {
+        "title": "A pretend page",
+        "publisher": "Nobody",
+        "url": "https://example.com/",
+        "kind": "other website",
+        "verdict": "supports",
+        "passage": "A pretend passage that no page contains.",
+        "origin": "",
+    }
+    return {
+        "text": text,
+        "label": label,
+        "reason": "A pretend reason.",
+        "note": "",
+        "wording": wording,
+        "sources": [source] if label != "unproven" else [],
+        "passages_not_found": 0,
+    }
+
+
 ANSWERS = {
     "market_study": {"topics": ["Demo topic"]},
     "idea": {"ideas": [_idea(1, 9), _idea(2, 7), _idea(3, 4)]},
-    "fact_check": {"claims": []},
+    "fact_check": {
+        "claims": [
+            _claim("This pretend claim is confirmed.", "confirmed"),
+            _claim("This pretend claim is a legend.", "legend", "according to legend"),
+            _claim("This pretend claim could not be proven.", "unproven"),
+        ],
+        "unopened": [],
+        "read_on": "2026-01-01",
+    },
     "script": {"lines": [{"text": "This is a demo", "not_a_fact": True}]},
     "details": {
         "title": "Demo video",
@@ -55,7 +84,7 @@ class DemoClaude:
 
 
 def demo_modules() -> Modules:
-    return Modules(DemoClaude(), FakeVoice(), FakeEngine3D(), FakeYouTube())
+    return Modules(DemoClaude(), FakeVoice(), FakeEngine3D(), FakeYouTube(), FakePages())
 
 
 def add_demo_video(store: Store, title: str = "Demo video") -> int:

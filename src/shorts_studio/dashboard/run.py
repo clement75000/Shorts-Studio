@@ -64,7 +64,7 @@ def _slowly(function: StepFunction) -> StepFunction:
 
 
 def _serve(
-    data: Path, port: int, worker: threading.Thread, open_browser: bool, use_demo: bool
+    data: Path, port: int, worker: threading.Thread, open_browser: bool, use_demo: bool, built
 ) -> None:
     concepts, problems = load_concepts(CONCEPTS)
     address = f"{HOST}:{port}"
@@ -75,6 +75,7 @@ def _serve(
         worker_is_on=worker.is_alive,
         demo=use_demo,
         problems=problems,
+        built=built,
     )
     print(f"Dashboard: http://{address}\nPress Ctrl+C to stop.")
     if open_browser:
@@ -94,14 +95,15 @@ def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -
                     only_worker(data),
                     worker_thread(data, functions, demo.demo_modules()) as worker,
                 ):
-                    _serve(data, port, worker, open_browser, use_demo)
+                    _serve(data, port, worker, open_browser, use_demo, functions)
         else:
             concepts, _ = load_concepts(CONCEPTS)
+            functions = real_functions(concepts)
             with (
                 only_worker(DATA),
-                worker_thread(DATA, real_functions(concepts), real_modules()) as worker,
+                worker_thread(DATA, functions, real_modules()) as worker,
             ):
-                _serve(DATA, port, worker, open_browser, use_demo)
+                _serve(DATA, port, worker, open_browser, use_demo, functions)
     except AlreadyRunning as error:
         print(error)
         return 1

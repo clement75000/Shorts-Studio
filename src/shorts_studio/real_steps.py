@@ -5,7 +5,9 @@ from typing import Any
 
 from shorts_studio.claude_code import ClaudeCode
 from shorts_studio.concepts import Concept
+from shorts_studio.facts import check_facts
 from shorts_studio.modules import Modules
+from shorts_studio.pages import WebPages
 from shorts_studio.stories import find_stories, use_theme
 from shorts_studio.worker import Job, StepFunction
 
@@ -22,18 +24,23 @@ class NotConnected:
 
 def real_modules() -> Modules:
     return Modules(
-        claude=ClaudeCode(),
+        claude=ClaudeCode(minutes=30),  # searching and reading many pages takes time
         voice=NotConnected("The voice"),
         engine=NotConnected("Blender"),
         youtube=NotConnected("YouTube"),
+        pages=WebPages(),
     )
 
 
 def real_functions(concepts: Mapping[str, Concept]) -> dict[str, StepFunction]:
-    def idea(job: Job) -> Any:
+    def concept_of(job: Job) -> Concept:
         concept = concepts.get(job.project.concept)
         if concept is None:
             raise LookupError(f"The concept {job.project.concept} is missing or has a mistake")
-        return find_stories(job, concept)
+        return concept
 
-    return {"market_study": use_theme, "idea": idea}
+    return {
+        "market_study": use_theme,
+        "idea": lambda job: find_stories(job, concept_of(job)),
+        "fact_check": lambda job: check_facts(job, concept_of(job)),
+    }

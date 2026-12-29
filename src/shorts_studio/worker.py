@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from shorts_studio.modules import Modules, NothingUploaded, PlanLimit
-from shorts_studio.steps import PUBLISH
+from shorts_studio.steps import PUBLISH, STEP_BY_NAME
 from shorts_studio.store import Project, Store
 
 log = logging.getLogger(__name__)
@@ -53,7 +53,9 @@ class Worker:
         """Runs the next step that is ready. Returns False if there is nothing to do."""
         now = datetime.now(UTC)
         self._paused = {step: until for step, until in self._paused.items() if until > now}
-        ready = self._store.next_job(skip=self._paused)
+        # A step that is not built yet simply waits for a newer version of the app.
+        not_built = STEP_BY_NAME.keys() - self._functions.keys()
+        ready = self._store.next_job(skip=not_built | self._paused.keys())
         if ready is None:
             return False
         project_id, step = ready
@@ -70,8 +72,6 @@ class Worker:
         log.info("Video %s: %s, attempt %s", project_id, step, number)
         try:
             folder.mkdir(parents=True, exist_ok=True)
-            if step not in self._functions:
-                raise NotImplementedError(f"The step {step} is not built yet")
             results = {name: attempt.output for name, attempt in used.items()}
             project = self._store.project(project_id)
             job = Job(
