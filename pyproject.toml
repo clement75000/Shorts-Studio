@@ -23,6 +23,7 @@ path = "src/shorts_studio/__init__.py"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tools/blender_test"]
 addopts = ["--strict-config", "--strict-markers"]
 filterwarnings = ["error"]
 
@@ -34,3 +35,4 @@ select = ["E", "F", "W", "I", "B", "UP", "S"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101"] # tests are written with assert
+"tools/*" = ["S603"] # these scripts start Blender and nvidia-smi on purpose
