@@ -101,7 +101,7 @@ def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -
             functions = real_functions(concepts)
             with (
                 only_worker(DATA),
-                worker_thread(DATA, functions, real_modules()) as worker,
+                worker_thread(DATA, functions, real_modules(DATA)) as worker,
             ):
                 _serve(DATA, port, worker, open_browser, use_demo, functions)
     except AlreadyRunning as error:

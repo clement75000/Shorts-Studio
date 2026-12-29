@@ -48,8 +48,15 @@ class Speech:
 
 
 class Voice(Protocol):
-    def speak(self, text: str, audio: Path) -> Speech:
-        """Reads the text aloud into the audio file and says when each word is spoken."""
+    service: str
+    voice: str
+    is_draft: bool
+
+    def speak(self, text: str, audio: Path, speed: int = 0) -> Speech:
+        """Reads the text aloud into the audio file and says when each word is spoken.
+
+        `speed` is a percentage: 5 speaks 5% faster.
+        """
 
 
 @dataclass(frozen=True)

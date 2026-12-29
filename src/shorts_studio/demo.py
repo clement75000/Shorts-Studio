@@ -8,13 +8,15 @@ import json
 import tempfile
 from collections.abc import Callable, Sequence
 from contextlib import closing
-from dataclasses import asdict
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from shorts_studio.database import open_database
 from shorts_studio.fakes import FakeEngine3D, FakePages, FakeVoice, FakeYouTube
 from shorts_studio.modules import Modules, Shot
+from shorts_studio.narration import narrate
+from shorts_studio.paths import PRONUNCIATIONS
 from shorts_studio.steps import STEPS
 from shorts_studio.store import NotAllowed, Store
 from shorts_studio.worker import Job, StepFunction, Worker
@@ -120,9 +122,7 @@ def _ask_claude(job: Job) -> Any:
 
 
 def _voice(job: Job) -> Any:
-    text = " ".join(line["spoken"] for line in job.results["script"]["lines"])
-    speech = job.modules.voice.speak(text, job.folder / "voice.wav")
-    return asdict(speech) | {"audio": str(speech.audio)}
+    return narrate(job, SimpleNamespace(longest=60), PRONUNCIATIONS)
 
 
 def _shot_list(job: Job) -> Any:

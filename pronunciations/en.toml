@@ -1,0 +1,8 @@
+# How the English voice should say difficult names.
+#
+# Add a name only after hearing that the voice says it badly. Write it as it sounds, with ordinary
+# letters, then run the Voice step again. Captions always keep the normal spelling. Example:
+#
+#   Suetonius = "Sweh-TOE-nee-us"
+
+[names]

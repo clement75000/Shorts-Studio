@@ -80,6 +80,16 @@ MIGRATIONS = (
         PRIMARY KEY (attempt_id, claim)
     ) STRICT;
     """,
+    # Characters sent to each voice, because the free services have monthly limits.
+    """
+    CREATE TABLE voice_usage (
+        month TEXT NOT NULL,
+        service TEXT NOT NULL,
+        voice TEXT NOT NULL,
+        characters INTEGER NOT NULL,
+        PRIMARY KEY (month, service, voice)
+    ) STRICT;
+    """,
 )
 
 

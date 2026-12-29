@@ -1,15 +1,19 @@
 """The steps that are really built, with the real tools."""
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 from shorts_studio.claude_code import ClaudeCode
 from shorts_studio.concepts import Concept
 from shorts_studio.facts import check_facts
 from shorts_studio.modules import Modules
+from shorts_studio.narration import narrate
 from shorts_studio.pages import WebPages
+from shorts_studio.paths import PRONUNCIATIONS
 from shorts_studio.script import write_script
 from shorts_studio.stories import find_stories, use_theme
+from shorts_studio.voices import EdgeVoice, SavedVoice
 from shorts_studio.worker import Job, StepFunction
 
 
@@ -23,10 +27,10 @@ class NotConnected:
         raise NotImplementedError(f"{self._name} is not connected yet")
 
 
-def real_modules() -> Modules:
+def real_modules(data: Path) -> Modules:
     return Modules(
         claude=ClaudeCode(minutes=30),  # searching and reading many pages takes time
-        voice=NotConnected("The voice"),
+        voice=SavedVoice(EdgeVoice(), data),
         engine=NotConnected("Blender"),
         youtube=NotConnected("YouTube"),
         pages=WebPages(),
@@ -45,4 +49,5 @@ def real_functions(concepts: Mapping[str, Concept]) -> dict[str, StepFunction]:
         "idea": lambda job: find_stories(job, concept_of(job)),
         "fact_check": lambda job: check_facts(job, concept_of(job)),
         "script": lambda job: write_script(job, concept_of(job)),
+        "voice": lambda job: narrate(job, concept_of(job), PRONUNCIATIONS),
     }

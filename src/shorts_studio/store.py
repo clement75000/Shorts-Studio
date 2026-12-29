@@ -257,6 +257,23 @@ class Store:
                 self._stop(attempt, state, "The app stopped during this step")
         return stopped
 
+    def add_voice_use(self, service: str, voice: str, characters: int) -> None:
+        with transaction(self._db):
+            self._db.execute(
+                "INSERT INTO voice_usage (month, service, voice, characters) VALUES (?, ?, ?, ?)"
+                " ON CONFLICT DO UPDATE SET characters = characters + excluded.characters",
+                (_now()[:7], service, voice, characters),
+            )
+
+    def voice_use(self) -> dict[str, int]:
+        """The characters sent to each voice service this month."""
+        rows = self._db.execute(
+            "SELECT service, sum(characters) AS total FROM voice_usage WHERE month = ?"
+            " GROUP BY service",
+            (_now()[:7],),
+        )
+        return {row["service"]: row["total"] for row in rows}
+
     # --- Decisions ---
 
     def approve(
