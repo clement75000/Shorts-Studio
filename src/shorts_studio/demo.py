@@ -14,7 +14,7 @@ from typing import Any
 
 from shorts_studio.database import open_database
 from shorts_studio.fakes import FakeEngine3D, FakePages, FakeVoice, FakeYouTube
-from shorts_studio.modules import Modules, Shot
+from shorts_studio.modules import FRAMES_PER_SECOND, Modules, Shot
 from shorts_studio.narration import narrate
 from shorts_studio.paths import PRONUNCIATIONS
 from shorts_studio.steps import STEPS
@@ -126,7 +126,28 @@ def _voice(job: Job) -> Any:
 
 
 def _shot_list(job: Job) -> Any:
-    return {"shots": [{"name": "street", "seconds": job.results["voice"]["seconds"]}]}
+    voice = job.results["voice"]
+    shot = {
+        "name": "shot-01",
+        "start": 0,
+        "seconds": voice["seconds"],
+        "frames": round(voice["seconds"] * FRAMES_PER_SECOND),
+        "said": " ".join(word["text"] for word in voice["words"]),
+        "what": "A pretend person stands in a pretend street.",
+        "place": "pretend_street",
+        "light": "daylight",
+        "camera": {"framing": "wide", "height": "eye", "move": "still", "target": "nobody"},
+        "cast": [
+            {"id": "nobody", "spot": "middle", "action": "stand", "faces": "camera", "goes_to": ""}
+        ],
+    }
+    return {
+        "seconds": shot["seconds"],
+        "frames": shot["frames"],
+        "cast": [{"id": "nobody", "model": "pretend_person", "who": "Nobody"}],
+        "shots": [shot],
+        "missing": ["A pretend cat"],
+    }
 
 
 def _render(percent: int) -> StepFunction:

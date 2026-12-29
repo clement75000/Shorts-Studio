@@ -139,11 +139,14 @@ concepts/last_60_seconds/
   concept.toml     name, summary, look, steps, length limits, format
   prompts/         one file per Claude step
   scoring.toml     scoring criteria and weights
+  kit.toml         what the shots may show: places, models, actions, lights
   kit/             Blender models, materials, lights
   template/        caption style, intro, ending, music rules
 ```
 
 Each part is added by the pull request that first uses it: the prompts with the Claude steps, the kit and template in phase 2.
+
+**The shot list** uses only the names in `kit.toml`, so the 3D module never receives something it cannot build. Each place has named spots, and each model has a list of actions. The camera choices are the same for all concepts. Things tied to a spot, such as the curtain, must be in every shot of their place, or they would disappear. Claude also lists what it missed, which shows what to model next. The code takes the lengths from the voice: cuts fall in the silence before a word, each shot lasts 1 to 6 seconds, and lengths are counted in whole frames so that the pictures and the voice stay together. The last picture stays one second after the voice if the concept has room. Shots for a concept without a voice are not built yet.
 
 The pipeline reads this folder and knows nothing about Rome. Each concept lists its steps:
 
@@ -397,8 +400,8 @@ EEVEE stays the default. The full report is a comment on [pull request 4](https:
 1. Script, with every line linked or marked, and its approval page
 2. Voice module: edge-tts, cache, character count and pronunciation list
 3. Azure voice and the comparison: standard voice chosen
-4. Shot list with lengths taken from the voice
-5. Small Roman kit
+4. Shot list with lengths taken from the voice, and the catalogue of the Roman kit
+5. Small Roman kit: the 3D models of that catalogue
 6. Blender module, low-resolution preview and its approval
 7. Full render, resumable overnight
 8. Edit with captions

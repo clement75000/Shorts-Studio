@@ -1,0 +1,237 @@
+from contextlib import closing
+from copy import deepcopy
+from pathlib import Path
+
+import pytest
+
+from shorts_studio.concepts import load_concept
+from shorts_studio.database import open_database
+from shorts_studio.fakes import fake_modules
+from shorts_studio.kit import load_kit
+from shorts_studio.paths import CONCEPTS
+from shorts_studio.real_steps import real_functions
+from shorts_studio.settings import ConceptError
+from shorts_studio.shots import cut_frames, find_problems, words_by_line
+from shorts_studio.store import Store
+from shorts_studio.worker import Worker
+
+CONCEPT = load_concept(CONCEPTS / "last_60_seconds")
+KIT = CONCEPT.kit
+SPOKEN = [  # a real narration, with the times of its lines
+    (0.1, 2.8, "Two feet are sticking out from under a palace curtain."),
+    (3.1, 6.2, "The man behind it is hiding, and he is terrified."),
+    (6.6, 9.9, "Caligula, emperor of Rome, has just been murdered."),
+    (10.3, 14.0, "His name is Claudius. He is the dead emperor's uncle."),
+]
+VOICE_SECONDS = 14.3
+LENGTH = 15.3
+
+
+def words() -> list[dict]:
+    timed = []
+    for number, (start, end, text) in enumerate(SPOKEN, 1):
+        each = (end - start) / len(text.split())
+        for i, word in enumerate(text.split()):
+            times = {"start": round(start + i * each, 3), "end": round(start + (i + 1) * each, 3)}
+            timed.append({"line": f"line-{number}", "text": word} | times)
+    return timed
+
+
+LINES = words_by_line(words())
+
+
+def member(id: str, spot: str, action: str, faces: str = "camera", goes_to: str = "") -> dict:
+    return {"id": id, "spot": spot, "action": action, "faces": faces, "goes_to": goes_to}
+
+
+def shot(line: int, word: int, framing: str, target: str, *cast: dict, **changes) -> dict:
+    camera = {"framing": framing, "height": "eye", "move": "still", "target": target}
+    view = {"what": "Something.", "place": "palace_hall", "light": "daylight", "camera": camera}
+    return {"line": f"line-{line}", "word": word, "cast": list(cast)} | view | changes
+
+
+CURTAIN = member("curtain", "curtain_rail", "sway")
+CLAUDIUS = member("claudius", "behind_curtain", "hide", "curtain")
+PLAN = {
+    "cast": [
+        {"id": "claudius", "model": "roman_man", "who": "Claudius"},
+        {"id": "curtain", "model": "curtain", "who": "The curtain"},
+        {"id": "wreath", "model": "laurel_wreath", "who": "Caligula's wreath"},
+    ],
+    "shots": [
+        shot(1, 1, "detail", "claudius", CLAUDIUS, CURTAIN),
+        shot(2, 1, "medium", "curtain", CLAUDIUS, CURTAIN),
+        shot(3, 1, "detail", "wreath", member("wreath", "center", "lie"), CURTAIN),
+        shot(4, 1, "close", "claudius", CLAUDIUS, CURTAIN),
+        shot(4, 5, "wide", "claudius", CLAUDIUS, CURTAIN),
+    ],
+    "missing": [],
+}
+
+
+def changed(change) -> dict:
+    plan = deepcopy(PLAN)
+    change(plan)
+    return plan
+
+
+def problems(plan: dict) -> str:
+    return " ".join(find_problems(plan, KIT, LINES, LENGTH))
+
+
+# --- Lengths ---
+
+
+def test_cuts_fall_in_the_silence_and_add_up_to_the_whole_video():
+    starts = [(x["line"], x["word"]) for x in PLAN["shots"]]
+    cuts = cut_frames(starts, LINES, LENGTH)
+    assert cuts[0] == 0
+    assert cuts[1] == round((2.8 + 3.1) / 2 * 24)
+    assert cuts[-1] == round(LENGTH * 24)
+    assert cuts == sorted(cuts)
+
+
+# --- The rules ---
+
+
+def test_a_good_plan_has_no_problem():
+    assert problems(PLAN) == ""
+
+
+def set_shot(number: int, **values):
+    return lambda plan: plan["shots"][number].update(values)
+
+
+def set_camera(number: int, **values):
+    return lambda plan: plan["shots"][number]["camera"].update(values)
+
+
+def set_member(**values):
+    return lambda plan: plan["shots"][0]["cast"][0].update(values)
+
+
+def set_cast(**values):
+    return lambda plan: plan["cast"][0].update(values)
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        (set_shot(0, word=2), "Shot 1 must start at the first word"),
+        (set_shot(1, word=99), "a word that does not exist"),
+        (set_shot(1, line="line-9"), "a word that does not exist"),
+        (set_shot(2, line="line-1", word=3), "do not follow the order"),
+        (set_shot(4, word=2), "Shot 4 lasts 0.6 seconds"),
+        (lambda plan: plan["shots"].pop(1), "Shot 1 lasts 6.4 seconds"),
+        (lambda plan: plan["shots"].clear(), "There are 0 shots"),
+        (set_shot(0, what=""), "does not say what"),
+        (set_shot(0, place="moon"), 'does not have: "moon"'),
+        (set_shot(0, light="laser"), 'does not have: "laser"'),
+        (set_camera(0, framing="huge"), "unknown camera framing"),
+        (set_camera(0, target="wreath"), 'points the camera at "wreath"'),
+        (set_camera(1, framing="detail", target="claudius"), "Shot 2 shows the same view"),
+        (set_member(id="nobody"), "is not in the cast"),
+        (set_member(action="kneel"), "which its model cannot do"),
+        (set_member(spot="far"), "which this place does not have"),
+        (set_member(goes_to="far"), "which this place does not have"),
+        (set_member(spot="curtain_rail"), "at the same spot"),
+        (set_member(faces="claudius"), 'face "claudius", which is not there'),
+        (lambda plan: plan["shots"][0]["cast"][1].update(spot="center"), "only be at curtain_rail"),
+        (lambda plan: plan["shots"][0]["cast"].append(CURTAIN), "same member of the cast twice"),
+        (lambda plan: plan["shots"][3]["cast"].pop(), "Shot 4 is in palace_hall, so curtain must"),
+        (set_cast(id="Claudius I"), "may only have small letters"),
+        (set_cast(id="center"), "already the name"),
+        (set_cast(id="curtain"), "is given twice"),
+        (set_cast(model="dragon"), 'no model "dragon"'),
+    ],
+)
+def test_broken_rules_are_found(change, problem):
+    assert problem in problems(changed(change))
+
+
+# --- The kit ---
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "problem"),
+    [
+        ('only_at = ["curtain_rail"]', 'only_at = ["roof"]', "no place has: roof"),
+        ('lie = "Lies on the floor"', '"Lie Down" = "x"', "use only small letters"),
+        ('daylight = "', 'daylight = ""\nother = "', "daylight is empty"),
+        ("[models.laurel_wreath.actions]", "[models.laurel_wreath.moves]", "actions is missing"),
+        ('description = "A small oil lamp', 'size = 1\ndescription = "A small oil lamp', "size"),
+    ],
+)
+def test_mistakes_in_the_kit_are_explained(tmp_path, old, new, problem):
+    text = (CONCEPT.folder / "kit.toml").read_text(encoding="utf-8")
+    assert old in text
+    (tmp_path / "kit.toml").write_text(text.replace(old, new, 1), encoding="utf-8")
+    with pytest.raises(ConceptError, match=problem):
+        load_kit(tmp_path / "kit.toml")
+
+
+# --- The whole step ---
+
+
+@pytest.fixture
+def run(tmp_path: Path):
+    with closing(open_database(tmp_path / "studio.db")) as connection:
+        store = Store(connection)
+        modules = fake_modules()
+        worker = Worker(store, real_functions({CONCEPT.id: CONCEPT}), modules, tmp_path)
+        video = store.create_project(CONCEPT.id, "x", ["idea", "script", "voice", "shot_list"])
+        idea = {"title": "Curtain", "story": "S", "opening": "O", "end_point": "E", "caution": "C"}
+        fact = {"text": "He hid behind a curtain."}
+        for step, output in (
+            ("idea", {"ideas": [idea]}),
+            ("script", {"lines": [], "facts": {"1": fact}}),
+            ("voice", {"words": words(), "seconds": VOICE_SECONDS}),
+        ):
+            attempt = store.start(video, step)
+            store.finish(attempt, output)
+            if step != "voice":
+                store.approve(video, step, attempt, choice=0 if step == "idea" else None)
+
+        def go(*answers):
+            modules.claude.answers.extend(answers)
+            assert worker.run_next()
+            return store.attempts(video, "shot_list")[-1]
+
+        go.claude = modules.claude
+        yield go
+
+
+def test_the_step_gives_each_shot_its_length_and_its_words(run):
+    result = run(PLAN).output
+    assert [x["name"] for x in result["shots"]][:2] == ["shot-01", "shot-02"]
+    assert result["shots"][3]["said"] == "His name is Claudius."
+    assert result["shots"][4]["said"] == "He is the dead emperor's uncle."
+    assert sum(x["frames"] for x in result["shots"]) == result["frames"] == round(LENGTH * 24)
+    assert result["shots"][0]["seconds"] + result["shots"][1]["seconds"] == pytest.approx(
+        result["shots"][2]["start"], abs=0.002
+    )
+
+
+def test_a_cast_member_that_is_never_seen_is_left_out(run):
+    plan = changed(lambda x: x["cast"].append({"id": "ghost", "model": "roman_man", "who": "G"}))
+    assert "ghost" not in [x["id"] for x in run(plan).output["cast"]]
+
+
+def test_mistakes_go_back_to_claude(run):
+    bad = changed(set_shot(0, place="moon"))
+    assert run(bad, PLAN).state == "done"
+    first, second = run.claude.prompts
+    assert "He hid behind a curtain." in first
+    assert "Model roman_soldier" in first
+    assert "line-3, 6.6 to 9.9 s: 1:Caligula,(6.6)" in first
+    assert 'does not have: "moon"' in second
+
+
+def test_after_three_bad_plans_the_step_fails(run):
+    attempt = run(*[changed(set_shot(0, place="moon"))] * 3)
+    assert attempt.state == "failed"
+    assert "Try again" in attempt.error
+
+
+def test_an_incomplete_answer_is_explained(run):
+    assert "incomplete" in run({"cast": [], "shots": [{}], "missing": []}).error
