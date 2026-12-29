@@ -1,7 +1,7 @@
 """The pages and buttons of the dashboard."""
 
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -14,13 +14,14 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
+from shorts_studio.concepts import Concept
 from shorts_studio.dashboard.security import OnlyFromDashboard
 from shorts_studio.database import open_database
-from shorts_studio.demo import add_demo_video
 from shorts_studio.steps import PUBLISH, STEP_BY_NAME, Approval
 from shorts_studio.store import Attempt, NotAllowed, Project, StepStatus, Store
 
 HERE = Path(__file__).parent
+LONGEST_THEME = 200
 LONGEST_RESULT = 5000  # characters shown on the page
 
 LABELS = {
@@ -119,6 +120,13 @@ def _view(store: Store, project: Project) -> VideoView:
     return VideoView(project, steps)
 
 
+def _chosen_title(attempt: Attempt | None, choice: int | None) -> str:
+    ideas = attempt.output["ideas"] if attempt else []
+    if choice is None or not 0 <= choice < len(ideas):
+        raise NotAllowed("Choose one of the ideas")
+    return ideas[choice]["title"]
+
+
 def _pretty(value: Any) -> str:
     text = json.dumps(value, indent=2, ensure_ascii=False)
     if len(text) > LONGEST_RESULT:
@@ -131,13 +139,24 @@ def _local_time(saved: str) -> str:
 
 
 def create_app(
-    database: Path, address: str, worker_is_on: Callable[[], bool], demo: bool = False
+    database: Path,
+    address: str,
+    concepts: Mapping[str, Concept],
+    worker_is_on: Callable[[], bool],
+    demo: bool = False,
+    problems: Sequence[str] = (),
 ) -> OnlyFromDashboard:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     pages = Jinja2Templates(directory=HERE / "templates")
     pages.env.filters |= {"pretty": _pretty, "local_time": _local_time}
-    pages.env.globals |= {"demo": demo, "worker_is_on": worker_is_on}
+    pages.env.globals |= {
+        "demo": demo,
+        "worker_is_on": worker_is_on,
+        "concepts": concepts,
+        "problems": problems,
+        "longest_theme": LONGEST_THEME,
+    }
 
     @contextmanager
     def open_store() -> Iterator[Store]:
@@ -195,9 +214,17 @@ def create_app(
         )
 
     @app.post("/videos/{video}/{step}/approve")
-    def approve(video: int, step: str, attempt: Annotated[int, Form()]) -> Response:
+    def approve(
+        video: int,
+        step: str,
+        attempt: Annotated[int, Form()],
+        choice: Annotated[int | None, Form()] = None,
+    ) -> Response:
         with open_store() as store:
-            store.approve(video, step, attempt)
+            title = None
+            if step == "idea":
+                title = _chosen_title(store.attempt_to_approve(video, step), choice)
+            store.approve(video, step, attempt, choice=choice, new_title=title)
         return to_video(video)
 
     @app.post("/videos/{video}/{step}/refuse")
@@ -216,13 +243,15 @@ def create_app(
             store.retry(video, step)
         return to_video(video)
 
-    if demo:
-
-        @app.post("/demo-video")
-        def add_video() -> Response:
-            with open_store() as store:
-                number = len(store.projects()) + 1
-                video = add_demo_video(store, f"Demo video {number}")
-            return to_video(video)
+    @app.post("/videos")
+    def add_video(concept: Annotated[str, Form()], theme: Annotated[str, Form()] = "") -> Response:
+        theme = " ".join(theme.split())
+        if concept not in concepts:
+            raise NotAllowed("This concept does not exist")
+        if not theme or len(theme) > LONGEST_THEME:
+            raise NotAllowed(f"Type a theme of 1 to {LONGEST_THEME} characters")
+        with open_store() as store:
+            video = store.create_project(concept, theme, concepts[concept].steps, theme=theme)
+        return to_video(video)
 
     return OnlyFromDashboard(app, address)

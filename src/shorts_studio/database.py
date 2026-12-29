@@ -65,6 +65,11 @@ MIGRATIONS = (
         FOREIGN KEY (project_id, step) REFERENCES steps(project_id, name)
     ) STRICT;
     """,
+    # What the owner typed to start a video, and which of several results they chose.
+    """
+    ALTER TABLE projects ADD COLUMN theme TEXT NOT NULL DEFAULT '';
+    ALTER TABLE approvals ADD COLUMN choice INTEGER;
+    """,
 )
 
 

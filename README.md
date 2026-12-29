@@ -8,7 +8,7 @@ The first concept is **Last 60 Seconds**: the final minute before a famous histo
 
 ## Status
 
-Early development. The dashboard and the pipeline work with pretend videos and fake tools, but the app cannot make a real video yet. The [technical plan](docs/technical-plan.md) lists what comes next.
+Early development. The app finds and scores real story ideas with Claude. The steps after that work only with pretend videos and fake tools. The [technical plan](docs/technical-plan.md) lists what comes next.
 
 ## Install on Windows
 
@@ -57,6 +57,14 @@ The app uses your own Claude plan, never a paid key. It has its own sign-in, sep
    .\.venv\Scripts\shorts-studio.exe claude login
    .\.venv\Scripts\shorts-studio.exe claude check
    ```
+
+## Find stories
+
+```powershell
+.\.venv\Scripts\shorts-studio.exe dashboard
+```
+
+Type a theme, such as "ancient Rome", and click **Find stories**. Each search uses some of your Claude plan. Videos are kept in the `data` folder.
 
 ## Licence
 

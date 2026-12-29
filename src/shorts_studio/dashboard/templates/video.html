@@ -6,7 +6,7 @@
 {% set address = "/videos/%d"|format(video.project.id) %}
 <div class="heading">
   <h1>{{ video.project.title }}</h1>
-  <p>{{ video.finished_steps }} of {{ video.steps|length }} steps done</p>
+  <p>{% if video.project.theme and video.project.theme != video.project.title %}Theme: {{ video.project.theme }}. {% endif %}{{ video.finished_steps }} of {{ video.steps|length }} steps done</p>
 </div>
 {{ track(video) }}
 
@@ -19,20 +19,50 @@
   {% if current.look == "failed" %}<p class="error">{{ current.attempts[0].error }}</p>{% endif %}
   <p>Nothing is uploaded until you confirm. After publishing, the video can no longer be changed.</p>
   {% else %}
-  <h2>{{ current.label }}: is this right?</h2>
+  <h2>{{ "Which story do you want to tell?" if current.name == "idea" else current.label ~ ": is this right?" }}</h2>
   {% endif %}
+  {% if current.name == "idea" %}
+  <p>These are Claude's suggestions. Their facts are checked after you choose.</p>
+  <form method="post" action="{{ address }}/idea/approve">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="attempt" value="{{ to_approve.id }}">
+    <ol class="ideas">
+      {% for idea in to_approve.output.ideas %}
+      <li>
+        <div class="idea-head"><h3>{{ idea.title }}</h3><p class="score"><strong>{{ idea.score }}</strong> out of 100</p></div>
+        <p>{{ idea.story }}</p>
+        <dl>
+          <dt>Opens with</dt><dd>{{ idea.opening }}</dd>
+          <dt>Ends at</dt><dd>{{ idea.end_point }}</dd>
+          <dt>To check</dt><dd>{{ idea.caution }}</dd>
+        </dl>
+        <details id="marks-{{ loop.index }}">
+          <summary>Why this score?</summary>
+          <ul>
+            {% for mark in idea.marks %}<li><strong>{{ mark.mark }} out of 10</strong>{% if mark.weight > 1 %} (counts {{ mark.weight }} times){% endif %}: {{ mark.question }} {{ mark.reason }}</li>{% endfor %}
+          </ul>
+        </details>
+        <button class="main" name="choice" value="{{ loop.index0 }}">Choose this story</button>
+      </li>
+      {% endfor %}
+    </ol>
+  </form>
+  {% else %}
   <pre tabindex="0">{{ to_approve.output|pretty }}</pre>
+  {% endif %}
   <div class="actions">
+    {% if current.name != "idea" %}
     <form method="post" action="{{ address }}/{{ current.name }}/approve">
       <input type="hidden" name="form_token" value="{{ form_token }}">
       <input type="hidden" name="attempt" value="{{ to_approve.id }}">
       <button class="main">{{ "Upload to YouTube" if confirms else "Approve" }}</button>
     </form>
+    {% endif %}
     {% if not confirms %}
     <form method="post" action="{{ address }}/{{ current.name }}/refuse" class="refuse">
       <input type="hidden" name="form_token" value="{{ form_token }}">
       <input type="hidden" name="attempt" value="{{ to_approve.id }}">
-      <label for="note">What should change?</label>
+      <label for="note">{{ "None of these? Say what you want instead" if current.name == "idea" else "What should change?" }}</label>
       <input id="note" name="note" required maxlength="2000" autocomplete="off">
       <button>Refuse</button>
     </form>

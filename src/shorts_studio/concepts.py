@@ -4,6 +4,7 @@ A concept is a folder of settings. Adding one never needs a change to the pipeli
 """
 
 import re
+import string
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -53,6 +54,19 @@ class Concept:
     height: int
     scoring: tuple[Criterion, ...]
 
+    def prompt(self, step: str, **values: Any) -> str:
+        """The concept's own instructions for Claude, with $names replaced by their values."""
+        path = self.folder / "prompts" / f"{step}.md"
+        try:
+            return string.Template(path.read_text(encoding="utf-8")).substitute(values)
+        except FileNotFoundError:
+            problem = "this file is missing"
+        except KeyError as error:
+            problem = f"${error.args[0]} is not one of: {', '.join(f'${name}' for name in values)}"
+        except ValueError as error:
+            problem = f"write $$ for a dollar sign ({error})"
+        raise ConceptError(f"{self.id}/prompts/{step}.md: {problem}")
+
 
 def load_concept(folder: Path) -> Concept:
     if not re.fullmatch(r"[a-z][a-z0-9_]*", folder.name):
@@ -81,6 +95,7 @@ def load_concept(folder: Path) -> Concept:
         size.fail("a Short is taller than it is wide")
     if concept.width % 2 or concept.height % 2:
         size.fail("width and height must be even numbers, or the video cannot be encoded")
+    concept.prompt("idea", theme="", shortest=0, longest=0)  # finds mistakes early
     return concept
 
 

@@ -12,10 +12,12 @@ from pathlib import Path
 import uvicorn
 
 from shorts_studio import demo
+from shorts_studio.concepts import load_concepts
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
 from shorts_studio.modules import Modules
-from shorts_studio.paths import DATA
+from shorts_studio.paths import CONCEPTS, DATA
+from shorts_studio.real_steps import real_functions, real_modules
 from shorts_studio.store import Store
 from shorts_studio.worker import AlreadyRunning, Job, StepFunction, Worker, only_worker
 
@@ -61,13 +63,18 @@ def _slowly(function: StepFunction) -> StepFunction:
     return step
 
 
-def _serve(data: Path, port: int, worker: threading.Thread | None, open_browser: bool) -> None:
+def _serve(
+    data: Path, port: int, worker: threading.Thread, open_browser: bool, use_demo: bool
+) -> None:
+    concepts, problems = load_concepts(CONCEPTS)
     address = f"{HOST}:{port}"
     app = create_app(
         data / "studio.db",
         address,
-        worker_is_on=lambda: worker is not None and worker.is_alive(),
-        demo=worker is not None,
+        concepts,
+        worker_is_on=worker.is_alive,
+        demo=use_demo,
+        problems=problems,
     )
     print(f"Dashboard: http://{address}\nPress Ctrl+C to stop.")
     if open_browser:
@@ -87,11 +94,14 @@ def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -
                     only_worker(data),
                     worker_thread(data, functions, demo.demo_modules()) as worker,
                 ):
-                    _serve(data, port, worker, open_browser)
+                    _serve(data, port, worker, open_browser, use_demo)
         else:
-            # No real step is built yet, so there is nothing for the worker to run.
-            with only_worker(DATA):
-                _serve(DATA, port, None, open_browser)
+            concepts, _ = load_concepts(CONCEPTS)
+            with (
+                only_worker(DATA),
+                worker_thread(DATA, real_functions(concepts), real_modules()) as worker,
+            ):
+                _serve(DATA, port, worker, open_browser, use_demo)
     except AlreadyRunning as error:
         print(error)
         return 1

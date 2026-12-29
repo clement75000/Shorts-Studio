@@ -61,11 +61,27 @@ a { color: inherit; }
 .refuse { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; flex: 1 1 20rem; }
 .refuse label { flex-basis: 100%; font-size: 0.9rem; }
 .refuse input:not([type=hidden]) { flex: 1 1 12rem; }
-button, input { font: inherit; min-height: 2.75rem; border-radius: 4px; border: 1px solid var(--soft); padding: 0 1rem; background: var(--sheet); color: var(--ink); }
+button, input, select { font: inherit; min-height: 2.75rem; border-radius: 4px; border: 1px solid var(--soft); padding: 0 1rem; background: var(--sheet); color: var(--ink); }
 button { cursor: pointer; font-weight: 600; }
 button:hover { border-color: var(--ink); }
 button.main { background: light-dark(#1d2140, #eceefa); color: light-dark(#fff, #1d2140); border-color: transparent; }
 pre { margin: 0; padding: 0.9rem; max-height: 22rem; overflow: auto; background: var(--desk); font: 0.875rem/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* A new video */
+.new-video { display: grid; grid-template-columns: auto minmax(0, 14rem) auto minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; margin-bottom: 2.25rem; }
+
+/* Ideas to choose from */
+.ideas { list-style: none; margin: 0; padding: 0; }
+.ideas > li { display: grid; gap: 0.75rem; padding: 1.25rem 0; border-top: 1px solid var(--empty); }
+.idea-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.25rem 1rem; }
+.idea-head h3 { font-size: 1.25rem; }
+.score strong { font: 600 1.5rem var(--head); }
+.ideas dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; max-width: 70ch; }
+.ideas dt { color: var(--soft); }
+.ideas dd { margin: 0; }
+.ideas summary { display: list-item; min-height: 0; padding: 0; }
+.ideas details ul { margin: 0.5rem 0 0; padding-left: 1.25rem; max-width: 70ch; }
+.ideas button { justify-self: start; }
 
 /* Steps */
 .list-title { margin-bottom: 0.5rem; }
@@ -81,6 +97,10 @@ details > :not(summary) { margin: 0.5rem 1.25rem 1.25rem; }
 article { display: grid; gap: 0.4rem; }
 details form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
 @media (max-width: 36rem) {
+  .new-video { grid-template-columns: 1fr; }
+  .new-video button { justify-self: start; }
+  .ideas dl { grid-template-columns: 1fr; }
+  .ideas dd { margin-bottom: 0.5rem; }
   summary { grid-template-columns: 1fr auto; }
   .count { display: none; }
 }

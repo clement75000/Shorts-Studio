@@ -71,6 +71,8 @@ These are all the steps the app knows. A concept declares which ones it uses (se
 
 Until phase 5, step 1 is replaced by a theme the owner types in, such as "ancient Rome".
 
+The idea step asks Claude for five stories, with a mark and a reason for each scoring question. The app calculates the scores from the concept's weights. Claude also receives the titles of the videos already chosen and the ideas already suggested, so that it proposes something else. Ideas are suggestions from what Claude knows, without a web search; the fact check comes after the owner's choice.
+
 The voice comes before the shot list because the narration decides how long each shot lasts. Without a voice step, the lengths come from the concept.
 
 ### Saving and retrying
@@ -116,20 +118,19 @@ After a video is published, the dashboard offers to delete its temporary frames 
 
 | Table | Holds |
 |---|---|
-| `projects` | One row per video: concept, title, language |
+| `projects` | One row per video: concept, theme, title, language |
 | `steps` | State of each step of each video |
 | `attempts` | Every try of every step, including the voice service or render settings used |
-| `ideas` | Story ideas, scores and reasons |
 | `claims` | Each factual claim and its label |
 | `sources` | Title, publisher, link, supporting passage, date read |
 | `script_lines` | Each line, with its claims or its "not a fact" mark |
-| `approvals` | What was approved, when, and which attempts |
+| `approvals` | What was approved, when, which attempts, and which item if there were several |
 | `voice_usage` | Characters sent per service, voice and month |
 | `publications` | Unique code, YouTube ID, schedule, publishing details, status |
 | `metrics` | Results per video per day |
 | `retention` | Audience retention along each video, with the date read |
 
-The current step is not stored: it is the first step that is not finished. Tables are added by the pull request that first uses them.
+The current step is not stored: it is the first step that is not finished. Tables are added by the pull request that first uses them. Story ideas have no table of their own: they are the result of the idea step, and the approval records which one was chosen.
 
 Large files go in a `data/` folder that Git ignores, and the database stores their paths. An approval belongs to exact attempts: if the script, video or publishing details change, they must be approved again.
 

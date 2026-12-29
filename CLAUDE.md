@@ -8,7 +8,7 @@ Read `docs/technical-plan.md` before designing or building anything. It holds th
 
 ## Status
 
-Early development. The code is in `src/shorts_studio` and the tests are in `tests`. The pipeline runs with pretend steps only (`shorts-studio demo`); no real step is built yet. `steps.py` lists the pipeline's steps, `database.py` holds the tables, and `store.py` enforces the rules for moving from step to step. `worker.py` runs the steps, `modules.py` describes the outside tools, and `fakes.py` holds their fake versions. `claude_code.py` is the real Claude module; the other tools are still fake. `concepts.py` reads and checks the concepts in `concepts/`; `tests/concepts/marble_race` proves that the pipeline is not tied to one. `dashboard/` holds the web pages, and `dashboard/security.py` protects every button. `tools/blender_test` is a separate test of the 3D look and speed that the owner runs on their computer.
+Early development. The code is in `src/shorts_studio` and the tests are in `tests`. `shorts-studio dashboard` finds real stories with Claude; the steps after the idea are not built yet, and `--demo` shows them with pretend ones. `real_steps.py` lists the steps that are really built, and `stories.py` is the story finder. `steps.py` lists the pipeline's steps, `database.py` holds the tables, and `store.py` enforces the rules for moving from step to step. `worker.py` runs the steps, `modules.py` describes the outside tools, and `fakes.py` holds their fake versions. `claude_code.py` is the real Claude module; the other tools are still fake. `concepts.py` reads and checks the concepts in `concepts/`; `tests/concepts/marble_race` proves that the pipeline is not tied to one. `dashboard/` holds the web pages, and `dashboard/security.py` protects every button. `tools/blender_test` is a separate test of the 3D look and speed that the owner runs on their computer.
 
 ## Commands
 
@@ -19,8 +19,8 @@ For PowerShell, from the project folder:
 py -3.15 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 
-# Run the app, a pretend video through every step, or the dashboard with pretend videos
-.\.venv\Scripts\shorts-studio.exe
+# Run the real dashboard (it uses the owner's Claude plan), or the pretend ones
+.\.venv\Scripts\shorts-studio.exe dashboard
 .\.venv\Scripts\shorts-studio.exe demo
 .\.venv\Scripts\shorts-studio.exe dashboard --demo
 

@@ -27,6 +27,9 @@ class Job:
     step: str
     input: dict[str, Any]
     results: Mapping[str, Any]  # what each earlier step made
+    choices: Mapping[str, int]  # which item the owner chose, for steps that offer several
+    history: list[Any]  # what this step made before, oldest first
+    other_titles: list[str]  # the stories of the other videos
     feedback: str | None  # why the owner refused the previous result, if they did
     folder: Path  # for this attempt's files only
     modules: Modules
@@ -60,8 +63,9 @@ class Worker:
             # Saved before the upload, so that an interrupted upload can be found on the channel.
             input["code"] = f"SS-{secrets.token_hex(4)}"
         feedback = self._store.last_refusal(project_id, step)
+        earlier = self._store.attempts(project_id, step)
         attempt_id = self._store.start(project_id, step, input)
-        number = self._store.attempts(project_id, step)[-1].number
+        number = len(earlier) + 1
         folder = self._data / "videos" / str(project_id) / step / str(number)
         log.info("Video %s: %s, attempt %s", project_id, step, number)
         try:
@@ -70,7 +74,18 @@ class Worker:
                 raise NotImplementedError(f"The step {step} is not built yet")
             results = {name: attempt.output for name, attempt in used.items()}
             project = self._store.project(project_id)
-            job = Job(project, step, input, results, feedback, folder, self._modules)
+            job = Job(
+                project=project,
+                step=step,
+                input=input,
+                results=results,
+                choices=self._store.choices(project_id),
+                history=[a.output for a in earlier if a.output is not None],
+                other_titles=self._store.chosen_titles(except_project=project_id),
+                feedback=feedback,
+                folder=folder,
+                modules=self._modules,
+            )
             self._store.finish(attempt_id, self._functions[step](job))
         except PlanLimit as limit:
             # Other steps can go on: rendering, for example, does not need Claude.

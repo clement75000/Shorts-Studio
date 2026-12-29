@@ -7,16 +7,24 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
+from shorts_studio.concepts import load_concepts
 from shorts_studio.dashboard.app import LABELS, create_app
 from shorts_studio.dashboard.run import worker_thread
 from shorts_studio.database import open_database
 from shorts_studio.demo import FUNCTIONS, add_demo_video, demo_modules
+from shorts_studio.paths import CONCEPTS
 from shorts_studio.steps import STEPS
 from shorts_studio.store import Store
 from shorts_studio.worker import Worker
 
 ADDRESS = "127.0.0.1:8420"
 SITE = f"http://{ADDRESS}"
+LAST_60, _ = load_concepts(CONCEPTS)
+
+
+def make_app(folder: Path, worker_is_on: bool = True, concepts=LAST_60, **options):
+    database = folder / "studio.db"
+    return create_app(database, ADDRESS, concepts, lambda: worker_is_on, **options)
 
 
 @pytest.fixture
@@ -32,7 +40,7 @@ def worker(store: Store, tmp_path: Path) -> Worker:
 
 @pytest.fixture
 def app(tmp_path: Path):
-    return create_app(tmp_path / "studio.db", ADDRESS, worker_is_on=lambda: True, demo=True)
+    return make_app(tmp_path)
 
 
 @pytest.fixture
@@ -63,17 +71,54 @@ def test_every_step_has_a_name() -> None:
     assert list(LABELS) == [step.name for step in STEPS]
 
 
-def test_empty_list_says_what_to_do(tmp_path: Path) -> None:
-    app = create_app(tmp_path / "studio.db", ADDRESS, worker_is_on=lambda: False)
+def test_empty_list_says_what_to_do(browser: TestClient) -> None:
+    page = browser.get("/").text
+    assert "No videos yet" in page
+    assert "Last 60 Seconds" in page
+    assert "Demo:" not in page
+
+
+def test_demo_and_broken_concepts_are_announced(tmp_path: Path) -> None:
+    app = make_app(tmp_path, demo=True, concepts={}, problems=["race/concept.toml: a mistake"])
     with TestClient(app, base_url=SITE) as browser:
         page = browser.get("/").text
-        assert "No videos yet" in page
-        assert "demo video" not in page.lower()
-        assert click_without_token(browser, "/demo-video").status_code == 403
+    assert "Demo:" in page
+    assert "race/concept.toml: a mistake" in page
+    assert "Find stories" not in page
 
 
-def click_without_token(browser: TestClient, path: str):
-    return browser.post(path, data={}, headers={"Origin": SITE})
+def test_theme_starts_a_video(store, browser) -> None:
+    answer = click(browser, "/videos", concept="last_60_seconds", theme="  ancient \n Rome ")
+    assert answer.url.path == "/videos/1"
+    [project] = store.projects()
+    assert (project.concept, project.theme) == ("last_60_seconds", "ancient Rome")
+    assert store.next_job() == (1, "market_study")
+
+
+@pytest.mark.parametrize(
+    ("concept", "theme"),
+    [("last_60_seconds", " "), ("last_60_seconds", "x" * 201), ("nothing", "Rome")],
+)
+def test_wrong_theme_or_concept_is_refused(store, browser, concept, theme) -> None:
+    assert click(browser, "/videos", concept=concept, theme=theme).status_code == 409
+    assert store.projects() == []
+
+
+def test_owner_chooses_one_of_the_ideas(store, worker, browser) -> None:
+    video = add_demo_video(store)
+    run_until_needed(worker)
+    page = browser.get(f"/videos/{video}").text
+    assert page.index("Pretend idea 1") < page.index("Pretend idea 2")
+    assert "facts are checked after you choose" in page
+    attempt = store.attempt_to_approve(video, "idea").id
+    path = f"/videos/{video}/idea/approve"
+    for wrong in ({}, {"choice": 3}, {"choice": -1}):
+        assert click(browser, path, attempt=attempt, **wrong).status_code == 409
+    assert store.step(video, "idea").state == "needs_approval"
+    page = click(browser, path, attempt=attempt, choice=1).text
+    assert "Pretend idea 2</h1>" in page
+    assert store.choices(video) == {"idea": 1}
+    assert store.project(video).title == "Pretend idea 2"
 
 
 def test_videos_that_need_the_owner_come_first(store, worker, browser) -> None:
@@ -91,7 +136,8 @@ def test_whole_video_can_be_approved_and_published(store, worker, browser) -> No
     for step in ("idea", "script", "preview", "final_approval", "publish"):
         run_until_needed(worker)
         attempt = store.attempt_to_approve(video, step).id
-        answer = click(browser, f"/videos/{video}/{step}/approve", attempt=attempt)
+        choice = {"choice": 0} if step == "idea" else {}
+        answer = click(browser, f"/videos/{video}/{step}/approve", attempt=attempt, **choice)
         assert answer.url.path == f"/videos/{video}"
         assert answer.status_code == 200
     run_until_needed(worker)
@@ -116,7 +162,7 @@ def test_old_page_cannot_approve_a_newer_result(store, worker, browser) -> None:
     old = store.attempt_to_approve(video, "idea").id
     store.retry(video, "idea")
     run_until_needed(worker)
-    answer = click(browser, f"/videos/{video}/idea/approve", attempt=old)
+    answer = click(browser, f"/videos/{video}/idea/approve", attempt=old, choice=0)
     assert answer.status_code == 409
     assert "not the latest version" in answer.text
 
@@ -144,7 +190,7 @@ def test_missing_pages(browser: TestClient, path: str) -> None:
 
 
 def test_stopped_worker_is_announced(tmp_path: Path) -> None:
-    app = create_app(tmp_path / "studio.db", ADDRESS, worker_is_on=lambda: False, demo=True)
+    app = make_app(tmp_path, worker_is_on=False)
     with TestClient(app, base_url=SITE) as browser:
         assert "The worker has stopped" in browser.get("/").text
 
@@ -181,7 +227,8 @@ def everything(store: Store) -> list:
     ["other site", "no origin", "hidden origin", "no token", "wrong token", "no cookie", "json"],
 )
 def test_forged_requests_are_refused(browser, store, actions, problem) -> None:
-    form = {"form_token": token(browser), "attempt": "2", "note": "Forged"}
+    form = {"form_token": token(browser), "attempt": "2", "note": "Forged", "choice": "0"}
+    form |= {"concept": "last_60_seconds", "theme": "Forged"}
     headers = {"Origin": SITE}
     send = {"data": form}
     match problem:
@@ -221,12 +268,12 @@ def test_other_methods_are_refused(browser: TestClient, method: str) -> None:
 def test_opening_a_page_changes_nothing(browser, store, actions) -> None:
     before = everything(store)
     for path in actions:
-        assert browser.get(path).status_code in (404, 405)
+        assert browser.get(path).status_code in (404, 405), path
     assert everything(store) == before
 
 
 def test_very_large_form_is_refused(browser: TestClient) -> None:
-    assert click(browser, "/demo-video", note="x" * 200_000).status_code == 403
+    assert click(browser, "/videos", theme="x" * 200_000).status_code == 403
 
 
 def test_protective_headers(browser: TestClient) -> None:
