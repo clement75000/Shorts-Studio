@@ -8,7 +8,27 @@ Read `docs/technical-plan.md` before designing or building anything. It holds th
 
 ## Status
 
-Planning. There is no app code yet, so there are no install, run or test commands. Add them here in the pull request that creates them.
+Early development. The code is in `src/shorts_studio` and the tests are in `tests`. The app starts but has no features yet.
+
+## Commands
+
+For PowerShell, from the project folder:
+
+```powershell
+# Install (once)
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+
+# Run the app
+.\.venv\Scripts\shorts-studio.exe
+
+# Check before every commit; GitHub runs the same checks on Windows
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m ruff format --check .
+.\.venv\Scripts\python.exe -m pytest
+```
+
+`tests/conftest.py` blocks the internet in every test. Do not work around it.
 
 ## Architecture rules
 
