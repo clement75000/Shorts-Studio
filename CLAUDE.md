@@ -80,3 +80,7 @@ py -3.15 -m venv .venv
 - Ask the owner before publishing a video, spending money or deleting data. This includes moving Azure to a paid tier, renting a GPU and deleting temporary frames.
 - Automated tests never call Claude, edge-tts, Azure, YouTube or any paid service. They use the fake version of each module.
 - The owner is new to development: explain choices in plain words and give exact commands.
+
+## Blender skills
+
+`.claude/skills` holds copied skills for writing and checking Blender scripts. Read its `README.md` before running their tools. This file and the technical plan win over them.
