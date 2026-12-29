@@ -8,7 +8,7 @@ Read `docs/technical-plan.md` before designing or building anything. It holds th
 
 ## Status
 
-Early development. The code is in `src/shorts_studio` and the tests are in `tests`. `shorts-studio dashboard` finds real stories with Claude checks their facts and writes the script; the steps after the script are not built yet, and `--demo` shows them with pretend ones. `real_steps.py` lists the steps that are really built, and `stories.py` is the story finder, `facts.py` the fact check, `pages.py` the web page reader and `script.py` the script. `steps.py` lists the pipeline's steps, `database.py` holds the tables, and `store.py` enforces the rules for moving from step to step. `worker.py` runs the steps, `modules.py` describes the outside tools, and `fakes.py` holds their fake versions. `claude_code.py` is the real Claude module; the other tools are still fake. `concepts.py` reads and checks the concepts in `concepts/`; `tests/concepts/marble_race` proves that the pipeline is not tied to one. `dashboard/` holds the web pages, and `dashboard/security.py` protects every button. `tools/blender_test` is a separate test of the 3D look and speed that the owner runs on their computer.
+Early development. The code is in `src/shorts_studio` and the tests are in `tests`. `shorts-studio dashboard` finds real stories with Claude, checks their facts and writes the script; the steps after the script are not built yet, and `--demo` shows them with pretend ones. `real_steps.py` lists the steps that are really built, and `stories.py` is the story finder, `facts.py` the fact check, `pages.py` the web page reader and `script.py` the script. `steps.py` lists the pipeline's steps, `database.py` holds the tables, and `store.py` enforces the rules for moving from step to step. `worker.py` runs the steps, `modules.py` describes the outside tools, and `fakes.py` holds their fake versions. `claude_code.py` is the real Claude module; the other tools are still fake. `concepts.py` reads and checks the concepts in `concepts/`; `tests/concepts/marble_race` proves that the pipeline is not tied to one. `dashboard/` holds the web pages, and `dashboard/security.py` protects every button. `tools/blender_test` is a separate test of the 3D look and speed that the owner runs on their computer.
 
 ## Commands
 
@@ -58,6 +58,7 @@ py -3.15 -m venv .venv
 
 - At least two reliable, independent sources per factual claim. The app opens them and finds each passage itself; never trust a source or a quote that only Claude has seen.
 - Every script line links to a claim or is marked "not a fact". Show both, with sources, at script approval.
+- A script tells one version of the story. A small source note names its author on the screen during the whole video, so the voice never talks about sources.
 - Label legends and disputed facts. Never invent quotes or dates.
 - Imply violence, don't show it.
 - Each video needs a distinct story, not a reworded copy.

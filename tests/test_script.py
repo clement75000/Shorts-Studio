@@ -15,6 +15,7 @@ from shorts_studio.worker import Worker
 
 CONCEPT = load_concept(CONCEPTS / "last_60_seconds")
 LIMITS = word_limits(CONCEPT)
+NOTE = "As told in Rome"
 PASSAGE = "a common soldier saw his feet and pulled him out"
 
 
@@ -48,11 +49,11 @@ def line(spoken: str = "", facts=(1,), on_screen: str = "", because: str = "") -
 def script(*lines: dict, count: int = 40) -> dict:
     """These lines, then one filler line that brings the script to the right length."""
     missing = count - sum(len(item["spoken"].split()) for item in lines)
-    return {"lines": [*lines, line("word " * missing)]}
+    return {"source_note": NOTE, "lines": [*lines, line("word " * missing)]}
 
 
-def problems(*lines: dict, count: int = 40) -> str:
-    return " ".join(find_problems(script(*lines, count=count)["lines"], FACTS, LIMITS))
+def problems(*lines: dict, count: int = 40, note: str = "") -> str:
+    return " ".join(find_problems(script(*lines, count=count)["lines"], FACTS, LIMITS, note))
 
 
 GOOD = script(
@@ -77,7 +78,10 @@ def test_good_script_has_no_problem() -> None:
         (line("The palace was looted.", [3]), "not in the list: [3]"),
         (line("Something.", []), "does not explain"),
         (line(""), "is empty"),
-        (line("He hid behind a curtain.", [2]), 'must contain the words "according to Suetonius"'),
+        (
+            line("He hid behind a curtain.", [2]),
+            'uses fact "He hid behind a curtain.", so the words "according to Suetonius"',
+        ),
         (line("Look.", on_screen="one two three four five six seven eight nine"), "more than 8"),
         (line("He cried “spare me, I beg you”."), 'in no passage: "spare me, I beg you"'),
         (line("He said 'spare me' to them."), 'in no passage: "spare me"'),
@@ -97,6 +101,18 @@ def test_length_is_checked() -> None:
 def test_exact_quote_and_spoken_wording_are_accepted() -> None:
     assert problems(line('A soldier “saw his feet”, and "pulled him out".')) == ""
     assert problems(line("According to Suetonius, he hid.", [2])) == ""
+
+
+def test_source_note_covers_the_whole_video() -> None:
+    lines = line("He hides behind a curtain.", [2]), line("He waits behind it.", [2])
+    assert "Line 2" in problems(*lines)
+    assert problems(*lines, note="According to Suetonius, about AD 121") == ""
+    assert "source note has more than 10 words" in problems(note="word " * 11)
+
+
+def test_extra_texts_on_the_screen_are_rare() -> None:
+    assert problems(*[line("x", on_screen="Rome")] * 3) == ""
+    assert "More than 3 lines" in problems(*[line("x", on_screen="Rome")] * 4)
 
 
 def test_apostrophes_are_not_quotes() -> None:
@@ -144,7 +160,10 @@ def test_script_waits_for_approval_with_its_proof(studio: Studio) -> None:
     assert [item["id"] for item in done.output["lines"]][:2] == ["line-1", "line-2"]
     assert set(done.output["facts"]) == {"1", "2"}
     assert (done.output["words"], done.output["seconds"]) == (40, 16)
+    assert done.output["source_note"] == NOTE
     writing, review = studio.prompts
+    assert f'Source note: "{NOTE}"' in review
+    assert "{" not in writing
     assert "He hid behind a curtain." in writing
     assert "The palace was looted" not in writing  # unproven
     assert "He was a giant" not in writing  # rejected
@@ -177,7 +196,17 @@ def test_script_that_keeps_breaking_a_rule_fails(studio: Studio) -> None:
     assert "Try again" in failed.error
 
 
-@pytest.mark.parametrize("answers", [[None], [{}], [{"lines": [{}]}], [GOOD, {}], [GOOD, None]])
+@pytest.mark.parametrize(
+    "answers",
+    [
+        [None],
+        [{}],
+        [{"source_note": "", "lines": [{}]}],
+        [{"source_note": None, "lines": []}],
+        [GOOD, {}],
+        [GOOD, None],
+    ],
+)
 def test_incomplete_answers_are_refused(studio: Studio, answers) -> None:
     assert "Try again" in studio.write(*answers).error
 
@@ -188,7 +217,7 @@ def test_refusal_is_passed_with_the_old_script(studio: Studio) -> None:
     studio.store.retry(studio.video, "script")
     studio.write(GOOD, CLEAN)
     assert "asked for:\nMore tension" in studio.prompts[-2]
-    assert "refused this script:\n1. spoken: " in studio.prompts[-2]
+    assert "refused this script:\nSource note: " in studio.prompts[-2]
 
 
 def test_fact_checked_by_the_owner_can_be_used(studio: Studio) -> None:

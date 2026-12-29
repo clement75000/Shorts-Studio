@@ -70,6 +70,7 @@ ANSWERS = {
     },
     "script": {
         "language": "en",
+        "source_note": "According to nobody",
         "lines": [
             {
                 "id": "line-1",

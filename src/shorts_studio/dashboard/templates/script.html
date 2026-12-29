@@ -1,6 +1,7 @@
 {% from "facts.html" import show_sources %}
 {% macro show_script(script, prefix) %}
 <p>{{ script.words }} spoken words, about {{ script.seconds }} seconds. The real length comes from the voice.</p>
+{% if script.source_note %}<p>On screen during the whole video: <strong>{{ script.source_note }}</strong></p>{% endif %}
 <ol class="script">
   {% for line in script.lines %}
   <li class="{{ "" if line.facts else "no-fact" }}">

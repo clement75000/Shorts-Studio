@@ -18,8 +18,10 @@ DRAFTS = 3
 MOST_LINES = 12
 WORDS_PER_SECOND = 2.5  # calm narration; the real length comes from the voice
 SLOWEST = 2.0
+NOTE_WORDS = 10
+MOST_EXTRA_TEXTS = 3
 
-RULES = """
+RULES = f"""
 Rules:
 
 - Use only the numbered facts below. The direction above is only a direction: it may contain
@@ -28,10 +30,20 @@ Rules:
   question or a transition only if it states nothing about the real world that could be false: no
   name, date, place, number, action, weather or feeling of a real person. Then give no fact
   number, and explain in "not_a_fact_because" why nothing in it could be false.
-- A fact with a "must say" text: its line must contain exactly those words, spoken or on screen.
+- "source_note" is a small text that stays on the screen during the whole video, such as
+  "According to Suetonius". It names the source once, so that the voice never has to. At most
+  {NOTE_WORDS} words; empty if no fact needs it.
+- Tell one version of the story from beginning to end. If several authors tell it differently,
+  choose the one with the best story, name them in the note, and leave the others out.
+- The narration never talks about sources: no "Suetonius writes", "according to", "in another
+  account" or "the story says".
+- A fact with a "must say" text: exactly those words must be in the note, or in the line's text
+  on screen if only that line needs them. If you cannot do both, leave the fact out.
 - Never invent quotes. Use quotation marks only for words copied exactly from a passage.
 - Suggest danger, never show it: no wounds, blood, bodies or description of killing.
-- "spoken" is the narration. "on_screen" is a short text of at most 8 words, or empty.
+- "spoken" is the narration, which also appears as captions. "on_screen" is an extra text of at
+  most 8 words, and is almost always empty. Use it only for what the voice does not say, such as
+  a date or a place, in at most {MOST_EXTRA_TEXTS} lines.
 """
 
 REVIEW = """
@@ -39,13 +51,16 @@ You check the script of a history video before it is made. Be suspicious: the vi
 every word.
 
 For each line, compare the words with the facts whose numbers it gives, and with their passages.
+The source note is on the screen during the whole video, so
+it already tells viewers who the story comes from: do not ask for the name again in a line.
 Report a line if:
 
 - it says something about the real world that its facts and passages do not prove, even a small
   detail such as a sound, a time of day, a colour, a movement or a feeling;
 - it makes something sound more certain than the facts do;
 - it is marked as "not a fact" but states something that could be false;
-- it describes violence openly.
+- it describes violence openly;
+- it mixes in the version of an author whom the note does not name.
 
 Do not report style. Report nothing if everything is proven.
 """
@@ -62,16 +77,22 @@ def write_script(job: Job, concept: Concept) -> Any:
     base = _writing_prompt(job, concept, story, facts, limits)
     prompt, problems = base, []
     for draft in range(1, DRAFTS + 1):
-        lines = _lines(job.modules.claude.ask(prompt, _script_schema()))
-        problems = find_problems(lines, facts, limits)
+        note, lines = _draft(job.modules.claude.ask(prompt, _script_schema()))
+        problems = find_problems(lines, facts, limits, note)
         flags: dict[int, str] = {}
         if not problems:
-            flags = _review(job, lines, facts)
+            flags = _review(job, note, lines, facts)
             if not flags or draft == DRAFTS:
-                return _result(job, lines, facts, flags)
+                return _result(job, note, lines, facts, flags)
             problems = [f"Line {number}: {problem}" for number, problem in flags.items()]
         prompt = "\n".join(
-            [base, "Your last draft:", _show(lines), "Correct these problems:", _list(problems)]
+            [
+                base,
+                "Your last draft:",
+                _show(lines, note),
+                "Correct these problems:",
+                _list(problems),
+            ]
         )
     raise BadScript(f"The script still breaks a rule. {problems[0]} Try again")
 
@@ -108,13 +129,16 @@ def _writing_prompt(job: Job, concept: Concept, story, facts, limits) -> str:
     ]
     if job.feedback:
         if job.history:
-            parts.append("The owner refused this script:\n" + _show(job.history[-1]["lines"]))
+            parts.append(
+                "The owner refused this script:\n"
+                + _show(job.history[-1]["lines"], job.history[-1].get("source_note", ""))
+            )
         parts.append(f"The owner asked for:\n{job.feedback}\n")
     return "\n".join(parts)
 
 
-def _review(job: Job, lines: Sequence[Mapping[str, Any]], facts) -> dict[int, str]:
-    prompt = "\n".join([REVIEW, "FACTS", _show_facts(facts), "SCRIPT", _show(lines)])
+def _review(job: Job, note: str, lines: Sequence[Mapping[str, Any]], facts) -> dict[int, str]:
+    prompt = "\n".join([REVIEW, "FACTS", _show_facts(facts), "SCRIPT", _show(lines, note)])
     problem = fields({"line": {"type": "integer"}, "problem": TEXT})
     answer = job.modules.claude.ask(prompt, fields({"problems": list_of(problem)}))
     try:
@@ -133,7 +157,7 @@ def _script_schema() -> dict[str, Any]:
             "not_a_fact_because": TEXT,
         }
     )
-    return fields({"lines": list_of(line)})
+    return fields({"source_note": TEXT, "lines": list_of(line)})
 
 
 def _show_facts(facts: Mapping[int, Mapping[str, Any]]) -> str:
@@ -148,8 +172,8 @@ def _show_facts(facts: Mapping[int, Mapping[str, Any]]) -> str:
     return "\n".join(shown) + "\n"
 
 
-def _show(lines: Sequence[Mapping[str, Any]]) -> str:
-    shown = []
+def _show(lines: Sequence[Mapping[str, Any]], note: str) -> str:
+    shown = [f"Source note: {json.dumps(note)}"]
     for number, line in enumerate(lines, 1):
         proof = f"facts {line['facts']}" if line["facts"] else "not a fact"
         spoken, on_screen = json.dumps(line["spoken"]), json.dumps(line["on_screen"])
@@ -160,9 +184,9 @@ def _show(lines: Sequence[Mapping[str, Any]]) -> str:
 # --- The rules that the code checks -----------------------------------------------------------
 
 
-def _lines(answer: Any) -> list[dict[str, Any]]:
+def _draft(answer: Any) -> tuple[str, list[dict[str, Any]]]:
     try:
-        return [
+        return answer["source_note"].strip(), [
             {
                 "spoken": line["spoken"].strip(),
                 "on_screen": line["on_screen"].strip(),
@@ -179,19 +203,26 @@ def find_problems(
     lines: Sequence[Mapping[str, Any]],
     facts: Mapping[int, Mapping[str, Any]],
     limits: tuple[int, int],
+    note: str = "",
 ) -> list[str]:
     problems = []
+    if len(note.split()) > NOTE_WORDS:
+        problems.append(f"The source note has more than {NOTE_WORDS} words.")
+    if sum(bool(line["on_screen"]) for line in lines) > MOST_EXTRA_TEXTS:
+        problems.append(f"More than {MOST_EXTRA_TEXTS} lines have an extra text on the screen.")
     if not 1 <= len(lines) <= MOST_LINES:
         problems.append(f"The script has {len(lines)} lines; write 4 to {MOST_LINES}.")
     total = count_words(lines)
     if not limits[0] <= total <= limits[1]:
         problems.append(f"The script has {total} spoken words; write {limits[0]} to {limits[1]}.")
     for number, line in enumerate(lines, 1):
-        problems += [f"Line {number} {problem}" for problem in _line_problems(line, facts)]
+        problems += [f"Line {number} {problem}" for problem in _line_problems(line, facts, note)]
     return problems
 
 
-def _line_problems(line: Mapping[str, Any], facts: Mapping[int, Mapping[str, Any]]) -> list[str]:
+def _line_problems(
+    line: Mapping[str, Any], facts: Mapping[int, Mapping[str, Any]], note: str
+) -> list[str]:
     if not line["spoken"] and not line["on_screen"]:
         return ["is empty."]
     problems = []
@@ -201,8 +232,11 @@ def _line_problems(line: Mapping[str, Any], facts: Mapping[int, Mapping[str, Any
     if not line["facts"] and not line["not_a_fact_because"]:
         problems.append("has no fact, and does not explain why it is not a fact.")
     for fact in (facts[number] for number in line["facts"] if number in facts):
-        if fact["wording"] and not _says(line, fact["wording"]):
-            problems.append(f'must contain the words "{fact["wording"]}".')
+        if fact["wording"] and not _says(line, note, fact["wording"]):
+            problems.append(
+                f'uses fact "{fact["text"]}", so the words "{fact["wording"]}" must be in the'
+                " source note or on the screen."
+            )
     if len(line["on_screen"].split()) > 8:
         problems.append("has more than 8 words on the screen.")
     passages = [
@@ -224,8 +258,8 @@ def quotes(text: str) -> list[str]:
     return [quote.strip() for quote in found if words(quote)]
 
 
-def _says(line: Mapping[str, Any], wording: str) -> bool:
-    return any(_within(wording, line[place]) for place in ("spoken", "on_screen"))
+def _says(line: Mapping[str, Any], note: str, wording: str) -> bool:
+    return any(_within(wording, text) for text in (note, line["spoken"], line["on_screen"]))
 
 
 def _within(part: str, whole: str) -> bool:
@@ -236,7 +270,7 @@ def count_words(lines: Sequence[Mapping[str, Any]]) -> int:
     return sum(len(line["spoken"].split()) for line in lines)
 
 
-def _result(job: Job, lines, facts, flags: Mapping[int, str]) -> dict[str, Any]:
+def _result(job: Job, note: str, lines, facts, flags: Mapping[int, str]) -> dict[str, Any]:
     """The script, with a copy of the facts it uses, so that it can always be explained."""
     named = [
         {"id": f"line-{number}", **line, "warning": flags.get(number, "")}
@@ -244,6 +278,7 @@ def _result(job: Job, lines, facts, flags: Mapping[int, str]) -> dict[str, Any]:
     ]
     # One text file per language; the shots will refer to the lines by their id.
     texts = {line["id"]: {name: line[name] for name in ("spoken", "on_screen")} for line in named}
+    texts["source-note"] = {"on_screen": note}
     folder = job.folder / "text"
     folder.mkdir()
     (folder / f"{job.project.language}.json").write_text(
@@ -252,6 +287,7 @@ def _result(job: Job, lines, facts, flags: Mapping[int, str]) -> dict[str, Any]:
     used = sorted({number for line in lines for number in line["facts"]})
     return {
         "language": job.project.language,
+        "source_note": note,
         "lines": named,
         "facts": {str(number): facts[number] for number in used},
         "words": count_words(lines),
