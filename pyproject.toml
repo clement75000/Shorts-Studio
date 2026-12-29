@@ -44,7 +44,9 @@ filterwarnings = ["error"]
 line-length = 100
 
 [tool.ruff.per-file-target-version]
-# Blender runs these two scripts with its own Python, which is 3.13
+# Blender runs these scripts with its own Python, which is 3.13
+"concepts/*/kit/*.py" = "py313"
+"src/shorts_studio/blender/*.py" = "py313"
 "tools/blender_test/make_video.py" = "py313"
 "tools/blender_test/scene.py" = "py313"
 

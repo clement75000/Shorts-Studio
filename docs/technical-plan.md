@@ -140,11 +140,13 @@ concepts/last_60_seconds/
   prompts/         one file per Claude step
   scoring.toml     scoring criteria and weights
   kit.toml         what the shots may show: places, models, actions, lights
-  kit/             Blender models, materials, lights
+  kit/             the same in 3D: places.py, models.py, and moves.py for the actions
   template/        caption style, intro, ending, music rules
 ```
 
 Each part is added by the pull request that first uses it: the prompts with the Claude steps, the kit and template in phase 2.
+
+**The kit** is code, not Blender files: the models are built from simple shapes when a shot is rendered, so they stay small, can be reviewed in a pull request, and need no licence. `moves.py` holds the movements as plain numbers and is tested without Blender. `src/shorts_studio/blender/shapes.py` has the modelling tools that all kits share, and `stage.py` builds one shot: it places the cast, then tries camera positions from the front to the back and keeps the best view that no wall or curtain hides. Someone who is hidden from the front turns a little toward the camera. Movements carry on from shot to shot: who knelt stays down, and an open curtain stays open.
 
 **The shot list** uses only the names in `kit.toml`, so the 3D module never receives something it cannot build. Each place has named spots, and each model has a list of actions. The camera choices are the same for all concepts. Things tied to a spot, such as the curtain, must be in every shot of their place, or they would disappear. Claude also lists what it missed, which shows what to model next. The code takes the lengths from the voice: cuts fall in the silence before a word, each shot lasts 1 to 6 seconds, and lengths are counted in whole frames so that the pictures and the voice stay together. The last picture stays one second after the voice if the concept has room. Shots for a concept without a voice are not built yet.
 
