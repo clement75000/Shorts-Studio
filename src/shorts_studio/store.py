@@ -1,0 +1,326 @@
+"""Saves videos, their steps and every attempt, and enforces the rules for moving on.
+
+The rules are in section 3 of the technical plan. Everything that changes a step goes through
+this file, so the worker and the dashboard cannot skip an approval or publish twice.
+"""
+
+import json
+import sqlite3
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+from shorts_studio.database import transaction
+from shorts_studio.steps import PUBLISH, STEP_BY_NAME, Approval, check_steps
+
+
+class NotAllowed(Exception):
+    """The rules do not allow this action now. The message says why, in plain words."""
+
+
+@dataclass(frozen=True)
+class StepStatus:
+    name: str
+    state: str
+    out_of_date: bool
+
+    @property
+    def finished(self) -> bool:
+        return self.state == "done" and not self.out_of_date
+
+
+@dataclass(frozen=True)
+class Attempt:
+    id: int
+    project_id: int
+    step: str
+    number: int
+    state: str
+    input: Any
+    output: Any
+    error: str | None
+    started_at: str
+    finished_at: str | None
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
+
+
+class Store:
+    def __init__(self, connection: sqlite3.Connection):
+        self._db = connection
+
+    # --- Reading ---
+
+    def steps(self, project_id: int) -> list[StepStatus]:
+        rows = self._db.execute(
+            "SELECT name, state, out_of_date FROM steps WHERE project_id = ? ORDER BY position",
+            (project_id,),
+        ).fetchall()
+        if not rows:
+            raise LookupError(f"There is no video {project_id}")
+        return [StepStatus(row["name"], row["state"], bool(row["out_of_date"])) for row in rows]
+
+    def step(self, project_id: int, name: str) -> StepStatus:
+        for status in self.steps(project_id):
+            if status.name == name:
+                return status
+        raise LookupError(f"Video {project_id} has no step {name}")
+
+    def current_step(self, project_id: int) -> StepStatus | None:
+        """The first step that is not finished, or None if they all are."""
+        return next((s for s in self.steps(project_id) if not s.finished), None)
+
+    def attempts(self, project_id: int, step: str) -> list[Attempt]:
+        """Every attempt of a step, oldest first."""
+        rows = self._db.execute(
+            "SELECT * FROM attempts WHERE project_id = ? AND step = ? ORDER BY number",
+            (project_id, step),
+        )
+        return [self._attempt(row) for row in rows]
+
+    # --- Working ---
+
+    def create_project(self, concept: str, title: str, steps: Sequence[str], language="en") -> int:
+        check_steps(steps)
+        with transaction(self._db):
+            project_id = self._db.execute(
+                "INSERT INTO projects (concept, title, language, created_at) VALUES (?, ?, ?, ?)",
+                (concept, title, language, _now()),
+            ).lastrowid
+            self._db.executemany(
+                "INSERT INTO steps (project_id, name, position) VALUES (?, ?, ?)",
+                [(project_id, name, position) for position, name in enumerate(steps)],
+            )
+        return project_id
+
+    def start(self, project_id: int, step: str, input: Any = None) -> int:
+        """Starts a first attempt or a retry, and returns the attempt's number in the database.
+
+        The later steps become out of date. Their attempts are kept.
+        """
+        data = json.dumps(input)
+        with transaction(self._db):
+            self._check_can_start(project_id, step)
+            number = len(self.attempts(project_id, step)) + 1
+            attempt_id = self._db.execute(
+                "INSERT INTO attempts (project_id, step, number, input, started_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (project_id, step, number, data, _now()),
+            ).lastrowid
+            self._set_step(project_id, step, "running")
+            self._outdate_later_steps(project_id, step)
+        return attempt_id
+
+    def finish(self, attempt_id: int, output: Any = None) -> None:
+        """Saves the result. The step is done, or waits for the owner's approval."""
+        data = json.dumps(output)
+        with transaction(self._db):
+            attempt = self._running(attempt_id)
+            self._close(attempt, "done", output=data)
+            if STEP_BY_NAME[attempt.step].approval is Approval.AFTER:
+                self._set_step(attempt.project_id, attempt.step, "needs_approval")
+            else:
+                self._step_done(attempt.project_id, attempt.step)
+
+    def fail(self, attempt_id: int, error: str) -> None:
+        """Records an error. For publishing, use it only if nothing can have been uploaded."""
+        with transaction(self._db):
+            self._stop(self._running(attempt_id), "failed", error)
+
+    def lose_track(self, attempt_id: int, error: str) -> None:
+        """Records an upload that was interrupted: the video may or may not be on YouTube."""
+        with transaction(self._db):
+            attempt = self._running(attempt_id)
+            if attempt.step != PUBLISH:
+                raise NotAllowed("Only publishing can have an unknown result")
+            self._stop(attempt, "unknown", error)
+
+    def recover(self) -> list[Attempt]:
+        """Closes attempts that were running when the app stopped. Call it when the app starts."""
+        with transaction(self._db):
+            rows = self._db.execute("SELECT * FROM attempts WHERE state = 'running'").fetchall()
+            stopped = [self._attempt(row) for row in rows]
+            for attempt in stopped:
+                state = "unknown" if attempt.step == PUBLISH else "failed"
+                self._stop(attempt, state, "The app stopped during this step")
+        return stopped
+
+    # --- Decisions ---
+
+    def approve(self, project_id: int, step: str, attempt_id: int, note: str = "") -> None:
+        """Approves the exact attempt that the owner looked at.
+
+        For publishing, that is the attempt of the step before it, such as the final approval.
+        """
+        with transaction(self._db):
+            self._decide(project_id, step, attempt_id, True, note)
+            if STEP_BY_NAME[step].approval is Approval.BEFORE:
+                self._set_step(project_id, step, "waiting")  # it may start now
+            else:
+                self._step_done(project_id, step)
+
+    def reject(self, project_id: int, step: str, attempt_id: int, note: str) -> None:
+        """Refuses a result. The step can be tried again."""
+        if STEP_BY_NAME[step].approval is not Approval.AFTER:
+            raise NotAllowed(f"There is no result of {step} to refuse")
+        with transaction(self._db):
+            self._decide(project_id, step, attempt_id, False, note)
+            self._set_step(project_id, step, "waiting")
+
+    def upload_found(self, attempt_id: int, output: Any) -> None:
+        """The channel check found the video, so it was published after all."""
+        data = json.dumps(output)
+        with transaction(self._db):
+            attempt = self._unknown(attempt_id)
+            self._close(attempt, "done", output=data, error=attempt.error)
+            self._step_done(attempt.project_id, PUBLISH)
+
+    def upload_not_found(self, attempt_id: int, note: str) -> None:
+        """The owner confirms that the video is not on the channel, so a retry is allowed."""
+        if not note.strip():
+            raise ValueError("Say what was checked")
+        with transaction(self._db):
+            attempt = self._unknown(attempt_id)
+            error = f"{attempt.error}. Not found on the channel: {note}"
+            self._close(attempt, "failed", error=error)
+            self._set_step(attempt.project_id, PUBLISH, "failed")
+
+    # --- Rules ---
+
+    def _check_can_start(self, project_id: int, name: str) -> None:
+        steps = self.steps(project_id)
+        step = self.step(project_id, name)
+        position = steps.index(step)
+
+        running = self._db.execute("SELECT 1 FROM attempts WHERE state = 'running'").fetchone()
+        if running:
+            raise NotAllowed("Another job is running. Only one can run at a time")
+        if step.state == "unknown":
+            raise NotAllowed("Check whether the video is already on the channel first")
+        for attempt in self.attempts(project_id, PUBLISH):
+            if attempt.state == "done" and (name == PUBLISH or self._is_before_publish(name)):
+                raise NotAllowed("This video is already published")
+            if attempt.state == "unknown":
+                raise NotAllowed("Check whether the video is already on the channel first")
+        for earlier in steps[:position]:
+            if not earlier.finished:
+                raise NotAllowed(f"The step {earlier.name} must be finished first")
+        if STEP_BY_NAME[name].approval is Approval.BEFORE and not self._is_confirmed(
+            project_id, step
+        ):
+            raise NotAllowed(f"The owner must confirm before {name} starts")
+
+    @staticmethod
+    def _is_before_publish(name: str) -> bool:
+        names = list(STEP_BY_NAME)
+        return names.index(name) < names.index(PUBLISH)
+
+    def _is_confirmed(self, project_id: int, step: StepStatus) -> bool:
+        if step.state != "waiting":
+            return False
+        decision = self._db.execute(
+            "SELECT attempt_id, approved FROM approvals WHERE project_id = ? AND step = ?"
+            " ORDER BY id DESC LIMIT 1",
+            (project_id, step.name),
+        ).fetchone()
+        wanted = self._attempt_to_approve(project_id, step.name)
+        return bool(decision and decision["approved"] and decision["attempt_id"] == wanted.id)
+
+    def _attempt_to_approve(self, project_id: int, step: str) -> Attempt | None:
+        if STEP_BY_NAME[step].approval is Approval.BEFORE:
+            names = [status.name for status in self.steps(project_id)]
+            step = names[names.index(step) - 1]
+        attempts = self.attempts(project_id, step)
+        return attempts[-1] if attempts else None
+
+    def _decide(
+        self, project_id: int, step: str, attempt_id: int, approved: bool, note: str
+    ) -> None:
+        status = self.step(project_id, step)
+        before = STEP_BY_NAME[step].approval is Approval.BEFORE
+        # A failed upload needs a new confirmation before it is tried again.
+        allowed = ("needs_approval", "failed") if before else ("needs_approval",)
+        if status.state not in allowed:
+            raise NotAllowed(f"The step {step} is not waiting for a decision")
+        if before:
+            steps = self.steps(project_id)
+            unfinished = [s.name for s in steps[: steps.index(status)] if not s.finished]
+            if unfinished:
+                raise NotAllowed(f"The step {unfinished[0]} must be finished first")
+        elif status.out_of_date:
+            raise NotAllowed(f"The step {step} is out of date. Run it again first")
+        latest = self._attempt_to_approve(project_id, step)
+        if latest is None or latest.id != attempt_id:
+            raise NotAllowed("This is not the latest version. Reload the page and look again")
+        self._db.execute(
+            "INSERT INTO approvals (project_id, step, attempt_id, approved, note, decided_at)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (project_id, step, attempt_id, int(approved), note, _now()),
+        )
+
+    # --- Small helpers, always called inside a transaction ---
+
+    def _step_done(self, project_id: int, name: str) -> None:
+        self._set_step(project_id, name, "done")
+        names = [status.name for status in self.steps(project_id)]
+        following = names[names.index(name) + 1 :][:1]
+        if following and STEP_BY_NAME[following[0]].approval is Approval.BEFORE:
+            self._set_step(project_id, following[0], "needs_approval")
+
+    def _set_step(self, project_id: int, name: str, state: str) -> None:
+        self._db.execute(
+            "UPDATE steps SET state = ?, out_of_date = 0 WHERE project_id = ? AND name = ?",
+            (state, project_id, name),
+        )
+
+    def _outdate_later_steps(self, project_id: int, name: str) -> None:
+        """Marks the later steps that were already tried as out of date."""
+        later = "project_id = :project AND position > (SELECT position FROM steps WHERE"
+        later += " project_id = :project AND name = :name)"
+        tried = "EXISTS (SELECT 1 FROM attempts a WHERE a.project_id = steps.project_id"
+        tried += " AND a.step = steps.name)"
+        values = {"project": project_id, "name": name}
+        self._db.execute(
+            f"UPDATE steps SET out_of_date = 1 WHERE {later} AND {tried}",  # noqa: S608 - fixed text
+            values,
+        )
+        self._db.execute(
+            f"UPDATE steps SET state = 'waiting' WHERE {later} AND NOT {tried}",  # noqa: S608
+            values,
+        )
+
+    def _stop(self, attempt: Attempt, state: str, error: str) -> None:
+        self._close(attempt, state, error=error)
+        self._set_step(attempt.project_id, attempt.step, state)
+
+    def _close(
+        self, attempt: Attempt, state: str, output: str | None = None, error: str | None = None
+    ) -> None:
+        self._db.execute(
+            "UPDATE attempts SET state = ?, output = ?, error = ?, finished_at = ? WHERE id = ?",
+            (state, output, error, _now(), attempt.id),
+        )
+
+    def _running(self, attempt_id: int) -> Attempt:
+        return self._attempt_in(attempt_id, "running")
+
+    def _unknown(self, attempt_id: int) -> Attempt:
+        return self._attempt_in(attempt_id, "unknown")
+
+    def _attempt_in(self, attempt_id: int, state: str) -> Attempt:
+        row = self._db.execute("SELECT * FROM attempts WHERE id = ?", (attempt_id,)).fetchone()
+        if row is None:
+            raise LookupError(f"There is no attempt {attempt_id}")
+        if row["state"] != state:
+            raise NotAllowed(f"This attempt is {row['state']}, not {state}")
+        return self._attempt(row)
+
+    @staticmethod
+    def _attempt(row: sqlite3.Row) -> Attempt:
+        values = dict(row)
+        values["input"] = json.loads(values["input"])
+        values["output"] = None if values["output"] is None else json.loads(values["output"])
+        return Attempt(**values)

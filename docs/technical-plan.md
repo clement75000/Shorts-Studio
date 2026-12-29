@@ -89,7 +89,7 @@ The voice comes before the shot list because the narration decides how long each
 4. If the video is found, its ID is saved and the step is `done`. If it is not found, the owner sees what was checked, looks at the channel in YouTube Studio and confirms before a retry is allowed. A new upload can take time to appear.
 5. If the check itself fails, the attempt stays `unknown`.
 
-Publishing is never retried automatically.
+Publishing is never retried automatically. Each try needs a new confirmation from the owner. Once a video is published, the steps before publishing are locked: a new version is a new video.
 
 ### Rendering on this computer
 
@@ -115,7 +115,7 @@ After a video is published, the dashboard offers to delete its temporary frames 
 
 | Table | Holds |
 |---|---|
-| `projects` | One row per video: concept, title, language, current step |
+| `projects` | One row per video: concept, title, language |
 | `steps` | State of each step of each video |
 | `attempts` | Every try of every step, including the voice service or render settings used |
 | `ideas` | Story ideas, scores and reasons |
@@ -127,6 +127,8 @@ After a video is published, the dashboard offers to delete its temporary frames 
 | `publications` | Unique code, YouTube ID, schedule, publishing details, status |
 | `metrics` | Results per video per day |
 | `retention` | Audience retention along each video, with the date read |
+
+The current step is not stored: it is the first step that is not finished. Tables are added by the pull request that first uses them.
 
 Large files go in a `data/` folder that Git ignores, and the database stores their paths. An approval belongs to exact attempts: if the script, video or publishing details change, they must be approved again.
 

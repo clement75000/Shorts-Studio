@@ -1,0 +1,52 @@
+"""The steps that the pipeline knows, in the order of section 3 of the technical plan."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+
+
+class Approval(StrEnum):
+    """When the owner's approval is needed."""
+
+    NONE = "none"
+    AFTER = "after"  # the owner approves the result
+    BEFORE = "before"  # the owner confirms before the step may start
+
+
+@dataclass(frozen=True)
+class Step:
+    name: str
+    approval: Approval = Approval.NONE
+
+
+PUBLISH = "publish"
+
+STEPS = (
+    Step("market_study"),
+    Step("idea", Approval.AFTER),
+    Step("fact_check"),
+    Step("script", Approval.AFTER),
+    Step("voice"),
+    Step("shot_list"),
+    Step("preview", Approval.AFTER),
+    Step("render"),
+    Step("edit"),
+    Step("details"),
+    Step("final_approval", Approval.AFTER),
+    Step(PUBLISH, Approval.BEFORE),
+    Step("analytics"),
+)
+STEP_BY_NAME = {step.name: step for step in STEPS}
+
+
+def check_steps(names: Sequence[str]) -> None:
+    """Refuses unknown, repeated or reordered steps, and publishing without final approval."""
+    unknown = [name for name in names if name not in STEP_BY_NAME]
+    if unknown:
+        raise ValueError(f"Unknown steps: {', '.join(unknown)}")
+    if not names:
+        raise ValueError("A video needs at least one step")
+    if list(names) != [step.name for step in STEPS if step.name in names]:
+        raise ValueError("Steps must follow the pipeline's order, each at most once")
+    if PUBLISH in names and "final_approval" not in names:
+        raise ValueError("A video cannot be published without the final approval")
