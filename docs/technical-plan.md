@@ -116,6 +116,13 @@ After a video is published, the dashboard offers to delete its temporary frames 
 
 - Narration, captions, on-screen text, title and description live in one text file per language, such as `text/en.json`. Shots refer to a line by its identifier.
 - Words are added during the edit, never modeled into a Blender scene.
+
+### The edit
+
+- FFmpeg joins the full-size pictures, the voice and the texts. The preview uses the same code, so both have the same captions at the same moments.
+- The sound is brought to -14 LUFS, about the level YouTube plays at, and the colors are marked as BT.709 so that every player shows the same ones.
+- The app then measures the finished file: a wrong size or length stops the step, and a black moment or a voice that is too quiet or too loud is shown to the owner.
+- There is no music yet. It would need a known license (section 8).
 - A translation will need its own voice, and its length will differ. The scenes are reused, but some shots may need new lengths and a new render.
 
 ## 4. Data
