@@ -53,7 +53,8 @@ RESEARCH = f"""
 Your task now: list the factual claims and find sources for them.
 
 - Write 4 to {MOST_CLAIMS} claims, the most important first. Each claim is one short sentence that
-  can be true or false on its own.
+  can be true or false on its own. Never join two facts in one claim: "Caesar was killed, and
+  Antony fled, on 15 March" must be two claims, each with its own date.
 - For each claim, search the web and give 3 or 4 pages that speak about it. They must come from
   different publishers, and not copy one another.
 - Use reliable pages: universities, museums, academic publishers, established encyclopedias, and
@@ -78,7 +79,9 @@ For each claim, give:
 
 - "evidence": the pages that clearly support or contradict it. For each one, copy the passage
   exactly, letter for letter, from its excerpt: {SHORTEST_PASSAGE} to 40 words in a row. Do not
-  correct, shorten, translate or join passages. Leave a page out if it says nothing clear.
+  correct, shorten, translate or join passages. The passage must prove or contradict the whole
+  claim by itself. If it covers only a part, such as the date of another event, choose a better
+  passage or leave the page out.
 - "origin", for each page: only the name of the older author whose account the passage relies on,
   such as "Suetonius", or the page's own author or publisher if it does not rely on one. Two
   pages that repeat the same account have the same origin.
@@ -87,7 +90,8 @@ For each claim, give:
   - "disputed" if reliable sources disagree, or historians doubt it;
   - "legend" if it is a well-known story without good evidence;
   - "rejected" if the pages show that it is false.
-- "reason": one sentence that explains the label.
+- "reason": one sentence that explains the label. If it mentions a page that disagrees, that page
+  must also be in the evidence.
 - "wording": for "disputed" and "legend", a few words that must appear in the video, such as
   "according to Suetonius". Otherwise an empty text.
 

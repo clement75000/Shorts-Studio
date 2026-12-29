@@ -376,7 +376,7 @@ EEVEE stays the default. The full report is a comment on [pull request 4](https:
 8. Story finder: theme in, scored ideas out
 9. Fact check with sources
 
-**Finished when:** the owner types "ancient Rome", gets scored ideas, picks one, sees its claims with checked sources, and can retry any step after restarting the app.
+**Finished when:** the owner types "ancient Rome", gets scored ideas, picks one, sees its claims with checked sources, and can retry any step after restarting the app. **Reached on 29 December 2026**, with "The Emperor Behind the Curtain".
 
 ### Phase 2: first 3D video
 
