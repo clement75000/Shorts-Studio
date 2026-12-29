@@ -175,7 +175,7 @@ def test_blender_does_not_receive_private_settings(monkeypatch):
 def test_a_missing_blender_is_explained(monkeypatch):
     monkeypatch.setattr(blender_engine.shutil, "which", lambda _: None)
     monkeypatch.setattr(Path, "is_file", lambda _: False)
-    with pytest.raises(EngineError, match="winget install"):
+    with pytest.raises(EngineError, match="blender.org"):
         blender_engine.find_blender()
 
 

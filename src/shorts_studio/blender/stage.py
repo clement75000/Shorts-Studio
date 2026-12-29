@@ -24,6 +24,7 @@ STYLES = ("stylized", "realistic")
 SENSOR = 36.0  # millimeters, along the height of the picture
 LENS = 50.0
 VIEW = SENSOR / LENS  # height seen at one meter
+PORTRAIT = 9 / 16
 # How much the picture shows from top to bottom, in meters, and how blurred the rest is.
 HEIGHTS = {"detail": 0.74, "close": 0.98, "medium": 1.95, "wide": 4.4}
 APERTURES = {"detail": 2.8, "close": 2.0, "medium": 1.4, "wide": 0.9}
@@ -181,12 +182,12 @@ class Stage:
         """Chooses the side with the best view: the target visible, and seen from the front."""
         camera = self.shot["camera"]
         target = camera["target"]
-        height = HEIGHTS[camera["framing"]] * (1.25 if self.partner() else 1.0)
-        if self.partner() and self.moves.KEEPS.keys() & self._doing(target):
-            height *= 0.94  # they are down, so the camera can come closer
+        partner = self.partner()
+        height = HEIGHTS[camera["framing"]]
         if target in self.actors and camera["framing"] == "close":
             height *= getattr(self.actors[target], "close", 1.0)
-        distance = height / VIEW
+        if partner and self.moves.KEEPS.keys() & self._doing(target):
+            height *= 0.75  # they are down, so the camera can come closer
         middle = self.seconds * 0.5
         focus = self.focus(middle, with_cloth=True)
         look = (
@@ -197,12 +198,17 @@ class Stage:
         for rank, side in enumerate(SIDES):
             flat = Matrix.Rotation(math.radians(side), 3, "Z") @ look
             way = Vector((flat.x * math.cos(pitch), flat.y * math.cos(pitch), math.sin(pitch)))
-            for part in (1.0, 0.8, 0.65):
-                eye = focus + way * distance * part
+            shown = height
+            if partner:  # wide enough for both, however they stand
+                between = self.body(partner) - self.body(target)
+                across = abs(between.dot(Vector((-flat.y, flat.x, 0))))
+                shown = max(height, (across + 0.62) / PORTRAIT)
+            for part in (1.0, 0.8, 0.65) if not partner else (1.0,):
+                eye = focus + way * shown / VIEW * part
                 if camera["height"] == "floor":
                     eye.z = max(0.09, min(0.14, focus.z))
-                seen = self._seen(eye, focus, height * part)
-                score = seen * 10 - rank * (0.03 if self.partner() else 0.28) - (1 - part) * 7
+                seen = self._seen(eye, focus, shown * part)
+                score = seen * 10 - rank * (0.03 if partner else 0.28) - (1 - part) * 7
                 if best is None or score > best[0]:
                     best = (score, (eye - focus), side)
         return best[1], best[2]
@@ -231,7 +237,7 @@ class Stage:
             pair = [self.body(target), self.body(partner)]
             apart = abs((pair[0] - pair[1]).dot(across)) / (pair[0] - pair[1]).length
             seen = [not self._hit(eye, point, own) for point in pair]
-            return 0.5 * sum(seen) - 0.9 * abs(apart - 0.5)
+            return 0.5 * sum(seen) - 0.9 * abs(apart - 0.85)
         return sum(not self._hit(eye, point, own) for point in points) / len(points)
 
     def _hit(self, start: Vector, end: Vector, ignored: set[str]) -> bool:

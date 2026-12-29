@@ -135,7 +135,7 @@ def in_toga(made: Pose) -> Pose:
 
 
 def dragged(distance: float, t: float, seconds: float) -> Pose:
-    return (
+    out = (
         in_toga(step(distance * 1.4, t, seconds))
         | AFRAID
         | {
@@ -147,6 +147,8 @@ def dragged(distance: float, t: float, seconds: float) -> Pose:
             "fore_r.rx": -22,
         }
     )
+    # The arms stay against the chest until the curtain is out of the way.
+    return between(hide(t, seconds), out, ease(t / 0.35))
 
 
 def fall_to_knees(t: float, seconds: float) -> Pose:
@@ -255,7 +257,7 @@ def sway(t: float, _seconds: float) -> Pose:
 
 
 def pulled_open(t: float, seconds: float) -> Pose:
-    part = ease(t / min(0.5, max(0.2, seconds * 0.6))) if seconds else 1
+    part = ease(t / min(0.36, max(0.2, seconds * 0.5))) if seconds else 1
     return {"curtain.open": part, "curtain.wave": math.sin(9 * t) * math.exp(-3 * t) * part}
 
 

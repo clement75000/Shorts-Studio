@@ -88,7 +88,7 @@ Then choose one with `voice use azure`, `voice use azure-omni` or `voice use dra
 
 The preview needs two more things on your computer:
 
-1. **Blender 5.2**: `winget install --id BlenderFoundation.Blender.LTS.5.2 --exact`
+1. **Blender 5.2**, from [blender.org](https://www.blender.org/download/lts/), installed in its usual folder.
 2. **The soldier**: download the file listed in [assets/README.md](assets/README.md) and put it in the `assets` folder, still zipped.
 
 The Preview step starts by itself after the shot list. It uses your graphics card, so close games and other heavy programs. When it is done, watch the video and approve it, or refuse it and say what to change. Claude then plans the shots again, and only the shots that changed are rendered.

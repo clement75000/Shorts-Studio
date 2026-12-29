@@ -39,8 +39,8 @@ def find_blender() -> Path:
     found = shutil.which("blender")
     if not found:
         raise EngineError(
-            f"Blender {VERSION} was not found. Install it, then run this step again:"
-            " winget install --id BlenderFoundation.Blender.LTS.5.2 --exact"
+            f"Blender {VERSION} was not found. Install it from"
+            " https://www.blender.org/download/lts/ in its usual folder, then run this step again"
         )
     return Path(found)
 
