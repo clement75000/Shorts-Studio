@@ -4,11 +4,12 @@ import ast
 import json
 import subprocess
 import sys
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 import pytest
 
+from shorts_studio import scene_work
 from shorts_studio.blender_engine import EngineError
 from shorts_studio.concepts import load_concept
 from shorts_studio.database import open_database
@@ -102,6 +103,25 @@ class Studio:
 def studio(tmp_path: Path):
     with closing(open_database(tmp_path / "studio.db")) as connection:
         yield Studio(connection, tmp_path)
+
+
+def test_the_computer_stays_awake_while_claude_works(studio: Studio, monkeypatch) -> None:
+    moments = []
+
+    @contextmanager
+    def awake():
+        moments.append("awake")
+        yield
+        moments.append("may sleep")
+
+    class Slow(Artist):
+        def work(self, *order):
+            moments.append("works")
+            return super().work(*order)
+
+    monkeypatch.setattr(scene_work, "awake", awake)
+    studio.run(Slow("good = 1"))
+    assert moments == ["awake", "works", "may sleep"]
 
 
 def test_claude_improves_every_shot(studio: Studio) -> None:

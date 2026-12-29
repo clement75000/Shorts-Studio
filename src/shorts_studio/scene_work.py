@@ -19,6 +19,7 @@ from shorts_studio.concepts import Concept
 from shorts_studio.lessons import for_prompt
 from shorts_studio.modules import Paused, PlanLimit
 from shorts_studio.paths import SKILLS
+from shorts_studio.processes import awake
 from shorts_studio.render import PROGRESS, shots_of
 from shorts_studio.schemas import TEXT, fields
 from shorts_studio.worker import Job
@@ -134,7 +135,8 @@ def work_on_scenes(job: Job, concept: Concept) -> SceneWork | None:
             (folder / "plan.json").write_text(plan, encoding="utf-8")
             if not (folder / CODE).is_file():
                 (folder / CODE).write_text(EMPTY, encoding="utf-8")
-            summary = _work(job, concept, folder, prompt)
+            with awake():  # a session can last longer than Windows waits before it sleeps
+                summary = _work(job, concept, folder, prompt)
             done.parent.mkdir(exist_ok=True)
             shutil.copyfile(folder / CODE, done.with_suffix(".py"))
             done.with_suffix(".json").write_text(json.dumps(summary), encoding="utf-8")
