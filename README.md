@@ -84,6 +84,15 @@ You need an Azure Speech resource on the free F0 tier. In the Azure portal, open
 
 Then choose one with `voice use azure`, `voice use azure-omni` or `voice use draft`, and run the Voice step again. The app stops before 500,000 characters a month. `voice forget-key` deletes the key from your computer.
 
+## Watch the preview
+
+The preview needs two more things on your computer:
+
+1. **Blender 5.2**, from [blender.org](https://www.blender.org/download/lts/), installed in its usual folder.
+2. **The soldier**: download the file listed in [assets/README.md](assets/README.md) and put it in the `assets` folder, still zipped.
+
+The Preview step starts by itself after the shot list. It uses your graphics card, so close games and other heavy programs. When it is done, watch the video and approve it, or refuse it and say what to change. Claude then plans the shots again, and only the shots that changed are rendered.
+
 ## Licence
 
 All rights reserved: not to be copied or reused without permission. See [LICENSE](LICENSE).

@@ -1,0 +1,157 @@
+"""Joins the pictures, the voice and the texts into a video, with FFmpeg."""
+
+import subprocess
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import imageio_ffmpeg
+
+from shorts_studio.modules import FRAMES_PER_SECOND
+
+WIDTH, HEIGHT = 1080, 1920  # the texts are placed for this size, then follow the video's
+MOST_WORDS, MOST_LETTERS = 4, 20  # in one caption
+STAYS = 0.35  # seconds that a caption stays after its last word
+
+# Positions leave room for YouTube's own buttons, at the bottom and on the right.
+STYLES = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {WIDTH}
+PlayResY: {HEIGHT}
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, \
+Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, \
+Alignment, MarginL, MarginR, MarginV, Encoding
+Style: caption,Arial,86,&H00FFFFFF,&H00FFFFFF,&H00100C0A,&H80000000,-1,0,0,0,100,100,0,0,1,7,3,2,\
+90,170,560,1
+Style: countdown,Arial,112,&H00FFFFFF,&H00FFFFFF,&H00100C0A,&H80000000,-1,0,0,0,100,100,2,0,1,6,3,\
+8,60,60,120,1
+Style: note,Arial,34,&H00F0F0F0,&H00FFFFFF,&H00100C0A,&H80000000,0,0,0,0,100,100,0,0,1,3,1,8,\
+140,140,250,1
+Style: extra,Arial,54,&H00B4E6FF,&H00FFFFFF,&H00100C0A,&H80000000,-1,0,0,0,100,100,0,0,1,5,2,8,\
+110,110,370,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+SPOKEN_NOW = r"{\c&H3CC8FF&}"  # warm yellow
+SPOKEN = r"{\c&HFFFFFF&}"
+
+
+class VideoError(Exception):
+    """The video could not be made. The message says why."""
+
+
+def write_texts(
+    path: Path,
+    words: Sequence[Mapping[str, Any]],
+    lines: Sequence[Mapping[str, Any]],
+    seconds: float,
+    note: str = "",
+    extras: Mapping[str, str] | None = None,
+    countdown: int | None = None,
+) -> None:
+    """Writes the captions, the countdown, the source note and the extra texts of the video."""
+    events = []
+    captions = group_words(words)
+    for number, caption in enumerate(captions):
+        after = captions[number + 1][0]["start"] if number + 1 < len(captions) else seconds
+        last = min(after, caption[-1]["end"] + STAYS)
+        for place, word in enumerate(caption):
+            start = word["start"]
+            end = caption[place + 1]["start"] if place + 1 < len(caption) else last
+            shown = [
+                f"{SPOKEN_NOW}{_plain(w['text'])}{SPOKEN}" if w is word else _plain(w["text"])
+                for w in caption
+            ]
+            events.append((start, end, "caption", " ".join(shown)))
+    if countdown:
+        # It reaches zero half a second before the end, so that the zero can be seen.
+        each = max(0.1, seconds - 0.5) / countdown
+        for left in range(countdown, -1, -1):
+            start = (countdown - left) * each
+            end = seconds if left == 0 else start + each
+            events.append((start, end, "countdown", f"{left // 60}:{left % 60:02}"))
+    if note:
+        events.append((0, seconds, "note", _plain(note)))
+    for line in lines:
+        text = (extras or {}).get(line["id"], "")
+        if text:
+            events.append((line["start"], line["end"] + STAYS, "extra", _plain(text)))
+    body = "".join(
+        f"Dialogue: 0,{_clock(start)},{_clock(end)},{style},,0,0,0,,{text}\n"
+        for start, end, style, text in events
+        if end > start
+    )
+    path.write_text(STYLES + body, encoding="utf-8")
+
+
+def group_words(words: Sequence[Mapping[str, Any]]) -> list[list[Mapping[str, Any]]]:
+    """Cuts the narration into short captions. A caption never mixes two lines or sentences."""
+    captions: list[list[Mapping[str, Any]]] = []
+    for word in words:
+        now = captions[-1] if captions else []
+        letters = sum(len(w["text"]) + 1 for w in now) + len(word["text"])
+        full = len(now) >= MOST_WORDS or letters > MOST_LETTERS
+        ended = now and (now[-1]["line"] != word["line"] or now[-1]["text"][-1:] in ".!?")
+        if not now or full or ended:
+            captions.append([word])
+        else:
+            now.append(word)
+    return captions
+
+
+def _plain(text: str) -> str:
+    """Braces and backslashes would be read as orders."""
+    return text.translate({ord("{"): "(", ord("}"): ")", ord("\\"): "/", ord("\n"): " "})
+
+
+def _clock(seconds: float) -> str:
+    hundredths = round(seconds * 100)
+    minutes, rest = divmod(hundredths, 6000)
+    return f"{minutes // 60}:{minutes % 60:02}:{rest // 100:02}.{rest % 100:02}"
+
+
+def make_video(
+    frames: Sequence[Path], audio: Path | None, texts: Path | None, video: Path, quality: int = 23
+) -> None:
+    """Sends the pictures to FFmpeg one after the other. A lower `quality` number is better."""
+    if not frames:
+        raise VideoError("There are no pictures to join")
+    command = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error"]
+    command += ["-f", "image2pipe", "-framerate", str(FRAMES_PER_SECOND), "-c:v", "png", "-i", "-"]
+    if audio:
+        command += ["-i", str(audio.resolve())]
+    if texts:
+        # The name is relative, because a Windows path has characters that FFmpeg reads as orders.
+        command += ["-vf", f"subtitles={texts.name}"]
+    command += ["-c:v", "libx264", "-crf", str(quality), "-preset", "medium"]
+    command += ["-pix_fmt", "yuv420p", "-r", str(FRAMES_PER_SECOND)]
+    if audio:
+        command += ["-c:a", "aac", "-b:a", "192k", "-af", "apad"]
+    command += ["-t", f"{len(frames) / FRAMES_PER_SECOND:.3f}", "-movflags", "+faststart"]
+    command += ["-f", "mp4", str(video.resolve())]
+    problems = video.with_suffix(".ffmpeg.txt")
+    with problems.open("wb") as output:
+        process = subprocess.Popen(  # noqa: S603 - our own command, without a shell
+            command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=output,
+            cwd=texts.parent if texts else None,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        try:
+            for frame in frames:
+                process.stdin.write(frame.read_bytes())
+            process.stdin.close()
+        except OSError:
+            pass  # FFmpeg stopped; its message below says why
+        code = process.wait()
+    if code or not video.is_file():
+        reason = problems.read_text(encoding="utf-8", errors="replace").strip()[-400:]
+        raise VideoError(f"The video could not be made: {reason or 'FFmpeg stopped'}")
+    problems.unlink()

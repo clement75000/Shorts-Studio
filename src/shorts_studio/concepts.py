@@ -31,6 +31,7 @@ PROMPTS = {
     "script": ("title", "story", "opening", "end_point"),
     "shot_list": ("title", "end_point", "look"),
 }
+STYLES = ("stylized", "realistic")  # how the people look; each has its own file in the kit
 LONGEST_SHORT = 180  # seconds; YouTube treats longer videos as normal ones
 
 
@@ -50,6 +51,8 @@ class Concept:
     name: str
     summary: str
     look: str
+    style: str  # one of STYLES
+    countdown: int | None  # seconds shown on the screen, down to zero
     steps: tuple[str, ...]
     shortest: int  # seconds
     longest: int
@@ -84,6 +87,8 @@ def load_concept(folder: Path) -> Concept:
         name=settings.text("name"),
         summary=settings.text("summary"),
         look=settings.text("look"),
+        style=settings.text("style"),
+        countdown=settings.number("countdown") if "countdown" in settings.values else None,
         steps=_steps(settings),
         shortest=length.number("shortest"),
         longest=length.number("longest"),
@@ -94,6 +99,8 @@ def load_concept(folder: Path) -> Concept:
     )
     for part in (length, size, settings):
         part.refuse_unknown()
+    if concept.style not in STYLES:
+        settings.fail(f"style must be one of: {', '.join(STYLES)}")
     if not concept.shortest <= concept.longest <= LONGEST_SHORT:
         length.fail(f"shortest must not pass longest, and longest must not pass {LONGEST_SHORT}")
     if concept.width >= concept.height:

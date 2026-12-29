@@ -2,13 +2,13 @@
 
 App that manages 3D YouTube Shorts end to end: market study → idea → fact check → script → voice → shot list → preview → 3D render → edit → publishing details → approval → publish → analytics → back to ideas.
 
-First concept: **Last 60 Seconds**, the final minute before a famous historical event. It starts with ancient Rome and a Pompeii episode. Videos are 15 to 35 seconds, 9:16, in a stylized miniature 3D look, in English first.
+First concept: **Last 60 Seconds**, the final minute before a famous historical event. It starts with ancient Rome and a Pompeii episode. Videos are 15 to 35 seconds, 9:16, with realistic, cinematic 3D people, in English first. The look is a setting of each concept.
 
 Read `docs/technical-plan.md` before designing or building anything. It holds the design, the build order and the open questions. If a change departs from it, update it in the same pull request.
 
 ## Status
 
-Early development. The code is in `src/shorts_studio` and the tests are in `tests`. `shorts-studio dashboard` finds real stories with Claude, checks their facts, writes the script, reads it aloud and plans the shots; the steps after the shot list are not built yet, and `--demo` shows them with pretend ones. `real_steps.py` lists the steps that are really built, and `stories.py` is the story finder, `facts.py` the fact check, `pages.py` the web page reader, `script.py` the script, `narration.py` the voice step with its word times, `voices.py` the draft voice, the saved audio and the choice of voice, `azure_voice.py` the official voice, `voice_tools.py` the `voice` commands, and `shots.py` the shot list. `steps.py` lists the pipeline's steps, `database.py` holds the tables, and `store.py` enforces the rules for moving from step to step. `worker.py` runs the steps, `modules.py` describes the outside tools, and `fakes.py` holds their fake versions. `claude_code.py` is the real Claude module; Blender and YouTube are not connected yet. `concepts.py` reads and checks the concepts in `concepts/`, `kit.py` their catalogue of 3D parts, and `settings.py` explains mistakes in their files; `tests/concepts/marble_race` proves that the pipeline is not tied to one. `dashboard/` holds the web pages, and `dashboard/security.py` protects every button. `tools/blender_test` is a separate test of the 3D look and speed that the owner runs on their computer.
+Early development. The code is in `src/shorts_studio` and the tests are in `tests`. `shorts-studio dashboard` finds real stories with Claude, checks their facts, writes the script, reads it aloud, plans the shots and makes a small preview video with Blender; the steps after the preview are not built yet, and `--demo` shows them with pretend ones. `real_steps.py` lists the steps that are really built, and `stories.py` is the story finder, `facts.py` the fact check, `pages.py` the web page reader, `script.py` the script, `narration.py` the voice step with its word times, `voices.py` the draft voice, the saved audio and the choice of voice, `azure_voice.py` the official voice, `voice_tools.py` the `voice` commands, `shots.py` the shot list, `preview.py` the preview, `blender_engine.py` the module that runs Blender, and `video.py` the captions and FFmpeg. `steps.py` lists the pipeline's steps, `database.py` holds the tables, and `store.py` enforces the rules for moving from step to step. `worker.py` runs the steps, `modules.py` describes the outside tools, and `fakes.py` holds their fake versions. `claude_code.py` is the real Claude module; YouTube is not connected yet. `concepts.py` reads and checks the concepts in `concepts/`, `kit.py` their catalogue of 3D parts, and `settings.py` explains mistakes in their files; `tests/concepts/marble_race` proves that the pipeline is not tied to one. `dashboard/` holds the web pages, and `dashboard/security.py` protects every button. `blender/` runs inside Blender: `shapes.py` has the modelling tools and `actors.py` the skeletons, `cloth.py` the toga, and `stage.py` builds and renders one shot from a concept's `kit` folder. `assets/` holds downloaded models that Git ignores. `tools/blender_test` is a separate test of the 3D look and speed that the owner runs on their computer.
 
 ## Commands
 
@@ -72,6 +72,8 @@ py -3.15 -m venv .venv
 
 ## Working rules
 
+- The app must be as autonomous as possible. The owner approves; the app does the work.
+- The app must learn from its mistakes. A mistake that can be measured gets an automatic check or a test in the same pull request; the others become lessons that Claude gets for later videos (planned, see phase 2).
 - Work in small steps. Run the tests before saying something is done, and say plainly what was not tested.
 - One branch and one pull request per feature. Never push straight to `master`.
 - Never commit passwords, tokens or keys. They go in Windows Credential Manager.

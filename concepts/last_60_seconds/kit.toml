@@ -1,6 +1,6 @@
 # What the shots of "Last 60 Seconds" can show. Claude chooses only from this list.
 #
-# Add something here only together with its 3D model, or just before building it.
+# Everything here is built in the `kit` folder, and a test checks it. Add both together.
 # "spots" are the marked positions of a place. "only_at" keeps a model at some of them.
 
 [lights]
@@ -24,14 +24,6 @@ description = "A long, narrow corridor of the same palace, with columns on one s
 near = "Close to the viewer"
 middle = "Halfway along"
 far = "The far end, small in the distance"
-
-[places.street]
-description = "A narrow Roman street with houses, shops and paving stones"
-[places.street.spots]
-near = "Close to the viewer"
-middle = "The middle of the street"
-far = "The far end of the street"
-doorway = "In the doorway of a house"
 
 [models.roman_man]
 description = "A Roman man in a tunic and toga"

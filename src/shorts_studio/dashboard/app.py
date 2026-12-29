@@ -124,6 +124,19 @@ def _view(store: Store, project: Project, built: Collection[str]) -> VideoView:
     return VideoView(project, steps)
 
 
+def _progress(data: Path, view: VideoView) -> str:
+    """How far the step that runs now has come, when it works shot by shot."""
+    if not view.current or view.current.name != "preview" or view.current.look != "running":
+        return ""
+    number = view.current.attempts[0].number
+    folder = data / "videos" / str(view.project.id) / "preview" / str(number)
+    shots = next(step for step in view.steps if step.name == "shot_list").attempts[0].output
+    started = sum(1 for item in folder.glob("shot-*") if item.is_dir())
+    if not shots or not started:
+        return "Getting ready"
+    return f"Rendering shot {started} of {len(shots['shots'])}"
+
+
 def _chosen_title(attempt: Attempt | None, choice: int | None) -> str:
     ideas = attempt.output["ideas"] if attempt else []
     if choice is None or not 0 <= choice < len(ideas):
@@ -207,6 +220,7 @@ def create_app(
             by_hand = store.facts_by_hand(video)
             voice_use = store.voice_use()
             to_approve = None
+            progress = _progress(database.parent, view)
             if view.current and view.current.look == "needs_approval":
                 to_approve = store.attempt_to_approve(video, view.current.name)
             elif view.current and view.current.name == PUBLISH and view.current.look == "failed":
@@ -217,6 +231,7 @@ def create_app(
             video=view,
             to_approve=to_approve,
             by_hand=by_hand,
+            progress=progress,
             voice_use=voice_use,
             voice_limits={AzureVoice.service: AzureVoice.monthly_limit},
             confirms=bool(view.current)
@@ -235,6 +250,15 @@ def create_app(
         with audio.open("rb") as file:
             kind = "audio/wav" if file.read(4) == b"RIFF" else "audio/mpeg"
         return FileResponse(audio, media_type=kind)
+
+    @app.get("/videos/{video}/preview/{number}")
+    def watch(video: int, number: int) -> Response:
+        with open_store() as store:
+            attempts = store.attempts(video, "preview")
+        output = attempts[number - 1].output if 1 <= number <= len(attempts) else None
+        if not output or "video" not in output or not Path(output["video"]).is_file():
+            raise LookupError("There is no such video")
+        return FileResponse(output["video"], media_type="video/mp4")
 
     @app.post("/videos/{video}/{step}/approve")
     def approve(
@@ -258,6 +282,9 @@ def create_app(
             raise NotAllowed("Say what should change, so the next try can be better")
         with open_store() as store:
             store.reject(video, step, attempt, note.strip())
+            if step == "preview":
+                # Another preview of the same shots would look the same, so plan them again.
+                store.retry(video, "shot_list")
         return to_video(video)
 
     @app.post("/videos/{video}/fact_check/confirm")

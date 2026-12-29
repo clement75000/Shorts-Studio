@@ -1,0 +1,10 @@
+{% macro show_preview(preview, address) %}
+<video controls playsinline preload="metadata" src="{{ address }}"></video>
+<p>{{ "%.1f"|format(preview.seconds) }} seconds, {{ preview.frames }} pictures, made in {{ preview.minutes }} minutes.{% if preview.vram_peak %} The graphics card used at most {{ "{:,}".format(preview.vram_peak) }} MiB.{% endif %}</p>
+{% if preview.mistakes %}
+<p>The automatic check found mistakes. Look at these moments before you approve:</p>
+<ul>{% for mistake in preview.mistakes %}<li>{{ mistake }}</li>{% endfor %}</ul>
+{% elif preview.mistakes is defined %}
+<p>The automatic check found no mistake: hands reach what they should touch, and nobody stands in someone else. You still judge whether the movements look natural.</p>
+{% endif %}
+{% endmacro %}

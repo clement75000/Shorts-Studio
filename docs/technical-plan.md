@@ -6,6 +6,8 @@ Status: approved on 29 December 2026. Outside facts were checked on 29 December 
 
 One app that takes a video from idea to published Short, then uses the results to choose better ideas. The owner approves the important moments in a web dashboard; the app does the rest.
 
+**The app is as autonomous as possible** (owner's decision, 29 December 2026). A step that needs the owner's hands, and not only their approval, is a gap to close.
+
 Videos are in English first. Text is kept separate from the 3D scenes so translations can be added later.
 
 Not in scope for now: several users, a hosted version, translations, other platforms than YouTube.
@@ -140,11 +142,23 @@ concepts/last_60_seconds/
   prompts/         one file per Claude step
   scoring.toml     scoring criteria and weights
   kit.toml         what the shots may show: places, models, actions, lights
-  kit/             Blender models, materials, lights
+  kit/             the same in 3D: places.py, models.py, and moves.py for the actions
   template/        caption style, intro, ending, music rules
 ```
 
 Each part is added by the pull request that first uses it: the prompts with the Claude steps, the kit and template in phase 2.
+
+**The look** is a setting of each concept, `style`: `stylized` (toys with big heads) or `realistic`. The owner chose realistic people for Last 60 Seconds on 29 December 2026. Each look has its own file in the kit, `stylized.py` or `realistic.py`, with the same models and actions, so a shot list works with both. Choosing the look in the dashboard is not built yet.
+
+**Where the people come from**
+
+- The Roman man is built on a MakeHuman body, which is free of rights (CC0). `tools/people/make_body.py` made the small file in the kit. His skin, hair and clothes are code.
+- The soldier is a model by Andy Woodhead, CC BY 4.0. His name must be in the description of every video that shows him; the publishing details step will add it. The file is about 44 MB and the repository is public, so it stays in `assets/`, which Git ignores.
+- `actors.py` moves both with the same poses, and `cloth.py` works out the toga again for each picture. It is not a simulation.
+
+**The kit** is mostly code, not Blender files: places and things are built from simple shapes when a shot is rendered, so they stay small and can be reviewed in a pull request. `moves.py` holds the movements as plain numbers and is tested without Blender. `src/shorts_studio/blender/shapes.py` has the modelling tools that all kits share, and `stage.py` builds one shot: it places the cast, then tries camera positions from the front to the back and keeps the best view that no wall or curtain hides. Someone who is hidden from the front turns a little toward the camera. Movements carry on from shot to shot: who knelt stays down, and an open curtain stays open.
+
+**The preview** is the whole video at 40% of the size, with the voice, captions, a countdown and the source note. Pictures are kept in `data/frames`, in a folder named after everything that can change them: the shot, the kit's files, the look and the size. So a retry continues where it stopped, and a new shot list renders only the shots that changed. When the owner refuses a preview, their note goes to the shot list step, which runs again by itself. FFmpeg comes with the `imageio-ffmpeg` package.
 
 **The shot list** uses only the names in `kit.toml`, so the 3D module never receives something it cannot build. Each place has named spots, and each model has a list of actions. The camera choices are the same for all concepts. Things tied to a spot, such as the curtain, must be in every shot of their place, or they would disappear. Claude also lists what it missed, which shows what to model next. The code takes the lengths from the voice: cuts fall in the silence before a word, each shot lasts 1 to 6 seconds, and lengths are counted in whole frames so that the pictures and the voice stay together. The last picture stays one second after the voice if the concept has room. Shots for a concept without a voice are not built yet.
 
@@ -408,6 +422,24 @@ EEVEE stays the default. The full report is a comment on [pull request 4](https:
 9. Publishing details and final approval
 
 **Finished when:** a 15 to 35 second Pompeii video at 1080 × 1920, with the Azure voice and its publishing details, is ready for approval.
+
+### Phase 2, next: the app learns from its mistakes
+
+The owner's decision of 29 December 2026: the app must remember a mistake and not make it again. It goes right after the preview, before the full render. Two kinds of mistakes need two kinds of memory:
+
+1. **What can be measured** becomes an automatic check that runs on every shot, and an automated test when it does not need Blender. The first ones came with the preview: hands reach what they should touch, nobody stands in someone else, feet on the floor do not slide, and nobody vibrates.
+2. **What is a matter of taste or story** becomes a **lesson**. When the owner refuses something and says why, the app saves a short lesson with the step and the concept it belongs to. Claude gets the lessons of its step each time it works, for every later video. The owner can read, correct and delete them in the dashboard. A lesson never changes the content rules.
+
+### Phase 2b: the app makes its own 3D parts
+
+Right after the first finished video, because that video shows what is really needed. The shot list already says what is missing from the kit. The app then fills the gap, and the owner approves each new part once:
+
+1. **People** from a description: MakeHuman bodies with an age, a sex and a face, dressed from a shared wardrobe.
+2. **Objects and places** from a recipe: Claude lists simple shapes, sizes and materials as data, and the app builds them. Claude never writes code that runs in Blender.
+3. **A check** of each part with a test picture, before the owner sees it.
+4. **Stories** that need few new parts score better.
+
+Very detailed models may still need a download by the owner. **Not tested:** how good the parts made this way look.
 
 ### Phase 3: YouTube
 

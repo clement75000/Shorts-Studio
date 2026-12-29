@@ -150,7 +150,12 @@ def _prompt(job: Job, concept: Concept, lines) -> str:
         "",
     ]
     if job.feedback:
-        parts.append(f"The owner asked for:\n{job.feedback}\n")
+        if job.history:
+            before = {name: job.history[-1][name] for name in ("cast", "shots")}
+            parts.append(
+                f"The last shot list, which the owner saw as a video:\n{json.dumps(before)}\n"
+            )
+        parts.append(f"The owner refused it. Change only what they ask for:\n{job.feedback}\n")
     return "\n".join(parts)
 
 

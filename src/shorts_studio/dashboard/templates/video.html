@@ -4,6 +4,7 @@
 {% from "script.html" import show_script %}
 {% from "voice.html" import show_voice %}
 {% from "shots.html" import show_shots %}
+{% from "preview.html" import show_preview %}
 {% block title %}{{ video.project.title }} – Shorts Studio{% endblock %}
 {% block page %}
 {% set current = video.current %}
@@ -54,6 +55,10 @@
   {% elif current.name == "script" %}
   <p>Read it aloud once. Lines marked “Not a fact” need your attention: nothing in them may be false.</p>
   {{ show_script(to_approve.output, "approve") }}
+  {% elif current.name == "preview" and to_approve.output.video %}
+  <p>This is a quick, small version. Check the story, the movements and the captions, not the sharpness.</p>
+  {{ show_preview(to_approve.output, "%s/preview/%d"|format(address, to_approve.number)) }}
+  <p>If you refuse, Claude plans the shots again from your note, and a new preview is made.</p>
   {% else %}
   <pre tabindex="0">{{ to_approve.output|pretty }}</pre>
   {% endif %}
@@ -102,6 +107,7 @@
 {% else %}
 <section class="panel {{ current.look }}">
   <h2>{{ current.label }}: {{ current.state|lower }}</h2>
+  {% if progress %}<p>{{ progress }}</p>{% endif %}
   {% if current.look == "queued" and current.attempts and current.attempts[0].error %}<p>Last try: {{ current.attempts[0].error }}</p>{% endif %}
 </section>
 {% endif %}
@@ -124,6 +130,7 @@
         {% if step.name == "fact_check" and attempt.output is not none %}
         {% set latest = loop.first and step.look == "done" and step.can_retry %}
         {{ show_facts(attempt.output, by_hand if loop.first else {}, {"address": address ~ "/fact_check/confirm", "token": form_token, "attempt": attempt.id} if latest else none) }}
+        {% elif step.name == "preview" and attempt.output is not none and attempt.output.video %}{{ show_preview(attempt.output, "%s/preview/%d"|format(address, attempt.number)) }}
         {% elif step.name == "shot_list" and attempt.output is not none %}{{ show_shots(attempt.output) }}
         {% elif step.name == "voice" and attempt.output is not none %}{{ show_voice(attempt.output, "%s/voice/%d"|format(address, attempt.number), voice_use if loop.first else {}, voice_limits) }}
         {% elif step.name == "script" and attempt.output is not none %}{{ show_script(attempt.output, "attempt-%d"|format(attempt.number)) }}

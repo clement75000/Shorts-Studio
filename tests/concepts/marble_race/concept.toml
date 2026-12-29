@@ -3,6 +3,7 @@
 name = "Marble race"
 summary = "Colored marbles race down a track."
 look = "Shiny marbles on a wooden track."
+style = "stylized"
 
 steps = [
   "market_study",

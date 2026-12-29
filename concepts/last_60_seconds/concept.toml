@@ -2,7 +2,9 @@
 
 name = "Last 60 Seconds"
 summary = "The final minute before a famous historical event, told as a countdown."
-look = "Stylized miniature 3D: small rounded models, warm low light, shallow focus."
+look = "Cinematic 3D, like a serious video game: realistic people, worn metal, warm light, shallow focus."
+style = "realistic" # or "stylized"
+countdown = 60 # seconds, shown on the screen; it reaches zero at the end
 
 steps = [
   "market_study",
