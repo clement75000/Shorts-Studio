@@ -48,6 +48,8 @@ def find_blender() -> Path:
 
 
 class Blender:
+    version, scripts = VERSION, SCRIPTS
+
     def __init__(self, data: Path, blender: Path | None = None, samples: int = 64):
         self._data = data
         self._blender = blender
@@ -64,6 +66,8 @@ class Blender:
         for path in sorted([*SCRIPTS.glob("*.py"), *kit.rglob("*")]):
             if path.is_file() and "__pycache__" not in path.parts:
                 made.update(path.name.encode() + path.read_bytes())
+        if code := shot.scene.get("code"):
+            made.update(Path(code).read_bytes() if Path(code).is_file() else b"missing")
         return self._data / "frames" / made.hexdigest()[:20]
 
     def stop(self) -> None:
@@ -90,11 +94,7 @@ class Blender:
         plan.write_text(json.dumps(shot.scene["plan"]), encoding="utf-8")
         log = folder / "blender.txt"
         command = [
-            *(str(self._blender or find_blender()), "--background", "--factory-startup"),
-            *("--python-exit-code", "1", "--python", str(SCRIPTS / "stage.py"), "--"),
-            *("--plan", str(plan), "--shot", shot.name, "--kit", shot.scene["kit"]),
-            *("--style", shot.scene["style"], "--assets", str(ASSETS)),
-            *("--ready", str(self._data / "models"), "--out", str(frames)),
+            *(*self.try_command(shot, plan), "--shot", shot.name, "--out", str(frames)),
             *("--percent", str(percent), "--samples", str(self._samples_for(percent))),
         ]
         with log.open("w", encoding="utf-8", errors="replace") as output, _awake():
@@ -104,6 +104,29 @@ class Blender:
         if code or missing:
             raise EngineError(_explain(shot.name, log, len(missing)))
         return wanted
+
+    def try_command(self, shot: Shot, plan: Path) -> list[str]:
+        """Starts Blender on the scenes of a plan. `--shot` and `--out` must be added."""
+        code = shot.scene.get("code")
+        return [
+            *(str(self._blender or find_blender()), "--background", "--factory-startup"),
+            *("--python-exit-code", "1", "--python", str(SCRIPTS / "stage.py"), "--"),
+            *("--plan", str(plan.resolve()), "--kit", str(Path(shot.scene["kit"]).resolve())),
+            *("--style", shot.scene["style"], "--assets", str(ASSETS)),
+            *("--ready", str((self._data / "models").resolve())),
+            *(("--code", str(Path(code).resolve())) if code else ()),
+        ]
+
+    def check(self, shot: Shot, folder: Path) -> None:
+        """Builds a shot without making pictures. Raises EngineError if its code does not run."""
+        folder.mkdir(parents=True, exist_ok=True)
+        plan, log = folder / "plan.json", folder / "blender.txt"
+        plan.write_text(json.dumps(shot.scene["plan"]), encoding="utf-8")
+        command = [*self.try_command(shot, plan), "--shot", shot.name, "--out", str(folder)]
+        with log.open("w", encoding="utf-8", errors="replace") as output:
+            code = self._run([*command, "--check"], output, shot.name)
+        if code:
+            raise EngineError(_explain(shot.name, log, shot.frames))
 
     def _run(self, command: list[str], output: IO[str], name: str) -> int:
         if self._closing.is_set():

@@ -53,6 +53,7 @@ class Concept:
     summary: str
     look: str
     style: str  # one of STYLES
+    claude_builds: bool  # Claude writes and runs Blender code for the scenes, unrestricted
     countdown: int | None  # seconds shown on the screen, down to zero
     for_children: bool  # YouTube asks it for every video
     steps: tuple[str, ...]
@@ -90,6 +91,8 @@ def load_concept(folder: Path) -> Concept:
         summary=settings.text("summary"),
         look=settings.text("look"),
         style=settings.text("style"),
+        claude_builds="claude_builds" in settings.values
+        and settings.take("claude_builds", bool, "true or false"),
         countdown=settings.number("countdown") if "countdown" in settings.values else None,
         for_children="for_children" in settings.values
         and settings.take("for_children", bool, "true or false"),

@@ -176,6 +176,27 @@ def test_closing_the_app_stops_blender_at_once(blender, tmp_path):
         engine.render(wanted, tmp_path / "a", 100)
 
 
+def test_a_shot_is_checked_with_claudes_code(blender, tmp_path):
+    code = tmp_path / "scene.py"
+    code.write_text("one")
+    wanted = scene(make_plan(), 0)
+    wanted.scene["code"] = str(code)
+    blender("assert get('--code') and '--check' in order; sys.exit(0)").check(wanted, tmp_path)
+    with pytest.raises(EngineError, match="line 3"):
+        blender("print('SHOT STOPPED: line 3'); sys.exit(1)").check(wanted, tmp_path)
+
+
+def test_new_code_makes_new_pictures(tmp_path):
+    engine, wanted = Blender(tmp_path), scene(make_plan(), 0)
+    without = engine.frames_folder(wanted, 40)
+    wanted.scene["code"] = str(tmp_path / "scene.py")
+    names = {without, engine.frames_folder(wanted, 40)}  # the file is missing
+    for text in ("one", "two"):
+        (tmp_path / "scene.py").write_text(text)
+        names.add(engine.frames_folder(wanted, 40))
+    assert len(names) == 4
+
+
 def test_the_reason_given_by_blender_is_shown(blender, tmp_path):
     engine = blender("print('SHOT STOPPED: model.zip is not in the assets folder'); sys.exit(1)")
     with pytest.raises(EngineError, match="model.zip is not in the assets folder"):

@@ -777,6 +777,19 @@ class RomanSoldier(Figure):
         legs.vertex_groups.new(name="below the tunic").add(shown, 1.0, "REPLACE")
         cut = legs.modifiers.new("under the tunic", "MASK")
         cut.vertex_group = "below the tunic"
+        # The same for the arms under the sleeves.
+        arms, sleeve = parts["New_arms"], _read(parts["Tunic_1"].data, "co")[:, 0].max()
+        bare = np.nonzero(np.abs(_read(arms.data, "co")[:, 0]) > sleeve - 0.055)[0].tolist()
+        arms.vertex_groups.new(name="below the sleeves").add(bare, 1.0, "REPLACE")
+        cut = arms.modifiers.new("under the sleeves", "MASK")
+        cut.vertex_group = "below the sleeves"
+        # Under the leather guards the arm is a little thinner, or it comes through at the elbow.
+        guard = np.abs(_read(parts["Wrist_guard1"].data, "co")[:, 0])
+        side = np.abs(_read(arms.data, "co")[:, 0])
+        covered = np.nonzero((side > guard.min() + 0.006) & (side < guard.max() - 0.01))[0]
+        arms.vertex_groups.new(name="below the guards").add(covered.tolist(), 1.0, "REPLACE")
+        thin = arms.modifiers.new("under the guards", "DISPLACE")
+        thin.vertex_group, thin.mid_level, thin.strength = "below the guards", 0.0, -0.011
         high = sword[:, 2].max() - sword[:, 2]
         hilt = sword[(high > 0.05) & (high < 0.11)].mean(0)  # where a hand holds it
         knee = rig.data.bones["calf_l"].head_local
@@ -786,7 +799,7 @@ class RomanSoldier(Figure):
         touches = {
             "hilt": ("pelvis", hilt + (0.02, 0.012, 0.012), (-1, -0.5, -0.4), (-0.35, -1, -0.15)),
             "chest": ("spine_03", chest, (0, 1, 0), (0.9, 0, 0.45)),
-            "knee_l": ("thigh_l", knee + Vector((0, -0.082, 0.045)), (0, 1, 0), (0, 0, -1)),
+            "knee_l": ("thigh_l", knee + Vector((0, -0.058, 0.030)), (0, 1, 0.3), (0, 0.4, -1)),
         }
         touches = {name: (bone, *map(Vector, where)) for name, (bone, *where) in touches.items()}
         twists = {s: f"lowerarm_twist_01_{s}" for s in "lr"}

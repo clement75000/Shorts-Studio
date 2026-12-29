@@ -168,6 +168,15 @@ Each part is added by the pull request that first uses it: the prompts with the 
 
 **The kit** is mostly code, not Blender files: places and things are built from simple shapes when a shot is rendered, so they stay small and can be reviewed in a pull request. `moves.py` holds the movements as plain numbers and is tested without Blender. `src/shorts_studio/blender/shapes.py` has the modelling tools that all kits share, and `stage.py` builds one shot: it places the cast, then tries camera positions from the front to the back and keeps the best view that no wall or curtain hides. Someone who is hidden from the front turns a little toward the camera. Movements carry on from shot to shot: who knelt stays down, and an open curtain stays open.
 
+**Claude's 3D work** (owner's decision, 29 December 2026: Claude runs Blender with no restriction). If a concept says `claude_builds = true`, Claude improves the scenes before the preview:
+
+- Claude gets the shot list, the facts, the look, the lessons and the Blender skills of `.claude/skills`. It works in `data/scenes/<video>`, writes `scene.py`, renders tries, looks at them and corrects them, without asking. `stage.py` runs that file in every shot, for the preview and the full render.
+- **The risk, accepted by the owner:** this code can do on the computer whatever the owner's account can: change or delete files, read saved keys, use the internet. The app does not prevent it.
+- What stays: the plan login is checked as before, and paid keys are not passed on. This work gets no web pages, and the steps that read web pages cannot run commands, so a page cannot give orders to Claude's commands directly.
+- The app builds every shot with the new code before using it. Claude gets three tries to correct code that does not run. If it still fails, the preview uses the app's own scenes and says why.
+- Each preview keeps its own copy of `scene.py`, and the full render uses the copy of the approved preview. The same question is not asked twice, so a retry costs nothing.
+- One session lasts at most 90 minutes. It uses more of the Claude plan than any other step. `claude_builds = false` turns it off.
+
 **The preview** is the whole video at 40% of the size, with the voice, captions, a countdown and the source note. Pictures are kept in `data/frames`, in a folder named after everything that can change them: the shot, the kit's files, the look and the size. So a retry continues where it stopped, and a new shot list renders only the shots that changed. When the owner refuses a preview, their note goes to the shot list step, which runs again by itself. FFmpeg comes with the `imageio-ffmpeg` package.
 
 **The shot list** uses only the names in `kit.toml`, so the 3D module never receives something it cannot build. Each place has named spots, and each model has a list of actions. The camera choices are the same for all concepts. Things tied to a spot, such as the curtain, must be in every shot of their place, or they would disappear. Claude also lists what it missed, which shows what to model next. The code takes the lengths from the voice: cuts fall in the silence before a word, each shot lasts 1 to 6 seconds, and lengths are counted in whole frames so that the pictures and the voice stay together. The last picture stays one second after the voice if the concept has room. Shots for a concept without a voice are not built yet.
@@ -225,7 +234,7 @@ Automated tests use only the fakes. They never call Claude, edge-tts, Azure or Y
 **Calling it**
 
 - Called with `--output-format stream-json` and `--json-schema`, with the prompt sent through standard input. The answer is read from `structured_output`; `is_error` and a missing answer both count as failures.
-- Only the tools a step needs are available. Web pages it reads are treated as information, never as instructions.
+- Only the tools a step needs are available. Web pages it reads are treated as information, never as instructions. One kind of work may run commands: the 3D work, described in section 5.
 
 **Using the plan login, not a key**
 
@@ -449,7 +458,7 @@ How lessons are made: the owner can also leave a note while approving. Before it
 Right after the first finished video, because that video shows what is really needed. The shot list already says what is missing from the kit. The app then fills the gap, and the owner approves each new part once:
 
 1. **People** from a description: MakeHuman bodies with an age, a sex and a face, dressed from a shared wardrobe.
-2. **Objects and places** from a recipe: Claude lists simple shapes, sizes and materials as data, and the app builds them. Claude never writes code that runs in Blender.
+2. **Objects and places** from a recipe: Claude lists simple shapes, sizes and materials as data, and the app builds them. Since 29 December 2026 Claude may also write Blender code itself, as in the 3D work of section 5.
 3. **A check** of each part with a test picture, before the owner sees it.
 4. **Stories** that need few new parts score better.
 
@@ -483,6 +492,7 @@ Retention is matched with the shot list to show which shot loses viewers. **Not 
 | Risk | What we do |
 |---|---|
 | Claude Code's documentation says `--bare` will become the default for `claude -p`. That mode ignores the plan login. | Record the Claude Code version, run the check in section 6 after each update, and look for a way to keep the plan login before upgrading |
+| Claude's unrestricted 3D work damages files or reads keys | The owner accepted this. It gets no web pages, and it is told to stay in its folder, but nothing enforces that. Keep a backup of the computer; `claude_builds = false` turns it off |
 | Plan limits or rules for `claude -p` change | The Claude module is replaceable, and jobs wait at a limit |
 | Usage credits are turned on in the Claude account | The app pauses when Claude Code warns about it, but this is not certain. The owner keeps the setting off |
 | YouTube may lock uploads from unaudited API projects as private. Versions of Google's own page disagree on whether this still applies. | Read the current rule at the start of phase 3, then test with one private video. Fallback: the app prepares the file and text, and the owner uploads by hand |

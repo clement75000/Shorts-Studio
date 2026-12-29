@@ -10,6 +10,7 @@ the concept's kit folder, which has `places.py`, `moves.py`, and one file per lo
 
 import argparse
 import importlib
+import importlib.util
 import json
 import math
 import sys
@@ -367,6 +368,25 @@ class Stage:
             data.dof.keyframe_insert("focus_distance", frame=frame)
 
 
+def load_code(path: Path | None):
+    """Claude's own work on the scenes of this video, if there is any."""
+    if path is None:
+        return None
+    found = importlib.util.spec_from_file_location("scene_code", path)
+    module = importlib.util.module_from_spec(found)
+    call(found.loader.exec_module, module)
+    return module
+
+
+def call(work, *values) -> None:
+    try:
+        work(*values)
+    except Exception as error:
+        where = traceback.extract_tb(error.__traceback__)[-1]
+        name = type(error).__name__
+        raise RuntimeError(f"Claude's 3D code, line {where.lineno}: {name}: {error}") from error
+
+
 def set_render(engine: str, width: int, height: int, percent: int, samples: int) -> None:
     scene = bpy.context.scene
     render = scene.render
@@ -396,6 +416,7 @@ def main() -> None:
     parser.add_argument("--assets", type=Path, default=Path("assets"), help="downloaded models")
     parser.add_argument("--ready", type=Path, required=True, help="where prepared models are kept")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--code", type=Path, help="Claude's work on these scenes")
     parser.add_argument("--frames", type=int, nargs="+", help="only these; all if left out")
     parser.add_argument("--check", action="store_true", help="look for mistakes, without pictures")
     parser.add_argument("--engine", choices=("eevee", "cycles"), default="eevee")
@@ -414,15 +435,28 @@ def main() -> None:
         options.assets.resolve(),
         options.ready.resolve(),
     )
+    code = load_code(options.code)
     stage.film()
     stage.animate()
+    if hasattr(code, "improve"):
+        call(code.improve, stage)
     # One or two pictures cannot be seen.
     mistakes = [what for what, frames in stage.mistakes.items() if len(frames) > FPS / 12]
     for mistake in mistakes:
         print(f"MISTAKE: {mistake} ({len(stage.mistakes[mistake])} pictures)", flush=True)
     options.out.mkdir(parents=True, exist_ok=True)
     (options.out / "mistakes.json").write_text(json.dumps(mistakes), encoding="utf-8")
+
+    def get_ready(frame: int) -> None:
+        bpy.context.scene.frame_set(frame)
+        for actor in stage.actors.values():
+            actor.before_render()
+        if hasattr(code, "before_picture"):
+            call(code.before_picture, stage, frame)
+
     if options.check:
+        if code:
+            get_ready(1)
         return
     set_render(options.engine, 1080, 1920, options.percent, options.samples)
     scene = bpy.context.scene
@@ -431,9 +465,7 @@ def main() -> None:
         picture = options.out / f"frame_{frame:04}.png"
         if picture.is_file():
             continue  # made before an interruption
-        scene.frame_set(frame)
-        for actor in stage.actors.values():
-            actor.before_render()
+        get_ready(frame)
         new = options.out / f"new_{frame:04}.png"
         scene.render.filepath = str(new)
         bpy.ops.render.render(write_still=True)

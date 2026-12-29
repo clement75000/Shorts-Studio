@@ -3,6 +3,7 @@
 Spots are positions in meters, and the side toward which someone there would naturally look.
 """
 
+import itertools
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -186,11 +187,9 @@ def build_hall() -> None:
 def hall_daylight() -> None:
     _sky((0.62, 0.70, 0.85), 0.6)
     _sun(SUN, 9.0)
-    beam = light_beam("beam", (1.0, 0.74, 0.44), 0.006)
+    beam = light_beam("beam", (1.0, 0.74, 0.44), 0.11)
     for y in WINDOWS:
-        for i in range(3):  # one inside the other, so that the edges are soft
-            size = 0.6 + 0.2 * i
-            _shaft((-SIDE, y, 3.67), 0.42 * size, 0.5 * size, SUN, 5.6, beam)
+        _shaft((-SIDE, y, 3.67), 0.42, 0.5, SUN, 5.6, beam)
     lamp("AREA", (-2.6, -4.5, 4.0), (1, -4, 0), (1.0, 0.86, 0.68), 150, size=5)
     lamp("AREA", (0.4, -3.4, 4.2), (0, -0.4, 0.9), (1.0, 0.82, 0.62), 95, size=1.6)
     lamp("AREA", (1.6, -4.6, 3.2), (-0.4, -7.5, 1.0), (1.0, 0.84, 0.66), 60, size=1.5)
@@ -279,16 +278,26 @@ def _sun(direction: Vector, strength: float, color=(1.0, 0.83, 0.62)) -> None:
 
 
 def _shaft(start, half_wide, half_high, direction: Vector, length: float, material) -> None:
-    """A shaft of light from a window in a wall that runs along y."""
+    """A round shaft of light from a window in a wall that runs along y."""
     s = Shape("shaft")
+    fade = s.bm.verts.layers.float_color.new("fade")
     x, y, z = start
-    corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
-    near = [Vector((x, y + a * half_wide, z + b * half_high)) for a, b in corners]
-    rings = [[s.bm.verts.new(p + direction * d) for p in near] for d in (0, length)]
-    for i in range(4):
-        k = (i + 1) % 4
-        s.bm.faces.new((rings[0][i], rings[0][k], rings[1][k], rings[1][i]))
-    s._finish([v for ring in rings for v in ring], material, False)
+    sides, steps, rings = 32, 12, []
+    for step in range(steps + 1):
+        part, ring = step / steps, []
+        bright = min(1.0, part / 0.1) * (1 - part) ** 1.5  # it appears softly, then dies out
+        for side in range(sides):
+            turn = math.tau * side / sides
+            spot = Vector((x, y + math.cos(turn) * half_wide, z + math.sin(turn) * half_high))
+            vert = s.bm.verts.new(spot + direction * (length * part))
+            vert[fade] = (bright, bright, bright, 1)
+            ring.append(vert)
+        rings.append(ring)
+    for one, two in itertools.pairwise(rings):
+        for a in range(sides):
+            b = (a + 1) % sides
+            s.bm.faces.new((one[a], one[b], two[b], two[a]))
+    s._finish([v for ring in rings for v in ring], material, True)
     thing = s.item()
     thing.visible_shadow = False
     thing["see_through"] = True

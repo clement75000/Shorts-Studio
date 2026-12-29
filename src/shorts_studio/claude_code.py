@@ -20,7 +20,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from shorts_studio.modules import PlanLimit
+from shorts_studio.modules import Paused, PlanLimit
+from shorts_studio.processes import tie_to_app
 
 log = logging.getLogger(__name__)
 
@@ -42,7 +43,14 @@ ISOLATION = (
     "--no-session-persistence",
     "--permission-prompts=none",  # nobody is there to answer
 )
-OWN_TOOL = "StructuredOutput"  # how Claude Code returns an answer in the wanted format
+# How Claude Code returns an answer in the wanted format, and how Claude may end a conversation.
+OWN_TOOLS = {"StructuredOutput", "EndConversation"}
+# For the 3D work only: Claude may run any command and change any file. It never gets a tool that
+# reads web pages.
+SHELL = "PowerShell" if sys.platform == "win32" else "Bash"
+WORK_TOOLS = (SHELL, "Read", "Write", "Edit", "Glob", "Grep")
+WORK_SETTINGS = {"CLAUDE_CODE_USE_POWERSHELL_TOOL": "1"} if sys.platform == "win32" else {}
+WORK_MINUTES = 90
 WAIT_WITHOUT_TIME = timedelta(minutes=30)
 INSTALL = "irm https://claude.ai/install.ps1 | iex"
 LOGIN = r".\.venv\Scripts\shorts-studio.exe claude login"
@@ -89,6 +97,7 @@ class ClaudeCode:
         self._folder = folder or settings_folder()
         self._seconds = minutes * 60
         self._pause: PlanLimit | None = None
+        self._closing = threading.Event()
 
     # --- For the pipeline ---
 
@@ -96,8 +105,25 @@ class ClaudeCode:
         with tempfile.TemporaryDirectory(prefix="shorts-studio-claude-") as empty:
             return self.ask_in(Path(empty), prompt, schema, tools)
 
+    def work(self, folder: Path, prompt: str, schema: dict[str, Any]) -> Any:
+        """Claude works in a folder, and runs any command it wants on this computer.
+
+        The plan login is checked as for a question. The commands are not restricted: this is
+        the owner's decision, for the 3D scenes only.
+        """
+        return self.ask_in(folder, prompt, schema, WORK_TOOLS, works=True)
+
+    def stop(self) -> None:
+        """The app is closing: stops the 3D work. A question is short, so it is finished."""
+        self._closing.set()
+
     def ask_in(
-        self, work_folder: Path, prompt: str, schema: dict[str, Any], tools: Sequence[str] = ()
+        self,
+        work_folder: Path,
+        prompt: str,
+        schema: dict[str, Any],
+        tools: Sequence[str] = (),
+        works: bool = False,
     ) -> Any:
         if self._pause and self._pause.until > datetime.now(UTC):
             raise self._pause
@@ -108,7 +134,7 @@ class ClaudeCode:
         if tools:
             arguments.append(f"--allowedTools={','.join(tools)}")
         started, result = False, None
-        with self._run(arguments, work_folder, prompt) as events:
+        with self._run(arguments, work_folder, prompt, works) as events:
             for event in events:
                 match event.get("type"), event.get("subtype"):
                     case "system", "init":
@@ -178,7 +204,9 @@ class ClaudeCode:
             raise ClaudeError(f"Claude Code could not start: {error}") from error
 
     @contextmanager
-    def _run(self, arguments: list[str], folder: Path, prompt: str) -> Iterator[Iterator[dict]]:
+    def _run(
+        self, arguments: list[str], folder: Path, prompt: str, works: bool
+    ) -> Iterator[Iterator[dict]]:
         """Starts the command and gives its events. It is always stopped at the end."""
         # In its own group, so that Ctrl+C in the terminal lets the current step finish.
         group = (
@@ -189,13 +217,15 @@ class ClaudeCode:
         with tempfile.TemporaryFile() as errors:
             process = subprocess.Popen(  # noqa: S603 - the prompt goes through stdin
                 [*self._program(), *arguments],
-                env=self._environment(),
+                env=self._environment() | (WORK_SETTINGS if works else {}),
                 cwd=folder,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=errors,
                 **group,
             )
+            # Also stops the programs that Claude started, such as Blender.
+            tie = tie_to_app(process) if works else None
             lines: queue.Queue[bytes | None] = queue.Queue()
             threads = [
                 threading.Thread(target=_write, args=(process.stdin, prompt), daemon=True),
@@ -204,9 +234,11 @@ class ClaudeCode:
             for thread in threads:
                 thread.start()
             try:
-                yield self._events(lines)
+                yield self._events(lines, works)
             finally:
                 process.kill()
+                if tie:
+                    tie.close()
                 process.wait()
                 for thread in threads:
                     thread.join(5)
@@ -215,13 +247,18 @@ class ClaudeCode:
                 if text := errors.read().decode("utf-8", "replace").strip():
                     log.info("Claude Code said: %s", text[-2000:])
 
-    def _events(self, lines: queue.Queue[bytes | None]) -> Iterator[dict]:
-        deadline = time.monotonic() + self._seconds
+    def _events(self, lines: queue.Queue[bytes | None], works: bool) -> Iterator[dict]:
+        seconds = WORK_MINUTES * 60 if works else self._seconds
+        deadline = time.monotonic() + seconds
         while True:
+            if works and self._closing.is_set():
+                raise Paused("The app was closed. Claude's 3D work is kept")
             try:
-                line = lines.get(timeout=max(0, deadline - time.monotonic()))
+                line = lines.get(timeout=min(0.5, max(0, deadline - time.monotonic())))
             except queue.Empty:
-                minutes = self._seconds / 60
+                if time.monotonic() < deadline:
+                    continue
+                minutes = seconds / 60
                 raise ClaudeError(f"Claude did not finish within {minutes:g} minutes") from None
             if line is None:
                 return
@@ -270,7 +307,7 @@ def _check_isolation(event: dict[str, Any], tools: Sequence[str]) -> None:
     servers = [server.get("name", "?") for server in event.get("mcp_servers", [])]
     if servers:
         raise ClaudeError(f"Stopped: Claude Code loaded connectors: {', '.join(servers)}")
-    extra = set(event.get("tools", [])) - set(tools) - {OWN_TOOL}
+    extra = set(event.get("tools", [])) - set(tools) - OWN_TOOLS
     if extra:
         raise ClaudeError(f"Stopped: Claude Code has unexpected tools: {', '.join(sorted(extra))}")
 
