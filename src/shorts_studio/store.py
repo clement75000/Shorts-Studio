@@ -20,6 +20,15 @@ class NotAllowed(Exception):
 
 
 @dataclass(frozen=True)
+class Project:
+    id: int
+    concept: str
+    title: str
+    language: str
+    created_at: str
+
+
+@dataclass(frozen=True)
 class StepStatus:
     name: str
     state: str
@@ -54,6 +63,16 @@ class Store:
 
     # --- Reading ---
 
+    def projects(self) -> list[Project]:
+        """Every video, oldest first."""
+        return [Project(**row) for row in self._db.execute("SELECT * FROM projects ORDER BY id")]
+
+    def project(self, project_id: int) -> Project:
+        row = self._db.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if row is None:
+            raise LookupError(f"There is no video {project_id}")
+        return Project(**row)
+
     def steps(self, project_id: int) -> list[StepStatus]:
         rows = self._db.execute(
             "SELECT name, state, out_of_date FROM steps WHERE project_id = ? ORDER BY position",
@@ -80,6 +99,37 @@ class Store:
             (project_id, step),
         )
         return [self._attempt(row) for row in rows]
+
+    def latest_results(self, project_id: int, before: str) -> dict[str, Attempt]:
+        """The attempt that each step before this one ended with."""
+        names = [status.name for status in self.steps(project_id)]
+        earlier = names[: names.index(before)]
+        return {name: self.attempts(project_id, name)[-1] for name in earlier}
+
+    def last_refusal(self, project_id: int, step: str) -> str | None:
+        """The owner's note, if they refused the latest result of this step."""
+        row = self._db.execute(
+            "SELECT approved, note FROM approvals WHERE attempt_id = ("
+            " SELECT max(id) FROM attempts WHERE project_id = ? AND step = ?"
+            ") AND step = ? ORDER BY id DESC LIMIT 1",
+            (project_id, step, step),
+        ).fetchone()
+        return row["note"] if row and not row["approved"] else None
+
+    def next_job(self) -> tuple[int, str] | None:
+        """The next step that can run without the owner, from the oldest video first.
+
+        A step that failed or was refused is left alone until the owner asks for a retry.
+        """
+        for project in self.projects():
+            step = self.current_step(project.id)
+            if step and (step.state == "waiting" or step.out_of_date):
+                try:
+                    self._check_can_start(project.id, step.name)
+                except NotAllowed:
+                    continue
+                return project.id, step.name
+        return None
 
     # --- Working ---
 
@@ -113,6 +163,19 @@ class Store:
             self._set_step(project_id, step, "running")
             self._outdate_later_steps(project_id, step)
         return attempt_id
+
+    def retry(self, project_id: int, step: str) -> None:
+        """The owner asks to run a step again. The worker starts it when it can."""
+        with transaction(self._db):
+            if STEP_BY_NAME[step].approval is Approval.BEFORE:
+                raise NotAllowed(f"Confirm {step} to try it again")
+            if any(status.state == "running" for status in self.steps(project_id)):
+                raise NotAllowed("Wait until this video's current step has finished")
+            if not self.attempts(project_id, step):
+                raise NotAllowed(f"The step {step} has not run yet")
+            self._check_order(project_id, step)
+            self._set_step(project_id, step, "waiting")
+            self._outdate_later_steps(project_id, step)
 
     def finish(self, attempt_id: int, output: Any = None) -> None:
         """Saves the result. The step is done, or waits for the owner's approval."""
@@ -163,12 +226,15 @@ class Store:
                 self._step_done(project_id, step)
 
     def reject(self, project_id: int, step: str, attempt_id: int, note: str) -> None:
-        """Refuses a result. The step can be tried again."""
+        """Refuses a result. The step stops until the owner asks for a retry.
+
+        The owner may instead retry an earlier step, such as the edit of a refused video.
+        """
         if STEP_BY_NAME[step].approval is not Approval.AFTER:
             raise NotAllowed(f"There is no result of {step} to refuse")
         with transaction(self._db):
             self._decide(project_id, step, attempt_id, False, note)
-            self._set_step(project_id, step, "waiting")
+            self._set_step(project_id, step, "failed")
 
     def upload_found(self, attempt_id: int, output: Any) -> None:
         """The channel check found the video, so it was published after all."""
@@ -191,13 +257,20 @@ class Store:
     # --- Rules ---
 
     def _check_can_start(self, project_id: int, name: str) -> None:
-        steps = self.steps(project_id)
         step = self.step(project_id, name)
-        position = steps.index(step)
-
         running = self._db.execute("SELECT 1 FROM attempts WHERE state = 'running'").fetchone()
         if running:
             raise NotAllowed("Another job is running. Only one can run at a time")
+        self._check_order(project_id, name)
+        if STEP_BY_NAME[name].approval is Approval.BEFORE and not self._is_confirmed(
+            project_id, step
+        ):
+            raise NotAllowed(f"The owner must confirm before {name} starts")
+
+    def _check_order(self, project_id: int, name: str) -> None:
+        """The earlier steps must be finished, and a published video no longer changes."""
+        steps = self.steps(project_id)
+        step = self.step(project_id, name)
         if step.state == "unknown":
             raise NotAllowed("Check whether the video is already on the channel first")
         for attempt in self.attempts(project_id, PUBLISH):
@@ -205,13 +278,9 @@ class Store:
                 raise NotAllowed("This video is already published")
             if attempt.state == "unknown":
                 raise NotAllowed("Check whether the video is already on the channel first")
-        for earlier in steps[:position]:
+        for earlier in steps[: steps.index(step)]:
             if not earlier.finished:
                 raise NotAllowed(f"The step {earlier.name} must be finished first")
-        if STEP_BY_NAME[name].approval is Approval.BEFORE and not self._is_confirmed(
-            project_id, step
-        ):
-            raise NotAllowed(f"The owner must confirm before {name} starts")
 
     @staticmethod
     def _is_before_publish(name: str) -> bool:

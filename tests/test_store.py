@@ -80,6 +80,8 @@ def test_rejected_result_can_be_tried_again(store: Store, video: int) -> None:
     first = store.start(video, "idea")
     store.finish(first)
     store.reject(video, "idea", first, "Too close to another video")
+    assert store.step(video, "idea").state == "failed"
+    assert store.last_refusal(video, "idea") == "Too close to another video"
     with pytest.raises(NotAllowed, match="not waiting for a decision"):
         store.approve(video, "idea", first)
     second = store.start(video, "idea")
@@ -153,6 +155,40 @@ def test_app_that_stopped_can_retry_after_restarting(path: Path) -> None:
         run(store, video, "market_study")
 
 
+def test_retry_puts_a_step_back_in_line(store: Store, video: int) -> None:
+    run_until(store, video, "voice")
+    store.retry(video, "fact_check")
+    now = states(store, video)
+    assert (now["idea"], now["fact_check"]) == ("done", "waiting")
+    assert now["script"] == "done (old)"
+    assert store.next_job() == (video, "fact_check")
+    assert len(store.attempts(video, "fact_check")) == 1  # the worker makes the new one
+
+
+def test_retry_that_makes_no_sense_is_refused(store: Store, video: int) -> None:
+    with pytest.raises(NotAllowed, match="not run yet"):
+        store.retry(video, "market_study")
+    run(store, video, "market_study")
+    store.start(video, "idea")
+    with pytest.raises(NotAllowed, match="Wait until"):
+        store.retry(video, "market_study")
+
+
+def test_next_job_leaves_failed_steps_to_the_owner(store: Store, video: int) -> None:
+    store.fail(store.start(video, "market_study"), "No answer")
+    assert store.next_job() is None
+    newer = store.create_project("last_60_seconds", "Another", ALL)
+    assert store.next_job() == (newer, "market_study")
+    store.retry(video, "market_study")
+    assert store.next_job() == (video, "market_study")
+
+
+def test_nothing_else_starts_while_a_job_runs(store: Store, video: int) -> None:
+    store.create_project("last_60_seconds", "Another", ALL)
+    store.start(video, "market_study")
+    assert store.next_job() is None
+
+
 # --- Publishing never happens twice ---
 
 
@@ -188,6 +224,8 @@ def test_confirmation_is_lost_when_the_video_changes(store: Store, ready: int) -
 def test_failed_upload_needs_a_new_confirmation(store: Store, ready: int) -> None:
     confirm(store, ready)
     store.fail(store.start(ready, "publish"), "Not signed in")
+    with pytest.raises(NotAllowed, match="Confirm publish"):
+        store.retry(ready, "publish")
     with pytest.raises(NotAllowed, match="must confirm"):
         store.start(ready, "publish")
     confirm(store, ready)
@@ -234,6 +272,8 @@ def test_published_video_cannot_be_published_or_changed(store: Store, ready: int
             store.start(ready, step)
     with pytest.raises(NotAllowed):
         confirm(store, ready)
+    with pytest.raises(NotAllowed, match="already published"):
+        store.retry(ready, "edit")
     run(store, ready, "analytics")
     run(store, ready, "analytics")  # results can be read again
 

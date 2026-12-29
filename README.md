@@ -8,7 +8,7 @@ The first concept is **Last 60 Seconds**: the final minute before a famous histo
 
 ## Status
 
-Early development. The app installs and starts, but has no features yet. The [technical plan](docs/technical-plan.md) lists what comes next.
+Early development. The app can send a pretend video through every step with fake tools, but cannot make a real one yet. The [technical plan](docs/technical-plan.md) lists what comes next.
 
 ## Install on Windows
 
@@ -32,6 +32,12 @@ Check that it works:
 ```powershell
 .\.venv\Scripts\shorts-studio.exe --version
 .\.venv\Scripts\python.exe -m pytest
+```
+
+See a pretend video go through every step:
+
+```powershell
+.\.venv\Scripts\shorts-studio.exe demo
 ```
 
 ## Licence

@@ -77,14 +77,15 @@ The voice comes before the shot list because the narration decides how long each
 
 - A step is `waiting`, `running`, `needs_approval`, `done`, `failed` or, for publishing only, `unknown`.
 - Each try is a new **attempt** with its input, output, error and timing. Old attempts are kept.
-- Retrying a step marks the later steps as out of date. They are not deleted.
-- A worker runs one job at a time, so there is never more than one job on the graphics card.
+- `waiting` means that the worker will run the step as soon as the earlier ones are finished. A step that failed, or whose result the owner refused, stays `failed` until the owner asks for a retry.
+- Retrying a step marks the later steps as out of date. They are not deleted, and the worker runs them again in order, stopping at each approval.
+- A worker runs one job at a time, and a lock stops a second copy of the app from working on the same videos, so there is never more than one job on the graphics card.
 - If the app stops mid-step, that attempt becomes `failed` at the next start and can be retried. Publishing is the exception.
 
 ### Publishing never happens twice
 
 1. Before uploading, the app saves the attempt and puts a short unique code in the video's description.
-2. If the upload is interrupted, or its result was never received, the attempt becomes `unknown`, not `failed`.
+2. If the upload is interrupted, or its result was never received, the attempt becomes `unknown`, not `failed`. So does any unexpected error while publishing; only an error that is certain to come before the upload counts as `failed`.
 3. An `unknown` attempt has no retry button. The app first looks for the code among the channel's uploads, private ones included.
 4. If the video is found, its ID is saved and the step is `done`. If it is not found, the owner sees what was checked, looks at the channel in YouTube Studio and confirms before a retry is allowed. A new upload can take time to appear.
 5. If the check itself fails, the attempt stays `unknown`.
