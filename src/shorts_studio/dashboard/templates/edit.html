@@ -1,0 +1,10 @@
+{% macro show_edit(edit, address) %}
+<video controls playsinline preload="metadata" src="{{ address }}"></video>
+<p>{{ "%.1f"|format(edit.seconds) }} seconds, 1080 × 1920, {{ edit.megabytes }} MB. <a href="{{ address }}" download="video.mp4">Download the video</a></p>
+{% if edit.problems %}
+<p>The automatic check found problems:</p>
+<ul>{% for problem in edit.problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+{% else %}
+<p>The automatic check found the right size, length and sound volume, and no black moment.</p>
+{% endif %}
+{% endmacro %}

@@ -1,5 +1,6 @@
 """Starts the dashboard, with the worker behind it."""
 
+import asyncio
 import logging
 import tempfile
 import threading
@@ -25,6 +26,7 @@ log = logging.getLogger(__name__)
 
 HOST = "127.0.0.1"  # this computer only
 PORT = 8420
+CLOSING_SECONDS = 1
 DEMO_SECONDS_PER_STEP = 1.5
 
 
@@ -37,6 +39,13 @@ def hide_closed_connections(record: logging.LogRecord) -> bool:
     error = record.exc_info[1] if record.exc_info else None
     closed = isinstance(error, ConnectionResetError | ConnectionAbortedError)
     return not (closed and "_call_connection_lost" in record.getMessage())
+
+
+def hide_cut_downloads(record: logging.LogRecord) -> bool:
+    """Hides what the server says when Ctrl+C cuts a video that a browser was loading."""
+    error = record.exc_info[1] if record.exc_info else None
+    cut = "timeout graceful shutdown exceeded" in record.getMessage()
+    return not (cut or isinstance(error, asyncio.CancelledError))
 
 
 @contextmanager
@@ -64,7 +73,8 @@ def worker_thread(
             close()
         if thread.is_alive():
             print("Finishing the current step. Press Ctrl+C again to stop at once.")
-            thread.join()
+            while thread.is_alive():
+                thread.join(0.3)  # on Windows, a wait without an end would ignore Ctrl+C
 
 
 def _slowly(function: StepFunction) -> StepFunction:
@@ -95,7 +105,11 @@ def _serve(
     if open_browser:
         threading.Timer(1, webbrowser.open, [f"http://{address}"]).start()
     logging.getLogger("asyncio").addFilter(hide_closed_connections)
-    uvicorn.run(app, host=HOST, port=port, log_level="warning")
+    logging.getLogger("uvicorn.error").addFilter(hide_cut_downloads)
+    # A browser with a paused video never finishes loading it, so Ctrl+C does not wait for it.
+    uvicorn.run(
+        app, host=HOST, port=port, log_level="warning", timeout_graceful_shutdown=CLOSING_SECONDS
+    )
 
 
 def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -> int:
