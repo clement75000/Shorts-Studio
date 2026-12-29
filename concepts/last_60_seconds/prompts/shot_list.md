@@ -14,4 +14,5 @@ Style:
   voice asks a question, stay close and let the viewer wait.
 - Cut faster as the end comes near. Give the last shot time to land.
 - Vary the distance and the height of the camera. Move it only with a reason; slow is better.
+- Choose the light from the time of day in the facts. If they do not give it, do not show a night.
 - A death or an attack is never seen. Suggest it with an empty place or an object left behind.

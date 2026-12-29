@@ -146,7 +146,7 @@ concepts/last_60_seconds/
 
 Each part is added by the pull request that first uses it: the prompts with the Claude steps, the kit and template in phase 2.
 
-**The shot list** uses only the names in `kit.toml`, so the 3D module never receives something it cannot build. Each place has named spots, and each model has a list of actions. The camera choices are the same for all concepts. Claude also lists what it missed, which shows what to model next. The code takes the lengths from the voice: cuts fall in the silence before a word, each shot lasts 1 to 6 seconds, and lengths are counted in whole frames so that the pictures and the voice stay together. The last picture stays one second after the voice if the concept has room. Shots for a concept without a voice are not built yet.
+**The shot list** uses only the names in `kit.toml`, so the 3D module never receives something it cannot build. Each place has named spots, and each model has a list of actions. The camera choices are the same for all concepts. Things tied to a spot, such as the curtain, must be in every shot of their place, or they would disappear. Claude also lists what it missed, which shows what to model next. The code takes the lengths from the voice: cuts fall in the silence before a word, each shot lasts 1 to 6 seconds, and lengths are counted in whole frames so that the pictures and the voice stay together. The last picture stays one second after the voice if the concept has room. Shots for a concept without a voice are not built yet.
 
 The pipeline reads this folder and knows nothing about Rome. Each concept lists its steps:
 

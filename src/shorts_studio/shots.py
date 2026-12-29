@@ -52,6 +52,8 @@ Rules:
 - For each member of the cast in a shot: the spot where it is, its action, what it faces ("camera",
   a spot of the place, or an id in the shot) and, only if it changes place, the spot it goes to;
   otherwise leave "goes_to" empty. Two of them never start at the same spot.
+- Things that belong to one spot of a place, such as a curtain, are in every shot of that place, even
+  when the camera does not look at them. Otherwise they would disappear.
 - The camera's target is an id in the shot, or a spot of the place.
 - People and things stay where the last shot left them, unless time has passed.
 - Two shots in a row must not have the same place, framing, height and target.
@@ -233,10 +235,28 @@ def find_problems(plan: Mapping[str, Any], kit: Kit, lines, length: float) -> li
     problems += _length_problems(shots, lines, length)
     for number, shot in enumerate(shots, 1):
         problems += [f"Shot {number} {text}" for text in _shot_problems(shot, models, kit)]
+    problems += _missing_fixtures(shots, models, kit)
     for number, (one, two) in enumerate(zip(shots, shots[1:], strict=False), 2):
         if _view(one) == _view(two):
             problems.append(f"Shot {number} shows the same view as the shot before it.")
     return problems
+
+
+def _missing_fixtures(shots, models: Mapping[str, str], kit: Kit) -> list[str]:
+    """Things tied to a spot may not appear and disappear between shots of the same place."""
+    fixtures: dict[str, set[str]] = {}
+    for shot in shots:
+        for member in shot["cast"]:
+            model = kit.models.get(models.get(member["id"], ""))
+            if model and model.only_at:
+                fixtures.setdefault(shot["place"], set()).add(member["id"])
+    return [
+        f"Shot {number} is in {shot['place']}, so {name} must be in its cast."
+        for number, shot in enumerate(shots, 1)
+        for name in sorted(
+            fixtures.get(shot["place"], set()) - {member["id"] for member in shot["cast"]}
+        )
+    ]
 
 
 def _view(shot: Mapping[str, Any]) -> tuple[str, ...]:

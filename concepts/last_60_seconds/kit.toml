@@ -4,9 +4,9 @@
 # "spots" are the marked positions of a place. "only_at" keeps a model at some of them.
 
 [lights]
-daylight = "Clear light from high openings, soft shadows"
+daylight = "Daytime. Indoors, a dim room with shafts of light from high openings"
 golden = "Low warm sun, long shadows"
-lamps = "Dark, lit by a few small warm oil lamps"
+lamps = "Night. Dark, lit by a few small warm oil lamps"
 
 [places.palace_hall]
 description = "A tall hall of a Roman palace: painted walls, columns, a doorway with a curtain rail"
@@ -53,7 +53,9 @@ notice = "Stops, and lowers the head to look at something"
 lean_in = "Leans forward to look closer"
 grab = "Reaches out and takes hold"
 pull = "Pulls backward with both hands"
-salute = "Raises the right arm in a greeting"
+# No raised arm: ancient sources do not support that "Roman salute", and today it has another
+# meaning.
+kneel = "Bows the head and goes down on one knee, to honor someone"
 
 [models.curtain]
 description = "A heavy red curtain that stops a hand's width above the floor"
