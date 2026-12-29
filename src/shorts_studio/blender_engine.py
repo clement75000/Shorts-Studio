@@ -14,13 +14,15 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
-from shorts_studio.modules import Shot
+from shorts_studio.modules import Paused, Shot
 from shorts_studio.paths import ASSETS
+from shorts_studio.processes import tie_to_app
 
 SCRIPTS = Path(__file__).parent / "blender"
 VERSION = "5.2"
@@ -50,6 +52,7 @@ class Blender:
         self._data = data
         self._blender = blender
         self._samples = samples
+        self._closing = threading.Event()
         self.vram_peak: int | None = None  # MiB, over all shots since the app started
 
     def frames_folder(self, shot: Shot, percent: int) -> Path:
@@ -63,10 +66,22 @@ class Blender:
                 made.update(path.name.encode() + path.read_bytes())
         return self._data / "frames" / made.hexdigest()[:20]
 
+    def stop(self) -> None:
+        """The app is closing: stops at once. Every finished picture is kept."""
+        self._closing.set()
+
+    def is_ready(self, shot: Shot, percent: int) -> bool:
+        """Whether every picture of this exact scene was made before."""
+        frames = self.frames_folder(shot, percent)
+        return all((frames / f"frame_{n:04}.png").is_file() for n in range(1, shot.frames + 1))
+
     def render(self, shot: Shot, folder: Path, percent: int = 100) -> list[Path]:
         # `folder` belongs to one attempt; the pictures are shared by all attempts.
         frames = self.frames_folder(shot, percent)
         wanted = [frames / f"frame_{number:04}.png" for number in range(1, shot.frames + 1)]
+        for frame in wanted:
+            if frame.is_file() and not _is_whole(frame):
+                frame.unlink()  # cut off by a power failure, so it is made again
         if all(frame.is_file() for frame in wanted):
             return wanted
         frames.mkdir(parents=True, exist_ok=True)
@@ -84,24 +99,41 @@ class Blender:
         ]
         with log.open("w", encoding="utf-8", errors="replace") as output, _awake():
             with self._watch_memory():
-                try:
-                    done = subprocess.run(  # noqa: S603 - our own command, without a shell
-                        command,
-                        stdout=output,
-                        stderr=subprocess.STDOUT,
-                        stdin=subprocess.DEVNULL,
-                        timeout=SHOT_MINUTES * 60,
-                        creationflags=_apart(),
-                        env=_environment(),
-                    )
-                except subprocess.TimeoutExpired as error:
-                    raise EngineError(f"{shot.name} took more than 12 hours") from error
-                except OSError as error:
-                    raise EngineError(f"Blender cannot start: {error}") from error
+                code = self._run(command, output, shot.name)
         missing = [frame for frame in wanted if not frame.is_file()]
-        if done.returncode or missing:
+        if code or missing:
             raise EngineError(_explain(shot.name, log, len(missing)))
         return wanted
+
+    def _run(self, command: list[str], output: IO[str], name: str) -> int:
+        if self._closing.is_set():
+            raise Paused("The app was closed")
+        try:
+            process = subprocess.Popen(  # noqa: S603 - our own command, without a shell
+                command,
+                stdout=output,
+                stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL,
+                creationflags=_apart(),
+                env=_environment(),
+            )
+        except OSError as error:
+            raise EngineError(f"Blender cannot start: {error}") from error
+        tie = tie_to_app(process)
+        end = time.monotonic() + SHOT_MINUTES * 60
+        try:
+            while process.poll() is None:
+                if self._closing.wait(0.2):
+                    raise Paused("The app was closed. The finished pictures are kept")
+                if time.monotonic() > end:
+                    raise EngineError(f"{name} took more than 12 hours")
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            if tie:
+                tie.close()
+        return process.returncode
 
     def mistakes(self, shot: Shot, percent: int) -> list[str]:
         """What the automatic check found in a rendered shot, such as a hand that holds nothing."""
@@ -130,6 +162,14 @@ class Blender:
         finally:
             stop.set()
             thread.join()
+
+
+def _is_whole(picture: Path) -> bool:
+    """Whether a PNG has its last bytes."""
+    with picture.open("rb") as file:
+        size = file.seek(0, os.SEEK_END)
+        file.seek(max(0, size - 12))
+        return file.read() == b"\0\0\0\0IEND\xaeB`\x82"
 
 
 def _what_matters(shot: Shot) -> Mapping[str, Any]:

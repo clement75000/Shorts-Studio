@@ -13,6 +13,7 @@ from shorts_studio.narration import narrate
 from shorts_studio.pages import WebPages
 from shorts_studio.paths import PRONUNCIATIONS
 from shorts_studio.preview import make_preview
+from shorts_studio.render import render_video
 from shorts_studio.script import write_script
 from shorts_studio.shots import plan_shots
 from shorts_studio.stories import find_stories, use_theme
@@ -55,4 +56,5 @@ def real_functions(concepts: Mapping[str, Concept]) -> dict[str, StepFunction]:
         "voice": lambda job: narrate(job, concept_of(job), PRONUNCIATIONS),
         "shot_list": lambda job: plan_shots(job, concept_of(job)),
         "preview": lambda job: make_preview(job, concept_of(job)),
+        "render": lambda job: render_video(job, concept_of(job)),
     }

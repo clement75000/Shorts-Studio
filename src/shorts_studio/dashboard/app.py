@@ -19,6 +19,7 @@ from shorts_studio.concepts import Concept
 from shorts_studio.dashboard.security import OnlyFromDashboard
 from shorts_studio.database import open_database
 from shorts_studio.lessons import APP, FOR, LONGEST_LESSON, check
+from shorts_studio.render import describe_progress
 from shorts_studio.steps import PUBLISH, STEP_BY_NAME, Approval
 from shorts_studio.store import Attempt, NotAllowed, Project, StepStatus, Store
 
@@ -132,16 +133,12 @@ def _view(store: Store, project: Project, built: Collection[str]) -> VideoView:
 
 
 def _progress(data: Path, view: VideoView) -> str:
-    """How far the step that runs now has come, when it works shot by shot."""
-    if not view.current or view.current.name != "preview" or view.current.look != "running":
+    """How far the step that runs now has come, when it makes pictures."""
+    step = view.current
+    if not step or step.name not in ("preview", "render") or step.look != "running":
         return ""
-    number = view.current.attempts[0].number
-    folder = data / "videos" / str(view.project.id) / "preview" / str(number)
-    shots = next(step for step in view.steps if step.name == "shot_list").attempts[0].output
-    started = sum(1 for item in folder.glob("shot-*") if item.is_dir())
-    if not shots or not started:
-        return "Getting ready"
-    return f"Rendering shot {started} of {len(shots['shots'])}"
+    number = step.attempts[0].number
+    return describe_progress(data / "videos" / str(view.project.id) / step.name / str(number))
 
 
 def _chosen_title(attempt: Attempt | None, choice: int | None) -> str:
@@ -266,6 +263,21 @@ def create_app(
         if not output or "video" not in output or not Path(output["video"]).is_file():
             raise LookupError("There is no such video")
         return FileResponse(output["video"], media_type="video/mp4")
+
+    @app.get("/videos/{video}/render/{number}/{shot}")
+    def picture(video: int, number: int, shot: int) -> Response:
+        """One picture from the middle of a shot, at its full size."""
+        with open_store() as store:
+            attempts = store.attempts(video, "render")
+        output = attempts[number - 1].output if 1 <= number <= len(attempts) else None
+        shots = output.get("shots", []) if output else []
+        if not 1 <= shot <= len(shots):
+            raise LookupError("There is no such picture")
+        chosen = shots[shot - 1]
+        path = Path(chosen["folder"]) / f"frame_{(chosen['frames'] + 1) // 2:04}.png"
+        if not path.is_file():
+            raise LookupError("The picture was deleted")
+        return FileResponse(path, media_type="image/png")
 
     @app.post("/videos/{video}/{step}/approve")
     def approve(

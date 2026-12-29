@@ -59,6 +59,9 @@ def worker_thread(
         yield thread
     finally:
         stop.set()
+        # A render can take hours. It stops now, and goes on at the next start.
+        if close := getattr(modules.engine, "stop", None):
+            close()
         if thread.is_alive():
             print("Finishing the current step. Press Ctrl+C again to stop at once.")
             thread.join()

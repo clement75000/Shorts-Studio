@@ -82,8 +82,12 @@ class Engine3D(Protocol):
     def render(self, shot: Shot, folder: Path, percent: int = 100) -> list[Path]:
         """Renders the frames missing from the folder, and returns all of them in order.
 
-        `percent` makes smaller pictures for previews.
+        `percent` makes smaller pictures for previews. Raises Paused if the app is closing.
         """
+
+
+class Paused(Exception):
+    """The app is closing. The step waits, and goes on at the next start."""
 
 
 class YouTube(Protocol):
