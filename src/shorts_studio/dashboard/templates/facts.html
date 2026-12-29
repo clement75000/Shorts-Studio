@@ -1,11 +1,4 @@
-{% macro show_facts(facts) %}
-<ol class="facts">
-  {% for claim in facts.claims %}
-  <li>
-    <p class="claim"><span class="label {{ claim.label }}">{{ claim.label|capitalize }}</span> {{ claim.text }}</p>
-    {% if claim.wording %}<p>The video must say: “{{ claim.wording }}”.</p>{% endif %}
-    {% if claim.note %}<p>{{ claim.note }}</p>{% endif %}
-    {% if claim.reason %}<p class="when">{{ claim.reason }}</p>{% endif %}
+{% macro show_sources(claim) %}
     {% if claim.sources %}
     <ul>
       {% for source in claim.sources %}
@@ -17,7 +10,34 @@
       {% endfor %}
     </ul>
     {% endif %}
+{% endmacro %}
+
+{% macro show_facts(facts, by_hand={}, confirm_form=none) %}
+<ol class="facts">
+  {% for claim in facts.claims %}
+  {% set number = loop.index %}
+  <li>
+    {% if number in by_hand %}
+    <p class="claim"><span class="label confirmed">Confirmed by you</span> {{ claim.text }}</p>
+    <p>You checked it: {{ by_hand[number] }}</p>
+    {% else %}
+    <p class="claim"><span class="label {{ claim.label }}">{{ claim.label|capitalize }}</span> {{ claim.text }}</p>
+    {% endif %}
+    {% if claim.wording %}<p>The video must say: “{{ claim.wording }}”.</p>{% endif %}
+    {% if claim.note %}<p>{{ claim.note }}</p>{% endif %}
+    {% if claim.reason %}<p class="when">{{ claim.reason }}</p>{% endif %}
+    {{ show_sources(claim) }}
     {% if claim.passages_not_found %}<p class="when">Left out because the passage was not in the page: {{ claim.passages_not_found }}.</p>{% endif %}
+    {% if confirm_form and claim.label == "unproven" and number not in by_hand %}
+    <form method="post" action="{{ confirm_form.address }}" class="refuse">
+      <input type="hidden" name="form_token" value="{{ confirm_form.token }}">
+      <input type="hidden" name="attempt" value="{{ confirm_form.attempt }}">
+      <input type="hidden" name="claim" value="{{ number }}">
+      <label for="check-{{ number }}">Did you check it yourself? Say where, such as a book and its page</label>
+      <input id="check-{{ number }}" name="note" required maxlength="500" autocomplete="off">
+      <button>Confirm this fact</button>
+    </form>
+    {% endif %}
   </li>
   {% endfor %}
 </ol>

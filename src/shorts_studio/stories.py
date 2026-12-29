@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from shorts_studio.concepts import Concept, Criterion
+from shorts_studio.schemas import fields, list_of
 from shorts_studio.worker import Job
 
 IDEAS = 5
@@ -62,15 +63,15 @@ def build_prompt(job: Job, concept: Concept) -> str:
 
 
 def schema(scoring: Sequence[Criterion]) -> dict[str, Any]:
-    mark = _object(
+    mark = fields(
         {
             "mark": {"type": "integer", "minimum": 0, "maximum": HIGHEST_MARK},
             "reason": {"type": "string"},
         }
     )
     texts = {name: {"type": "string", "description": text} for name, text in TEXTS.items()}
-    marks = {"marks": _object({criterion.name: mark for criterion in scoring})}
-    return _object({"ideas": {"type": "array", "items": _object(texts | marks)}})
+    marks = {"marks": fields({criterion.name: mark for criterion in scoring})}
+    return fields({"ideas": list_of(fields(texts | marks))})
 
 
 def score(answer: Any, scoring: Sequence[Criterion]) -> list[dict[str, Any]]:
@@ -114,15 +115,6 @@ def _mark(value: Any, criterion: Criterion) -> dict[str, Any]:
         "weight": criterion.weight,
         "mark": mark,
         "reason": reason,
-    }
-
-
-def _object(properties: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "type": "object",
-        "properties": properties,
-        "required": list(properties),
-        "additionalProperties": False,
     }
 
 

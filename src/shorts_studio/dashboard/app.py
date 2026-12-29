@@ -203,6 +203,7 @@ def create_app(
     def video_page(request: Request, video: int) -> Response:
         with open_store() as store:
             view = _view(store, store.project(video), built)
+            by_hand = store.facts_by_hand(video)
             to_approve = None
             if view.current and view.current.look == "needs_approval":
                 to_approve = store.attempt_to_approve(video, view.current.name)
@@ -213,6 +214,7 @@ def create_app(
             "video.html",
             video=view,
             to_approve=to_approve,
+            by_hand=by_hand,
             confirms=bool(view.current)
             and STEP_BY_NAME[view.current.name].approval is Approval.BEFORE,
         )
@@ -239,6 +241,17 @@ def create_app(
             raise NotAllowed("Say what should change, so the next try can be better")
         with open_store() as store:
             store.reject(video, step, attempt, note.strip())
+        return to_video(video)
+
+    @app.post("/videos/{video}/fact_check/confirm")
+    def confirm_fact(
+        video: int,
+        attempt: Annotated[int, Form()],
+        claim: Annotated[int, Form()],
+        note: Annotated[str, Form()] = "",
+    ) -> Response:
+        with open_store() as store:
+            store.confirm_fact(video, attempt, claim, note)
         return to_video(video)
 
     @app.post("/videos/{video}/{step}/retry")

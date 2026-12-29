@@ -78,6 +78,39 @@ def test_facts_are_shown_with_their_sources(store, worker, browser) -> None:
     assert "Unproven" in page
 
 
+def test_owner_confirms_a_fact_by_hand(store, worker, browser) -> None:
+    video = add_demo_video(store)
+    run_until_needed(worker)
+    store.approve(video, "idea", store.attempt_to_approve(video, "idea").id, choice=0)
+    run_until_needed(worker)
+    attempt = store.attempts(video, "fact_check")[-1].id
+    path = f"/videos/{video}/fact_check/confirm"
+    page = browser.get(f"/videos/{video}").text
+    assert page.count("Confirm this fact") == 1  # only for the unproven one
+    good = {"attempt": attempt, "claim": 3, "note": "Smith, page 12"}
+    for wrong in ({"claim": 1}, {"claim": 0}, {"claim": 9}, {"note": " "}, {"attempt": 1}):
+        assert click(browser, path, **(good | wrong)).status_code == 409, wrong
+    assert store.facts_by_hand(video) == {}
+    page = click(browser, path, **good).text
+    assert "Confirmed by you" in page
+    assert "Smith, page 12" in page
+    assert store.facts_by_hand(video) == {3: "Smith, page 12"}
+    store.retry(video, "fact_check")
+    run_until_needed(worker)
+    assert store.facts_by_hand(video) == {}  # a new fact check starts afresh
+
+
+def test_script_is_shown_with_its_proof(store, worker, browser) -> None:
+    video = add_demo_video(store)
+    run_until_needed(worker)
+    store.approve(video, "idea", store.attempt_to_approve(video, "idea").id, choice=0)
+    run_until_needed(worker)
+    page = browser.get(f"/videos/{video}").text
+    assert "Please check: A pretend warning." in page
+    assert "Not a fact</span> It is only a question." in page
+    assert "about 7 seconds" in page
+
+
 def test_step_that_is_not_built_is_not_a_failure(tmp_path, store) -> None:
     add_demo_video(store)
     app = make_app(tmp_path, built=["idea"])
@@ -234,7 +267,7 @@ def actions(app, store, worker) -> list[str]:
     video = add_demo_video(store)
     run_until_needed(worker)
     paths = [route.path for route in app.app.routes if "POST" in getattr(route, "methods", ())]
-    assert len(paths) == 4  # a new button must be covered here too
+    assert len(paths) == 5  # a new button must be covered here too
     return [path.replace("{video}", str(video)).replace("{step}", "idea") for path in paths]
 
 
@@ -248,7 +281,7 @@ def everything(store: Store) -> list:
 )
 def test_forged_requests_are_refused(browser, store, actions, problem) -> None:
     form = {"form_token": token(browser), "attempt": "2", "note": "Forged", "choice": "0"}
-    form |= {"concept": "last_60_seconds", "theme": "Forged"}
+    form |= {"claim": "3", "concept": "last_60_seconds", "theme": "Forged"}
     headers = {"Origin": SITE}
     send = {"data": form}
     match problem:
