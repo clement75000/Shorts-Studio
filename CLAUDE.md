@@ -1,8 +1,8 @@
 # Shorts Studio
 
-App that manages 3D YouTube Shorts end to end: market study → idea → fact check → script → shot list → 3D render → edit → approval → publish → analytics → back to ideas.
+App that manages 3D YouTube Shorts end to end: market study → idea → fact check → script → voice → shot list → preview → 3D render → edit → publishing details → approval → publish → analytics → back to ideas.
 
-First concept: **Last 60 Seconds**, the final minute before a famous historical event. It starts with ancient Rome and a Pompeii episode. Videos are 15 to 35 seconds, 9:16, in a stylized miniature 3D look.
+First concept: **Last 60 Seconds**, the final minute before a famous historical event. It starts with ancient Rome and a Pompeii episode. Videos are 15 to 35 seconds, 9:16, in a stylized miniature 3D look, in English first.
 
 Read `docs/technical-plan.md` before designing or building anything. It holds the design, the build order and the open questions. If a change departs from it, update it in the same pull request.
 
@@ -13,24 +13,32 @@ Planning. There is no app code yet, so there are no install, run or test command
 ## Architecture rules
 
 - Python app, Blender for 3D, small web dashboard.
-- One shared pipeline. A concept is a plug-in with its own prompts, 3D kit, video template and scoring rules. The pipeline never contains concept-specific code.
+- The app runs natively on Windows 11. Give commands for PowerShell.
+- One shared pipeline. A concept is a plug-in with its own prompts, 3D kit, video template and scoring rules, and its `concept.toml` declares the steps it uses. The pipeline never contains concept-specific code.
 - Claude, voice, 3D engine and YouTube each sit behind a replaceable module. Only that module's adapter may call the outside tool.
-- Claude runs through `claude -p` on the owner's plan. Never use a paid API key, and never pass `--bare`, which ignores the plan login.
-- Every step saves its result and can be retried on its own.
-- Rendering runs on the owner's computer or a rented GPU, never in a cloud thread.
+- Claude runs through `claude -p` on the owner's plan. Never use a paid API key, and never pass `--bare`, which ignores the plan login. Start it with an allowlisted environment and its own settings folder, as section 6 of the plan describes. Never claim the app prevents all paid usage: usage credits are an account setting it cannot control.
+- Every step saves its result and can be retried on its own. An interrupted upload becomes `unknown`: check the channel for the video before allowing a retry.
+- The voice comes before the shot list, because it sets the shot lengths. The owner approves a low-resolution preview before the full render.
+- Voice: edge-tts for drafts only, Azure AI Speech on the free F0 tier for published videos. The code refuses a full render or a publication with a draft voice. Cache audio and count characters per month.
+- Keep all text in per-language files, never inside Blender scenes.
+- Every dashboard action is a `POST` protected against requests from other websites (CSRF).
+- Rendering runs on the owner's computer or a rented GPU, never in a cloud thread. Default to EEVEE, 1080 × 1920, 24 fps; Cycles is optional.
+- The graphics card has 6 GB of VRAM. Keep scenes to 5 GB at the peak: instanced models, 1K to 2K textures, stylized smoke, short simulations baked once. Run one GPU job at a time, and make renders resumable.
 
 ## Content rules
 
 - At least two reliable, independent sources per factual claim.
+- Every script line links to a claim or is marked "not a fact". Show both, with sources, at script approval.
 - Label legends and disputed facts. Never invent quotes or dates.
 - Imply violence, don't show it.
 - Each video needs a distinct story, not a reworded copy.
+- Every video description says that the voice is synthetic. Only a concept without a voice, such as a marble race, leaves it out.
 
 ## Working rules
 
 - Work in small steps. Run the tests before saying something is done, and say plainly what was not tested.
 - One branch and one pull request per feature. Never push straight to `master`.
-- Never commit passwords, tokens or keys.
-- Ask the owner before publishing a video, spending money or deleting data.
-- Tests never call Claude, YouTube or a paid service. They use the fake version of each module.
+- Never commit passwords, tokens or keys. They go in Windows Credential Manager.
+- Ask the owner before publishing a video, spending money or deleting data. This includes moving Azure to a paid tier, renting a GPU and deleting temporary frames.
+- Automated tests never call Claude, edge-tts, Azure, YouTube or any paid service. They use the fake version of each module.
 - The owner is new to development: explain choices in plain words and give exact commands.
