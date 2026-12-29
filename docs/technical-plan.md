@@ -163,7 +163,7 @@ Each part is added by the pull request that first uses it: the prompts with the 
 **Where the people come from**
 
 - The Roman man is built on a MakeHuman body, which is free of rights (CC0). `tools/people/make_body.py` made the small file in the kit. His skin, hair and clothes are code.
-- The soldier is a model by Andy Woodhead, CC BY 4.0. His name must be in the description of every video that shows him; the publishing details step will add it. The file is about 44 MB and the repository is public, so it stays in `assets/`, which Git ignores.
+- The soldier is a model by Andy Woodhead, CC BY 4.0. His name must be in the description of every video that shows him; the publishing details step adds it. The file is about 44 MB and the repository is public, so it stays in `assets/`, which Git ignores.
 - `actors.py` moves both with the same poses, and `cloth.py` works out the toga again for each picture. It is not a simulation.
 
 **The kit** is mostly code, not Blender files: places and things are built from simple shapes when a shot is rendered, so they stay small and can be reviewed in a pull request. `moves.py` holds the movements as plain numbers and is tested without Blender. `src/shorts_studio/blender/shapes.py` has the modelling tools that all kits share, and `stage.py` builds one shot: it places the cast, then tries camera positions from the front to the back and keeps the best view that no wall or curtain hides. Someone who is hidden from the front turns a little toward the camera. Movements carry on from shot to shot: who knelt stays down, and an open curtain stays open.
@@ -316,6 +316,8 @@ Omni answered on the F0 tier, although Azure's price page lists only "Neural" fo
 - Every description includes a synthetic voice disclosure, for example: "The narration uses a synthetic voice." The app adds it, and publishing is refused without it. Only a concept without a voice step leaves it out.
 - YouTube's altered-content label is a separate setting, `containsSyntheticMedia`. YouTube asks for it on realistic altered or generated content and exempts clearly unrealistic animation. The app proposes an answer with its reason; the owner confirms it at the final approval.
 - Titles are limited to 100 characters and descriptions to 5,000. The app checks both. Facts in them must link to claims, like script lines.
+- Claude writes the title, a few sentences and the hashtags, and a second question to Claude looks for anything the facts do not prove. The app then adds the sources, the synthetic voice sentence, and the credit of each 3D model that the video shows, from `kit.toml`. The final approval refuses a description without them.
+- For the realistic style, the app proposes "yes" for the altered-content label. YouTube asks for it on realistic scenes that did not happen as shown, and its help page does not say how realistic 3D animation counts (read on 29 December 2026). `for_children` in `concept.toml` answers the audience question; it is "no" unless a concept says otherwise.
 
 ## 7. Fact checking
 
