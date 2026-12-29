@@ -259,6 +259,53 @@ def test_worker_runs_beside_the_dashboard(store, tmp_path) -> None:
     assert not thread.is_alive()
 
 
+# --- Lessons ---
+
+
+def test_owner_reads_corrects_and_deletes_lessons(store, browser) -> None:
+    assert "No lessons yet" in browser.get("/lessons").text
+    answer = click(
+        browser,
+        "/lessons",
+        concept="last_60_seconds",
+        step="script",
+        text=" Keep it  <b>short</b>",
+    )
+    assert "Keep it &lt;b&gt;short&lt;/b&gt;" in answer.text
+    assert "Added by you" in answer.text
+    [lesson] = store.lessons()
+    click(browser, f"/lessons/{lesson.id}/change", text="Keep it very short")
+    assert [lesson.text for lesson in store.lessons()] == ["Keep it very short"]
+    click(browser, f"/lessons/{lesson.id}/delete")
+    assert store.lessons() == []
+    assert click(browser, f"/lessons/{lesson.id}/delete").status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("step", "text"), [("script", " "), ("script", "x" * 301), ("app", "x"), ("publish", "x")]
+)
+def test_wrong_lessons_are_refused(store, browser, step, text) -> None:
+    answer = click(browser, "/lessons", concept="last_60_seconds", step=step, text=text)
+    assert answer.status_code == 409
+    assert store.lessons() == []
+
+
+def test_lessons_of_a_missing_concept_are_still_shown(store, browser) -> None:
+    store.add_lesson("old_concept", "app", "Make people walk naturally")
+    text = browser.get("/lessons").text
+    assert "Make people walk naturally" in text
+    assert "wait for a new version of the app" in text
+
+
+def test_a_remark_can_come_with_an_approval(store, worker, browser) -> None:
+    video = add_demo_video(store)
+    run_until_needed(worker)
+    attempt = store.attempts(video, "idea")[-1].id
+    click(browser, f"/videos/{video}/idea/approve", attempt=attempt, choice=0, note=" Shorter ")
+    assert [note.text for note in store.notes_to_learn()] == ["Shorter"]
+    assert "1 of your notes is still to be read" in browser.get("/lessons").text
+
+
 # --- Requests from other websites ---
 
 
@@ -267,13 +314,18 @@ def actions(app, store, worker) -> list[str]:
     """Every address that changes something, for a video that waits for approval."""
     video = add_demo_video(store)
     run_until_needed(worker)
+    store.add_lesson("last_60_seconds", "script", "Keep the ending for the end")
     paths = [route.path for route in app.app.routes if "POST" in getattr(route, "methods", ())]
-    assert len(paths) == 5  # a new button must be covered here too
-    return [path.replace("{video}", str(video)).replace("{step}", "idea") for path in paths]
+    assert len(paths) == 8  # a new button must be covered here too
+    known = {"{video}": str(video), "{step}": "idea", "{lesson}": "1"}
+    for name, value in known.items():
+        paths = [path.replace(name, value) for path in paths]
+    return paths
 
 
 def everything(store: Store) -> list:
-    return [(p, store.steps(p.id), store.attempts(p.id, "idea")) for p in store.projects()]
+    videos = [(p, store.steps(p.id), store.attempts(p.id, "idea")) for p in store.projects()]
+    return videos + store.lessons()
 
 
 @pytest.mark.parametrize(
@@ -282,6 +334,7 @@ def everything(store: Store) -> list:
 )
 def test_forged_requests_are_refused(browser, store, actions, problem) -> None:
     form = {"form_token": token(browser), "attempt": "2", "note": "Forged", "choice": "0"}
+    form |= {"step": "script", "text": "Forged"}
     form |= {"claim": "3", "concept": "last_60_seconds", "theme": "Forged"}
     headers = {"Origin": SITE}
     send = {"data": form}
@@ -322,7 +375,8 @@ def test_other_methods_are_refused(browser: TestClient, method: str) -> None:
 def test_opening_a_page_changes_nothing(browser, store, actions) -> None:
     before = everything(store)
     for path in actions:
-        assert browser.get(path).status_code in (404, 405), path
+        if path != "/lessons":  # this address is also a page
+            assert browser.get(path).status_code in (404, 405), path
     assert everything(store) == before
 
 

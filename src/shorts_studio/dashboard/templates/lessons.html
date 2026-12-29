@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Lessons - Shorts Studio{% endblock %}
+{% block page %}
+<div class="heading">
+  <h1>Lessons</h1>
+  <p>What the app learned from your notes. Claude gets them for every later video.</p>
+</div>
+{% if waiting %}<p>{{ waiting }} of your notes {{ "is" if waiting == 1 else "are" }} still to be read. Claude does it before its next step.</p>{% endif %}
+{% for id, name in names.items() %}
+<section class="panel">
+  <h2>{{ name }}</h2>
+  {% for step, title in groups.items() %}
+  {% set mine = lessons|selectattr("concept", "equalto", id)|selectattr("step", "equalto", step)|list %}
+  {% if mine %}
+  <h3>{{ title }}</h3>
+  {% if step == "app" %}<p class="when">Claude cannot fix these. They wait for a new version of the app.</p>{% endif %}
+  <ul class="lessons">
+    {% for lesson in mine %}
+    <li>
+      <form method="post" action="/lessons/{{ lesson.id }}/change">
+        <input type="hidden" name="form_token" value="{{ form_token }}">
+        <textarea name="text" rows="2" required maxlength="{{ longest }}" aria-label="Lesson">{{ lesson.text }}</textarea>
+        <button>Save</button>
+      </form>
+      <form method="post" action="/lessons/{{ lesson.id }}/delete">
+        <input type="hidden" name="form_token" value="{{ form_token }}">
+        <button>Delete</button>
+      </form>
+      <p class="when">{% if lesson.note %}From your note on “{{ lesson.title }}”: {{ lesson.note }}{% else %}Added by you{% endif %}</p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endfor %}
+  {% if not lessons|selectattr("concept", "equalto", id)|list %}
+  <p>No lessons yet. Say what should change when you approve or refuse a result, or add a lesson here.</p>
+  {% endif %}
+  {% if id in concepts %}
+  <form method="post" action="/lessons" class="new-lesson">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="concept" value="{{ id }}">
+    <label for="step-{{ id }}">For</label>
+    <select id="step-{{ id }}" name="step">
+      {% for step, title in groups.items() if step != "app" %}<option value="{{ step }}">{{ title }}</option>{% endfor %}
+    </select>
+    <label for="text-{{ id }}">New lesson</label>
+    <input id="text-{{ id }}" name="text" required maxlength="{{ longest }}" autocomplete="off">
+    <button>Add</button>
+  </form>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

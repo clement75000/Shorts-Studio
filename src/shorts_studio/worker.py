@@ -8,10 +8,11 @@ import traceback
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from shorts_studio.lessons import learn
 from shorts_studio.modules import Modules, NothingUploaded, PlanLimit
 from shorts_studio.steps import PUBLISH, STEP_BY_NAME
 from shorts_studio.store import Project, Store
@@ -31,6 +32,7 @@ class Job:
     confirmed_by_owner: Mapping[int, str]  # facts checked by hand, with the owner's notes
     history: list[Any]  # what this step made before, oldest first
     other_titles: list[str]  # the stories of the other videos
+    lessons: list[str]  # what the owner's notes on other videos taught for this step
     feedback: str | None  # why the owner refused the previous result, if they did
     folder: Path  # for this attempt's files only
     modules: Modules
@@ -42,22 +44,31 @@ StepFunction = Callable[[Job], Any]
 
 # The preview shows the shots, so what the owner says about it is for the shot list.
 FEEDBACK_FROM = {"shot_list": "preview"}
+LEARNING = "lessons"
 
 
 class Worker:
     def __init__(
-        self, store: Store, functions: Mapping[str, StepFunction], modules: Modules, data: Path
+        self,
+        store: Store,
+        functions: Mapping[str, StepFunction],
+        modules: Modules,
+        data: Path,
+        learns: bool = False,
     ):
+        """`learns` lets Claude turn the owner's notes into lessons for later videos."""
         self._store = store
         self._functions = functions
         self._modules = modules
         self._data = data
+        self._learns = learns
         self._paused: dict[str, datetime] = {}  # steps that wait for the Claude plan
 
     def run_next(self) -> bool:
         """Runs the next step that is ready. Returns False if there is nothing to do."""
         now = datetime.now(UTC)
         self._paused = {step: until for step, until in self._paused.items() if until > now}
+        self._learn()
         # A step that is not built yet simply waits for a newer version of the app.
         not_built = STEP_BY_NAME.keys() - self._functions.keys()
         ready = self._store.next_job(skip=not_built | self._paused.keys())
@@ -69,6 +80,10 @@ class Worker:
         by_hand = self._store.facts_by_hand(project_id)
         if by_hand and step != "fact_check":
             input["facts_confirmed_by_owner"] = by_hand
+        project = self._store.project(project_id)
+        lessons = [lesson.text for lesson in self._store.lessons(project.concept, step)]
+        if lessons:
+            input["lessons"] = lessons
         if step == PUBLISH:
             # Saved before the upload, so that an interrupted upload can be found on the channel.
             input["code"] = f"SS-{secrets.token_hex(4)}"
@@ -81,7 +96,6 @@ class Worker:
         try:
             folder.mkdir(parents=True, exist_ok=True)
             results = {name: attempt.output for name, attempt in used.items()}
-            project = self._store.project(project_id)
             job = Job(
                 project=project,
                 step=step,
@@ -91,6 +105,7 @@ class Worker:
                 confirmed_by_owner=by_hand,
                 history=[a.output for a in earlier if a.output is not None],
                 other_titles=self._store.chosen_titles(except_project=project_id),
+                lessons=lessons,
                 feedback=feedback,
                 folder=folder,
                 modules=self._modules,
@@ -107,6 +122,19 @@ class Worker:
         except Exception as error:
             self._record_error(attempt_id, step, folder, error)
         return True
+
+    def _learn(self) -> None:
+        """Reads the owner's new notes. If that fails, the videos go on, and it tries later."""
+        if not self._learns or LEARNING in self._paused:
+            return
+        try:
+            learn(self._store, self._modules.claude)
+        except PlanLimit as limit:
+            self._paused[LEARNING] = limit.until
+            log.warning("Lessons wait: %s", limit)
+        except Exception as error:
+            self._paused[LEARNING] = datetime.now(UTC) + timedelta(minutes=30)
+            log.warning("Lessons wait 30 minutes: %s", error)
 
     def _record_error(self, attempt_id: int, step: str, folder: Path, error: Exception) -> None:
         message = str(error) or type(error).__name__

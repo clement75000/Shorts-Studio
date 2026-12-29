@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from shorts_studio.concepts import Concept, Criterion
+from shorts_studio.lessons import for_prompt
 from shorts_studio.schemas import fields, list_of
 from shorts_studio.worker import Job
 
@@ -57,6 +58,7 @@ def build_prompt(job: Job, concept: Concept) -> str:
     suggested = [idea["title"] for output in job.history for idea in output["ideas"]]
     if suggested:
         parts.append("Ideas already suggested to the owner:\n" + _list(suggested))
+    parts.append(for_prompt(job.lessons))
     if job.feedback:
         parts.append(f"The owner refused the last ideas and asked for:\n{job.feedback}")
     return "\n".join(parts)

@@ -41,7 +41,7 @@ def hide_closed_connections(record: logging.LogRecord) -> bool:
 
 @contextmanager
 def worker_thread(
-    data: Path, functions: Mapping[str, StepFunction], modules: Modules
+    data: Path, functions: Mapping[str, StepFunction], modules: Modules, learns: bool = False
 ) -> Iterator[threading.Thread]:
     """Runs the worker beside the dashboard, and lets it finish its step at the end."""
     stop = threading.Event()
@@ -49,7 +49,7 @@ def worker_thread(
     def work() -> None:
         try:
             with closing(open_database(data / "studio.db")) as connection:
-                Worker(Store(connection), functions, modules, data).run(stop)
+                Worker(Store(connection), functions, modules, data, learns).run(stop)
         except Exception:
             log.exception("The worker stopped. Restart the app")
 
@@ -113,7 +113,7 @@ def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -
             functions = real_functions(concepts)
             with (
                 only_worker(DATA),
-                worker_thread(DATA, functions, real_modules(DATA)) as worker,
+                worker_thread(DATA, functions, real_modules(DATA), learns=True) as worker,
             ):
                 _serve(DATA, port, worker, open_browser, use_demo, functions)
     except AlreadyRunning as error:

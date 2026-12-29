@@ -11,6 +11,7 @@ from typing import Any
 
 from shorts_studio.concepts import Concept
 from shorts_studio.kit import Kit
+from shorts_studio.lessons import for_prompt
 from shorts_studio.modules import FRAMES_PER_SECOND
 from shorts_studio.schemas import TEXT, fields, list_of, one_of
 from shorts_studio.worker import Job
@@ -149,6 +150,7 @@ def _prompt(job: Job, concept: Concept, lines) -> str:
         f"The voice ends at {job.results['voice']['seconds']:.1f} s.",
         "",
     ]
+    parts.append(for_prompt(job.lessons))
     if job.feedback:
         if job.history:
             before = {name: job.history[-1][name] for name in ("cast", "shots")}

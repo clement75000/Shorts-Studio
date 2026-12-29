@@ -92,6 +92,13 @@ def test_refusal_brings_different_ideas(studio: Studio) -> None:
     assert "already suggested to the owner:\n- Pompeii" in studio.prompts[-1]
 
 
+def test_lessons_reach_claude(studio: Studio) -> None:
+    video = studio.new("ancient Rome")
+    studio.store.add_lesson(studio.store.project(video).concept, "idea", "Prefer few people")
+    studio.suggest(video, answer("Pompeii"))
+    assert "- Prefer few people" in studio.prompts[-1]
+
+
 def test_stories_of_other_videos_are_avoided(studio: Studio) -> None:
     first = studio.new("ancient Rome")
     studio.suggest(first, answer("Pompeii"))

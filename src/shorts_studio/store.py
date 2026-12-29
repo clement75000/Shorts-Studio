@@ -54,6 +54,31 @@ class Attempt:
     finished_at: str | None
 
 
+@dataclass(frozen=True)
+class Note:
+    """What the owner wrote when they approved or refused a result."""
+
+    approval_id: int
+    project_id: int
+    concept: str
+    title: str
+    step: str
+    approved: bool
+    text: str
+
+
+@dataclass(frozen=True)
+class Lesson:
+    """Something to do better in later videos of a concept."""
+
+    id: int
+    concept: str
+    step: str
+    text: str
+    note: str | None  # the owner's note that it comes from, if any
+    title: str | None  # the video of that note
+
+
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="milliseconds")
 
@@ -273,6 +298,61 @@ class Store:
             (_now()[:7],),
         )
         return {row["service"]: row["total"] for row in rows}
+
+    # --- Lessons ---
+
+    def lessons(self, concept: str | None = None, step: str | None = None) -> list[Lesson]:
+        """The lessons of a concept and a step, or all of them, oldest first."""
+        rows = self._db.execute(
+            "SELECT l.id, l.concept, l.step, l.text, a.note, p.title FROM lessons l"
+            " LEFT JOIN approvals a ON a.id = l.approval_id"
+            " LEFT JOIN projects p ON p.id = a.project_id"
+            " WHERE (:concept IS NULL OR l.concept = :concept)"
+            " AND (:step IS NULL OR l.step = :step) ORDER BY l.id",
+            {"concept": concept, "step": step},
+        )
+        return [Lesson(**row) for row in rows]
+
+    def notes_to_learn(self) -> list[Note]:
+        """The owner's notes that did not become lessons yet, oldest first."""
+        rows = self._db.execute(
+            "SELECT a.id AS approval_id, a.project_id, p.concept, p.title, a.step, a.approved,"
+            " a.note AS text FROM approvals a JOIN projects p ON p.id = a.project_id"
+            " WHERE NOT a.learned AND trim(a.note) != '' ORDER BY a.id"
+        )
+        return [Note(**(dict(row) | {"approved": bool(row["approved"])})) for row in rows]
+
+    def save_lessons(self, note: Note, lessons: Sequence[tuple[str, str]]) -> None:
+        """Keeps what a note teaches, as (step, text), and never reads that note again."""
+        with transaction(self._db):
+            changed = self._db.execute(
+                "UPDATE approvals SET learned = 1 WHERE id = ? AND NOT learned", (note.approval_id,)
+            ).rowcount
+            if changed:
+                for step, text in lessons:
+                    self._add_lesson(note.concept, step, text, note.approval_id)
+
+    def add_lesson(self, concept: str, step: str, text: str) -> None:
+        with transaction(self._db):
+            self._add_lesson(concept, step, text, None)
+
+    def change_lesson(self, lesson_id: int, text: str) -> None:
+        self._one_lesson("UPDATE lessons SET text = :text WHERE id = :id", lesson_id, text)
+
+    def delete_lesson(self, lesson_id: int) -> None:
+        self._one_lesson("DELETE FROM lessons WHERE id = :id", lesson_id)
+
+    def _one_lesson(self, change: str, lesson_id: int, text: str = "") -> None:
+        with transaction(self._db):
+            if not self._db.execute(change, {"id": lesson_id, "text": text}).rowcount:
+                raise LookupError(f"There is no lesson {lesson_id}")
+
+    def _add_lesson(self, concept: str, step: str, text: str, approval_id: int | None) -> None:
+        self._db.execute(
+            "INSERT INTO lessons (concept, step, text, approval_id, created_at)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (concept, step, text, approval_id, _now()),
+        )
 
     # --- Decisions ---
 
