@@ -24,6 +24,11 @@ REQUIRED_STEPS = (
     "final_approval",
     "publish",
 )
+# The Claude steps that read a prompt, and the $names that the prompt may use.
+PROMPTS = {
+    "idea": ("theme", "shortest", "longest"),
+    "fact_check": ("title", "story", "opening", "end_point", "caution"),
+}
 LONGEST_SHORT = 180  # seconds; YouTube treats longer videos as normal ones
 
 
@@ -95,7 +100,9 @@ def load_concept(folder: Path) -> Concept:
         size.fail("a Short is taller than it is wide")
     if concept.width % 2 or concept.height % 2:
         size.fail("width and height must be even numbers, or the video cannot be encoded")
-    concept.prompt("idea", theme="", shortest=0, longest=0)  # finds mistakes early
+    for step, names in PROMPTS.items():
+        if step in concept.steps:
+            concept.prompt(step, **dict.fromkeys(names, ""))  # finds mistakes early
     return concept
 
 

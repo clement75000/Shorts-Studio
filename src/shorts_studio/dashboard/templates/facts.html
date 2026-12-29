@@ -1,0 +1,33 @@
+{% macro show_facts(facts) %}
+<ol class="facts">
+  {% for claim in facts.claims %}
+  <li>
+    <p class="claim"><span class="label {{ claim.label }}">{{ claim.label|capitalize }}</span> {{ claim.text }}</p>
+    {% if claim.wording %}<p>The video must say: “{{ claim.wording }}”.</p>{% endif %}
+    {% if claim.note %}<p>{{ claim.note }}</p>{% endif %}
+    {% if claim.reason %}<p class="when">{{ claim.reason }}</p>{% endif %}
+    {% if claim.sources %}
+    <ul>
+      {% for source in claim.sources %}
+      <li>
+        {{ "Supports it" if source.verdict == "supports" else "Contradicts it" }}:
+        <a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.title }}</a>, {{ source.publisher }}
+        <q>{{ source.passage }}</q>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if claim.passages_not_found %}<p class="when">Left out because the passage was not in the page: {{ claim.passages_not_found }}.</p>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% if facts.unopened %}
+<p>These pages could not be opened by the app, so they were not counted:</p>
+<ul>
+  {% for page in facts.unopened %}
+  <li><a href="{{ page.url }}" target="_blank" rel="noopener noreferrer">{{ page.title }}</a>, {{ page.publisher }}: {{ page.problem }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+<p class="when">Pages read on {{ facts.read_on }}. Each passage was found word for word in its page.</p>
+{% endmacro %}

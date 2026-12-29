@@ -102,9 +102,10 @@ def test_result_that_cannot_be_saved_is_an_error(store, video, tmp_path) -> None
     assert store.step(video, "idea").state == "failed"
 
 
-def test_step_that_is_not_built_yet_says_so(store, video, tmp_path) -> None:
-    Worker(store, {}, fake_modules(), tmp_path).run_next()
-    assert "not built yet" in store.attempts(video, "idea")[-1].error
+def test_step_that_is_not_built_yet_waits_for_a_newer_app(store, video, tmp_path) -> None:
+    assert not Worker(store, {}, fake_modules(), tmp_path).run_next()
+    assert store.attempts(video, "idea") == []
+    assert make_worker(store, tmp_path).run_next()
 
 
 def test_refusal_is_passed_to_the_next_try(store, video, tmp_path) -> None:

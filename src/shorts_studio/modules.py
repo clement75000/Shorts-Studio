@@ -88,6 +88,11 @@ class YouTube(Protocol):
         """Reads the video's views and other results."""
 
 
+class Pages(Protocol):
+    def read(self, url: str) -> str:
+        """Gives the text of a public web page. Raises PageError if it cannot be read."""
+
+
 class NothingUploaded(Exception):
     """The upload failed before anything reached YouTube, so trying again is safe."""
 
@@ -98,3 +103,4 @@ class Modules:
     voice: Voice
     engine: Engine3D
     youtube: YouTube
+    pages: Pages

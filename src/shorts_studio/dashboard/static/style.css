@@ -83,6 +83,18 @@ pre { margin: 0; padding: 0.9rem; max-height: 22rem; overflow: auto; background:
 .ideas details ul { margin: 0.5rem 0 0; padding-left: 1.25rem; max-width: 70ch; }
 .ideas button { justify-self: start; }
 
+/* Checked facts */
+.facts { margin: 0; padding: 0; list-style: none; }
+.facts > li { display: grid; gap: 0.4rem; padding: 0.9rem 0; border-top: 1px solid var(--empty); }
+.claim { font-weight: 600; }
+.label { display: inline-block; padding: 0 0.5rem; border-radius: 4px; margin-right: 0.25rem; color: light-dark(#fff, #1d2140); }
+.label.confirmed { background: var(--done); }
+.label:is(.disputed, .legend) { background: var(--you); color: #1d2140; }
+.label:is(.rejected, .unproven) { background: var(--bad); }
+article ul { margin: 0; padding-left: 1.25rem; max-width: 75ch; }
+article li li { margin-bottom: 0.5rem; }
+q { display: block; color: var(--soft); }
+
 /* Steps */
 .list-title { margin-bottom: 0.5rem; }
 .steps { list-style: none; margin: 0; padding: 0; background: var(--sheet); }

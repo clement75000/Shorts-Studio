@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from shorts_studio.modules import Modules, Shot, Speech, Word
+from shorts_studio.pages import PageError
 
 SECONDS_PER_WORD = 0.4
 SAMPLES_PER_SECOND = 24_000
@@ -96,8 +97,20 @@ class FakeYouTube:
         return {"views": 0} if youtube_id in self.videos else {}
 
 
+class FakePages:
+    """Gives prepared pages. Any other address cannot be opened."""
+
+    def __init__(self) -> None:
+        self.texts: dict[str, str] = {}
+
+    def read(self, url: str) -> str:
+        if url not in self.texts:
+            raise PageError("this pretend page does not exist")
+        return self.texts[url]
+
+
 def fake_modules(answers: Sequence[Any] = ()) -> Modules:
-    return Modules(FakeClaude(answers), FakeVoice(), FakeEngine3D(), FakeYouTube())
+    return Modules(FakeClaude(answers), FakeVoice(), FakeEngine3D(), FakeYouTube(), FakePages())
 
 
 def _plain_png(width: int, height: int, color: bytes) -> bytes:

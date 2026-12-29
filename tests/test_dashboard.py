@@ -67,6 +67,26 @@ def run_until_needed(worker: Worker) -> None:
 # --- Pages and buttons ---
 
 
+def test_facts_are_shown_with_their_sources(store, worker, browser) -> None:
+    video = add_demo_video(store)
+    run_until_needed(worker)
+    store.approve(video, "idea", store.attempt_to_approve(video, "idea").id, choice=0)
+    run_until_needed(worker)
+    page = browser.get(f"/videos/{video}").text
+    assert "The video must say: “according to legend”" in page
+    assert 'href="https://example.com/" target="_blank" rel="noopener noreferrer"' in page
+    assert "Unproven" in page
+
+
+def test_step_that_is_not_built_is_not_a_failure(tmp_path, store) -> None:
+    add_demo_video(store)
+    app = make_app(tmp_path, built=["idea"])
+    with TestClient(app, base_url=SITE) as browser:
+        page = browser.get("/videos/1").text
+    assert "Market study: not built yet" in page
+    assert "Run again" not in page
+
+
 def test_every_step_has_a_name() -> None:
     assert list(LABELS) == [step.name for step in STEPS]
 

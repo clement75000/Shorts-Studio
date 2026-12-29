@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "track.html" import track %}
+{% from "facts.html" import show_facts %}
 {% block title %}{{ video.project.title }} – Shorts Studio{% endblock %}
 {% block page %}
 {% set current = video.current %}
@@ -69,6 +70,11 @@
     {% endif %}
   </div>
 </section>
+{% elif current.look == "not_built" %}
+<section class="panel">
+  <h2>{{ current.label }}: not built yet</h2>
+  <p>This video is saved. It goes on by itself once a new version of the app adds this step.</p>
+</section>
 {% elif current.look == "unknown" %}
 <section class="panel unknown">
   <h2>Is this video already on YouTube?</h2>
@@ -109,12 +115,13 @@
         <h3>Attempt {{ attempt.number }}: {{ attempt.state }}</h3>
         <p class="when">Started {{ attempt.started_at|local_time }}{% if attempt.finished_at %}, ended {{ attempt.finished_at|local_time }}{% endif %}</p>
         {% if attempt.error %}<p class="error">{{ attempt.error }}</p>{% endif %}
-        {% if attempt.output is not none %}<pre tabindex="0">{{ attempt.output|pretty }}</pre>{% endif %}
+        {% if step.name == "fact_check" and attempt.output is not none %}{{ show_facts(attempt.output) }}
+        {% elif attempt.output is not none %}<pre tabindex="0">{{ attempt.output|pretty }}</pre>{% endif %}
       </article>
       {% else %}
       <p class="when">This step has not run yet.</p>
       {% endfor %}
-      {% if step.can_retry and not (step.is_current and step.look in ("failed", "refused")) %}
+      {% if step.can_retry and step.look != "not_built" and not (step.is_current and step.look in ("failed", "refused")) %}
       <form method="post" action="{{ address }}/{{ step.name }}/retry">
         <input type="hidden" name="form_token" value="{{ form_token }}">
         <button>Run again</button>
