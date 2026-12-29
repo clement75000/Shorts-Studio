@@ -6,30 +6,48 @@ nothing is kept: the files go in a temporary folder.
 
 import json
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import closing
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 from shorts_studio.database import open_database
-from shorts_studio.fakes import FakeYouTube, fake_modules
-from shorts_studio.modules import Shot
-from shorts_studio.steps import STEP_BY_NAME, STEPS, Approval
+from shorts_studio.fakes import FakeEngine3D, FakeVoice, FakeYouTube
+from shorts_studio.modules import Modules, Shot
+from shorts_studio.steps import STEPS
 from shorts_studio.store import NotAllowed, Store
 from shorts_studio.worker import Job, StepFunction, Worker
 
-ANSWERS = (
-    {"topics": ["Demo topic"]},
-    {"ideas": [{"title": "Demo idea", "score": 7}]},
-    {"claims": []},
-    {"lines": [{"text": "This is a demo", "not_a_fact": True}]},
-    {"title": "Demo video", "description": "The narration uses a synthetic voice."},
-)
+ANSWERS = {
+    "market_study": {"topics": ["Demo topic"]},
+    "idea": {"ideas": [{"title": "Demo idea", "score": 7}]},
+    "fact_check": {"claims": []},
+    "script": {"lines": [{"text": "This is a demo", "not_a_fact": True}]},
+    "details": {
+        "title": "Demo video",
+        "description": "The narration uses a synthetic voice.",
+    },
+}
+
+
+class DemoClaude:
+    """Gives the same answer each time a step is run, so that steps can be retried."""
+
+    def ask(self, prompt: str, schema: dict[str, Any], tools: Sequence[str] = ()) -> Any:
+        return ANSWERS[prompt]
+
+
+def demo_modules() -> Modules:
+    return Modules(DemoClaude(), FakeVoice(), FakeEngine3D(), FakeYouTube())
+
+
+def add_demo_video(store: Store, title: str = "Demo video") -> int:
+    return store.create_project("demo", title, [step.name for step in STEPS])
 
 
 def _ask_claude(job: Job) -> Any:
-    return job.modules.claude.ask(f"Do the step {job.step}", {"type": "object"})
+    return job.modules.claude.ask(job.step, {"type": "object"})
 
 
 def _voice(job: Job) -> Any:
@@ -94,13 +112,13 @@ FUNCTIONS: dict[str, StepFunction] = {
 
 def run_demo(show: Callable[[str], None] = print) -> FakeYouTube:
     """Runs the demo, and returns the fake channel with the uploaded video."""
-    modules = fake_modules(ANSWERS)
+    modules = demo_modules()
     with tempfile.TemporaryDirectory(prefix="shorts-studio-demo-") as name:
         folder = Path(name)
         with closing(open_database(folder / "studio.db")) as connection:
             store = Store(connection)
             worker = Worker(store, FUNCTIONS, modules, folder)
-            video = store.create_project("demo", "Demo video", [step.name for step in STEPS])
+            video = add_demo_video(store)
             show("Demo with fake tools. Nothing is sent to Claude, Azure or YouTube.\n")
             while step := store.current_step(video):
                 if step.state == "needs_approval":
@@ -116,7 +134,4 @@ def run_demo(show: Callable[[str], None] = print) -> FakeYouTube:
 
 
 def _approve(store: Store, video: int, step: str) -> None:
-    looked_at = step
-    if STEP_BY_NAME[step].approval is Approval.BEFORE:
-        looked_at = "final_approval"
-    store.approve(video, step, store.attempts(video, looked_at)[-1].id, "Demo")
+    store.approve(video, step, store.attempt_to_approve(video, step).id, "Demo")

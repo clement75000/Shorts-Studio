@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Shorts Studio{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" href="/static/icon.svg">
+  <script src="/static/refresh.js" defer></script>
+</head>
+<body>
+  <header>
+    <a class="home" href="/">Shorts Studio</a>
+    {% if demo %}<p class="notice">Demo: fake tools and pretend videos. Everything is deleted when you stop the app.</p>{% endif %}
+  </header>
+  <main id="page">
+    {% if demo and not worker_is_on() %}
+    <p class="alarm" role="alert">The worker has stopped, so no step will run. Restart the app; the terminal shows the error.</p>
+    {% endif %}
+    {% block page %}{% endblock %}
+  </main>
+</body>
+</html>

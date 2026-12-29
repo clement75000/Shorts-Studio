@@ -1,0 +1,228 @@
+"""The pages and buttons of the dashboard."""
+
+import json
+from collections.abc import Callable, Iterator
+from contextlib import closing, contextmanager
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import FastAPI, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException
+
+from shorts_studio.dashboard.security import OnlyFromDashboard
+from shorts_studio.database import open_database
+from shorts_studio.demo import add_demo_video
+from shorts_studio.steps import PUBLISH, STEP_BY_NAME, Approval
+from shorts_studio.store import Attempt, NotAllowed, Project, StepStatus, Store
+
+HERE = Path(__file__).parent
+LONGEST_RESULT = 5000  # characters shown on the page
+
+LABELS = {
+    "market_study": "Market study",
+    "idea": "Idea",
+    "fact_check": "Fact check",
+    "script": "Script",
+    "voice": "Voice",
+    "shot_list": "Shot list",
+    "preview": "Preview",
+    "render": "Full render",
+    "edit": "Edit",
+    "details": "Publishing details",
+    "final_approval": "Final approval",
+    "publish": "Publish",
+    "analytics": "Analytics",
+}
+STATES = {
+    "waiting": "Not started",
+    "queued": "Next in line",
+    "running": "Running",
+    "needs_approval": "Needs you",
+    "done": "Done",
+    "failed": "Failed",
+    "refused": "Refused",
+    "unknown": "Check YouTube",
+    "outdated": "Will run again",
+}
+FOR_THE_OWNER = ("needs_approval", "failed", "refused", "unknown")
+
+
+@dataclass(frozen=True)
+class StepView:
+    """A step as the pages show it."""
+
+    name: str
+    look: str  # a key of STATES
+    is_current: bool
+    can_retry: bool
+    refusal: str | None  # why the owner refused the latest result
+    attempts: list[Attempt]
+
+    @property
+    def label(self) -> str:
+        return LABELS[self.name]
+
+    @property
+    def state(self) -> str:
+        return STATES[self.look]
+
+
+@dataclass(frozen=True)
+class VideoView:
+    project: Project
+    steps: list[StepView]
+
+    @property
+    def current(self) -> StepView | None:
+        return next((step for step in self.steps if step.is_current), None)
+
+    @property
+    def needs_owner(self) -> bool:
+        return self.current is not None and self.current.look in FOR_THE_OWNER
+
+    @property
+    def finished_steps(self) -> int:
+        return sum(step.look == "done" for step in self.steps)
+
+
+def _look(status: StepStatus, is_current: bool, refusal: str | None) -> str:
+    if status.out_of_date:
+        return "outdated"
+    if status.state == "failed" and refusal is not None:
+        return "refused"
+    if status.state == "waiting" and is_current:
+        return "queued"
+    return status.state
+
+
+def _view(store: Store, project: Project) -> VideoView:
+    current = store.current_step(project.id)
+    steps = []
+    for status in store.steps(project.id):
+        is_current = status == current
+        refusal = store.last_refusal(project.id, status.name)
+        steps.append(
+            StepView(
+                name=status.name,
+                look=_look(status, is_current, refusal),
+                is_current=is_current,
+                can_retry=store.can_retry(project.id, status.name),
+                refusal=refusal,
+                attempts=store.attempts(project.id, status.name)[::-1],
+            )
+        )
+    return VideoView(project, steps)
+
+
+def _pretty(value: Any) -> str:
+    text = json.dumps(value, indent=2, ensure_ascii=False)
+    if len(text) > LONGEST_RESULT:
+        text = text[:LONGEST_RESULT] + "\n… (the rest is not shown)"
+    return text
+
+
+def _local_time(saved: str) -> str:
+    return datetime.fromisoformat(saved).astimezone().strftime("%d %b %Y, %H:%M:%S")
+
+
+def create_app(
+    database: Path, address: str, worker_is_on: Callable[[], bool], demo: bool = False
+) -> OnlyFromDashboard:
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    pages = Jinja2Templates(directory=HERE / "templates")
+    pages.env.filters |= {"pretty": _pretty, "local_time": _local_time}
+    pages.env.globals |= {"demo": demo, "worker_is_on": worker_is_on}
+
+    @contextmanager
+    def open_store() -> Iterator[Store]:
+        # SQLite connections stay in one thread, so each request opens its own.
+        with closing(open_database(database)) as connection:
+            yield Store(connection)
+
+    def page(request: Request, name: str, status: int = 200, **values: Any) -> HTMLResponse:
+        values["form_token"] = getattr(request.state, "form_token", "")
+        return pages.TemplateResponse(request, name, values, status_code=status)
+
+    def problem(request: Request, status: int, message: str) -> HTMLResponse:
+        video = request.path_params.get("video", "")
+        back = f"/videos/{video}" if status == 409 and video else "/"
+        return page(request, "problem.html", status, message=message, back=back)
+
+    @app.exception_handler(NotAllowed)
+    def not_allowed(request: Request, error: NotAllowed) -> Response:
+        return problem(request, 409, str(error))
+
+    @app.exception_handler(LookupError)
+    def not_found(request: Request, error: LookupError) -> Response:
+        return problem(request, 404, "This video or step does not exist")
+
+    @app.exception_handler(HTTPException)
+    def wrong_address(request: Request, error: HTTPException) -> Response:
+        return problem(request, error.status_code, "This page does not exist")
+
+    def to_video(video: int) -> RedirectResponse:
+        return RedirectResponse(f"/videos/{video}", 303)
+
+    @app.get("/")
+    def videos(request: Request) -> Response:
+        with open_store() as store:
+            views = [_view(store, project) for project in reversed(store.projects())]
+        views.sort(key=lambda view: not view.needs_owner)
+        return page(request, "videos.html", videos=views)
+
+    @app.get("/videos/{video}")
+    def video_page(request: Request, video: int) -> Response:
+        with open_store() as store:
+            view = _view(store, store.project(video))
+            to_approve = None
+            if view.current and view.current.look == "needs_approval":
+                to_approve = store.attempt_to_approve(video, view.current.name)
+            elif view.current and view.current.name == PUBLISH and view.current.look == "failed":
+                to_approve = store.attempt_to_approve(video, PUBLISH)
+        return page(
+            request,
+            "video.html",
+            video=view,
+            to_approve=to_approve,
+            confirms=bool(view.current)
+            and STEP_BY_NAME[view.current.name].approval is Approval.BEFORE,
+        )
+
+    @app.post("/videos/{video}/{step}/approve")
+    def approve(video: int, step: str, attempt: Annotated[int, Form()]) -> Response:
+        with open_store() as store:
+            store.approve(video, step, attempt)
+        return to_video(video)
+
+    @app.post("/videos/{video}/{step}/refuse")
+    def refuse(
+        video: int, step: str, attempt: Annotated[int, Form()], note: Annotated[str, Form()] = ""
+    ) -> Response:
+        if not note.strip():
+            raise NotAllowed("Say what should change, so the next try can be better")
+        with open_store() as store:
+            store.reject(video, step, attempt, note.strip())
+        return to_video(video)
+
+    @app.post("/videos/{video}/{step}/retry")
+    def retry(video: int, step: str) -> Response:
+        with open_store() as store:
+            store.retry(video, step)
+        return to_video(video)
+
+    if demo:
+
+        @app.post("/demo-video")
+        def add_video() -> Response:
+            with open_store() as store:
+                number = len(store.projects()) + 1
+                video = add_demo_video(store, f"Demo video {number}")
+            return to_video(video)
+
+    return OnlyFromDashboard(app, address)

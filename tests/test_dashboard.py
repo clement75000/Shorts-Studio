@@ -1,0 +1,238 @@
+import re
+import time
+from collections.abc import Iterator
+from contextlib import closing
+from pathlib import Path
+
+import pytest
+from starlette.testclient import TestClient
+
+from shorts_studio.dashboard.app import LABELS, create_app
+from shorts_studio.dashboard.run import worker_thread
+from shorts_studio.database import open_database
+from shorts_studio.demo import FUNCTIONS, add_demo_video, demo_modules
+from shorts_studio.steps import STEPS
+from shorts_studio.store import Store
+from shorts_studio.worker import Worker
+
+ADDRESS = "127.0.0.1:8420"
+SITE = f"http://{ADDRESS}"
+
+
+@pytest.fixture
+def store(tmp_path: Path) -> Iterator[Store]:
+    with closing(open_database(tmp_path / "studio.db")) as connection:
+        yield Store(connection)
+
+
+@pytest.fixture
+def worker(store: Store, tmp_path: Path) -> Worker:
+    return Worker(store, FUNCTIONS, demo_modules(), tmp_path)
+
+
+@pytest.fixture
+def app(tmp_path: Path):
+    return create_app(tmp_path / "studio.db", ADDRESS, worker_is_on=lambda: True, demo=True)
+
+
+@pytest.fixture
+def browser(app) -> Iterator[TestClient]:
+    with TestClient(app, base_url=SITE) as client:
+        yield client
+
+
+def token(browser: TestClient) -> str:
+    return re.search(r'name="form_token" value="([^"]+)"', browser.get("/").text)[1]
+
+
+def click(browser: TestClient, path: str, **form):
+    """Sends a form as the owner's browser does."""
+    form["form_token"] = token(browser)
+    return browser.post(path, data=form, headers={"Origin": SITE})
+
+
+def run_until_needed(worker: Worker) -> None:
+    while worker.run_next():
+        pass
+
+
+# --- Pages and buttons ---
+
+
+def test_every_step_has_a_name() -> None:
+    assert list(LABELS) == [step.name for step in STEPS]
+
+
+def test_empty_list_says_what_to_do(tmp_path: Path) -> None:
+    app = create_app(tmp_path / "studio.db", ADDRESS, worker_is_on=lambda: False)
+    with TestClient(app, base_url=SITE) as browser:
+        page = browser.get("/").text
+        assert "No videos yet" in page
+        assert "demo video" not in page.lower()
+        assert click_without_token(browser, "/demo-video").status_code == 403
+
+
+def click_without_token(browser: TestClient, path: str):
+    return browser.post(path, data={}, headers={"Origin": SITE})
+
+
+def test_videos_that_need_the_owner_come_first(store, worker, browser) -> None:
+    add_demo_video(store, "Waiting for the owner")
+    run_until_needed(worker)
+    add_demo_video(store, "Just added")
+    page = browser.get("/").text
+    assert page.index("Waiting for the owner") < page.index("Just added")
+    assert "Idea: needs you" in page
+    assert "Market study: next in line" in page
+
+
+def test_whole_video_can_be_approved_and_published(store, worker, browser) -> None:
+    video = add_demo_video(store)
+    for step in ("idea", "script", "preview", "final_approval", "publish"):
+        run_until_needed(worker)
+        attempt = store.attempt_to_approve(video, step).id
+        answer = click(browser, f"/videos/{video}/{step}/approve", attempt=attempt)
+        assert answer.url.path == f"/videos/{video}"
+        assert answer.status_code == 200
+    run_until_needed(worker)
+    assert "This video is finished" in browser.get(f"/videos/{video}").text
+
+
+def test_refusal_needs_a_reason_and_waits_for_a_retry(store, worker, browser) -> None:
+    video = add_demo_video(store)
+    run_until_needed(worker)
+    attempt = store.attempt_to_approve(video, "idea").id
+    path = f"/videos/{video}/idea"
+    assert click(browser, f"{path}/refuse", attempt=attempt, note=" ").status_code == 409
+    page = click(browser, f"{path}/refuse", attempt=attempt, note="Shorter <please>").text
+    assert "Idea: refused" in page
+    assert "Shorter &lt;please&gt;" in page
+    assert "next in line" in click(browser, f"{path}/retry").text
+
+
+def test_old_page_cannot_approve_a_newer_result(store, worker, browser) -> None:
+    video = add_demo_video(store)
+    run_until_needed(worker)
+    old = store.attempt_to_approve(video, "idea").id
+    store.retry(video, "idea")
+    run_until_needed(worker)
+    answer = click(browser, f"/videos/{video}/idea/approve", attempt=old)
+    assert answer.status_code == 409
+    assert "not the latest version" in answer.text
+
+
+def test_error_and_unknown_upload_are_explained(store, worker, browser) -> None:
+    video = add_demo_video(store)
+    store.fail(store.start(video, "market_study"), "No answer from <Claude>")
+    page = browser.get(f"/videos/{video}").text
+    assert "Market study: failed" in page
+    assert "No answer from &lt;Claude&gt;" in page
+
+    store.retry(video, "market_study")
+    for step in ("idea", "script", "preview", "final_approval", "publish"):
+        run_until_needed(worker)
+        store.approve(video, step, store.attempt_to_approve(video, step).id)
+    store.lose_track(store.start(video, "publish", {"code": "SS-1234"}), "Connection lost")
+    page = browser.get(f"/videos/{video}").text
+    assert "already on YouTube?" in page
+    assert "SS-1234" in page
+
+
+@pytest.mark.parametrize("path", ["/videos/99", "/videos/abc", "/nothing", "/docs"])
+def test_missing_pages(browser: TestClient, path: str) -> None:
+    assert browser.get(path).status_code in (404, 422)
+
+
+def test_stopped_worker_is_announced(tmp_path: Path) -> None:
+    app = create_app(tmp_path / "studio.db", ADDRESS, worker_is_on=lambda: False, demo=True)
+    with TestClient(app, base_url=SITE) as browser:
+        assert "The worker has stopped" in browser.get("/").text
+
+
+def test_worker_runs_beside_the_dashboard(store, tmp_path) -> None:
+    video = add_demo_video(store)
+    with worker_thread(tmp_path, FUNCTIONS, demo_modules()) as thread:
+        deadline = time.monotonic() + 10
+        while store.step(video, "idea").state != "needs_approval":
+            assert time.monotonic() < deadline, "The worker did nothing"
+            time.sleep(0.02)
+    assert not thread.is_alive()
+
+
+# --- Requests from other websites ---
+
+
+@pytest.fixture
+def actions(app, store, worker) -> list[str]:
+    """Every address that changes something, for a video that waits for approval."""
+    video = add_demo_video(store)
+    run_until_needed(worker)
+    paths = [route.path for route in app.app.routes if "POST" in getattr(route, "methods", ())]
+    assert len(paths) == 4  # a new button must be covered here too
+    return [path.replace("{video}", str(video)).replace("{step}", "idea") for path in paths]
+
+
+def everything(store: Store) -> list:
+    return [(p, store.steps(p.id), store.attempts(p.id, "idea")) for p in store.projects()]
+
+
+@pytest.mark.parametrize(
+    "problem",
+    ["other site", "no origin", "hidden origin", "no token", "wrong token", "no cookie", "json"],
+)
+def test_forged_requests_are_refused(browser, store, actions, problem) -> None:
+    form = {"form_token": token(browser), "attempt": "2", "note": "Forged"}
+    headers = {"Origin": SITE}
+    send = {"data": form}
+    match problem:
+        case "other site":
+            headers["Origin"] = "https://example.com"
+        case "no origin":
+            headers = {}
+        case "hidden origin":
+            headers["Origin"] = "null"
+        case "no token":
+            del form["form_token"]
+        case "wrong token":
+            form["form_token"] = "guess"  # noqa: S105 - a wrong token on purpose
+        case "no cookie":
+            browser.cookies.clear()
+        case "json":
+            send = {"json": form}
+    before = everything(store)
+    for path in actions:
+        assert browser.post(path, headers=headers, **send).status_code == 403, path
+    assert everything(store) == before
+
+
+@pytest.mark.parametrize("host", ["evil.example", "localhost:8420", "127.0.0.1:9999"])
+def test_other_names_for_this_computer_are_refused(app, host: str) -> None:
+    with TestClient(app, base_url=f"http://{host}") as browser:
+        answer = browser.get("/")
+        assert answer.status_code == 403
+        assert "form_token" not in answer.text
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE", "PATCH", "OPTIONS"])
+def test_other_methods_are_refused(browser: TestClient, method: str) -> None:
+    assert browser.request(method, "/", headers={"Origin": SITE}).status_code == 403
+
+
+def test_opening_a_page_changes_nothing(browser, store, actions) -> None:
+    before = everything(store)
+    for path in actions:
+        assert browser.get(path).status_code in (404, 405)
+    assert everything(store) == before
+
+
+def test_very_large_form_is_refused(browser: TestClient) -> None:
+    assert click(browser, "/demo-video", note="x" * 200_000).status_code == 403
+
+
+def test_protective_headers(browser: TestClient) -> None:
+    answer = browser.get("/")
+    cookie = answer.headers["set-cookie"]
+    assert "HttpOnly" in cookie
+    assert "SameSite=Strict" in cookie
+    assert "frame-ancestors 'none'" in answer.headers["content-security-policy"]
+    assert "access-control-allow-origin" not in answer.headers
