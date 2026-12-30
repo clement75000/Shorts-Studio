@@ -16,17 +16,18 @@ from shorts_studio import motion
 from shorts_studio.concepts import Concept
 from shorts_studio.lessons import LONGEST_LESSON, check, for_prompt
 from shorts_studio.modules import Shot
-from shorts_studio.paths import SKILLS
 from shorts_studio.render import PREVIEW_PERCENT
 from shorts_studio.schemas import TEXT, fields, list_of, one_of
 from shorts_studio.shots import MOVES
+from shorts_studio.skills import Skill, SkillError
 from shorts_studio.store import NotAllowed
 from shorts_studio.worker import Job
 
 log = logging.getLogger(__name__)
 
-SCORECARD = SKILLS / "art-director" / "references" / "scorecard.md"
-# The same as in the scorecard; a test compares them.
+SKILL = Skill("media", "art-director")
+SCORECARD = "scorecard"
+# The same as in the scorecard; `check_scorecard` compares them.
 CRITERIA = ("hook", "composition", "light", "look", "readability", "continuity")
 MOTION = "motion"  # judged from strips, with the motion-video-design skill
 SCORES = (*CRITERIA, MOTION)
@@ -63,14 +64,24 @@ def can_look(job: Job) -> bool:
     return hasattr(job.modules.claude, "look") and hasattr(job.modules.engine, "stills")
 
 
+def check_scorecard() -> None:
+    """A new version of the skill must still ask for the scores that the app reads."""
+    text = SKILL.page(SCORECARD)
+    found = tuple(re.findall(r"^- \*\*(\w+)\*\*:", text, re.MULTILINE))
+    if found != CRITERIA:
+        raise SkillError(f"The scorecard asks for other scores than the app: {', '.join(found)}")
+    if f"under {PASS_MARK} needs" not in text:
+        raise SkillError(f"The scorecard's pass mark is no longer {PASS_MARK}")
+
+
 def instructions() -> str:
     """What the art director always gets. Changing it means that finished work is judged again."""
     return "\n".join(
         [
             PROMPT.format(lessons=MOST_LESSONS),
-            SCORECARD.read_text(encoding="utf-8"),
+            SKILL.page(SCORECARD),
             "GUIDES FOR THE MOTION SCORE. The style guide wins over them.\n",
-            motion.pages(motion.FOR_REVIEW),
+            motion.SKILL.pages(motion.FOR_REVIEW),
         ]
     )
 

@@ -1,6 +1,5 @@
 """The art director looks at the 3D work. Claude and Blender are always pretend ones."""
 
-import re
 from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
@@ -10,11 +9,8 @@ from starlette.testclient import TestClient
 from test_scene_work import CONCEPT, Artist, Engine, Studio
 
 from shorts_studio.art_direction import (
-    CRITERIA,
     LOOKS,
-    MOST_FIXES,
     PASS_MARK,
-    SCORECARD,
     SCORES,
     _read,
 )
@@ -75,16 +71,6 @@ def used(done) -> str:
     return Path(done.output["scene"]["code"]).read_text(encoding="utf-8")
 
 
-def test_the_scorecard_and_the_code_agree() -> None:
-    text = SCORECARD.read_text(encoding="utf-8")
-    assert tuple(re.findall(r"^- \*\*(\w+)\*\*:", text, re.MULTILINE)) == CRITERIA
-    assert f"| {PASS_MARK} | Good. " in text
-    assert f"under {PASS_MARK} needs" in text
-    assert f"at most {MOST_FIXES}." in text
-    skill = SCORECARD.parents[1] / "SKILL.md"
-    assert f"**{LOOKS} looks**" in skill.read_text(encoding="utf-8")
-
-
 def test_good_pictures_are_approved_at_once(studio: Studio) -> None:
     team = Team(["one"], [answer(4)])
     done = studio.run(team, Camera())
@@ -98,7 +84,7 @@ def test_good_pictures_are_approved_at_once(studio: Studio) -> None:
     names = ["frame_0001.png", "frame_0003.png", "frame_0006.png", "strip.png"]
     assert {f"shot-0{n}/{name}" for n in (1, 2) for name in names} <= set(team.seen[0])
     assert f"shot-02, 0.2 s: {', '.join(f'shot-02/{name}' for name in names)}" in prompt
-    assert "# Cinematography and camera motion" in prompt
+    assert "# Page cinematography" in prompt
     assert "Camera: does not move." in prompt
     assert "Added dust" not in prompt  # it does not know what the artist claims
 

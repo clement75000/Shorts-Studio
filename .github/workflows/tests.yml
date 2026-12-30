@@ -27,5 +27,7 @@ jobs:
           python -m ruff format --check .
       - name: Run the tests
         run: python -m pytest
+      - name: Check that the app can use the latest skills
+        run: shorts-studio skills
       - name: Start the app
         run: shorts-studio --version

@@ -220,8 +220,8 @@ def test_a_cast_member_that_is_never_seen_is_left_out(run):
 def test_claude_knows_how_to_plan_camera_and_cuts(run):
     run(PLAN)
     prompt = run.claude.prompts[0]
-    assert "# Cinematography and camera motion" in prompt
-    assert "# Editing, transitions and pacing" in prompt
+    assert "# Page cinematography" in prompt
+    assert "# Page video-editing" in prompt
     assert prompt.index("Rules:") < prompt.index("HOW TO PLAN CAMERA AND CUTS")
     assert "HOW PICTURES TELL A STORY" in prompt
 

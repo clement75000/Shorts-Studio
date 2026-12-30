@@ -1,13 +1,12 @@
 """What the screenwriting-storytelling skill teaches: ideas, scripts and pictures that tell a story.
 
-The skill is the owner's own, copied in `.claude/skills`. It never wins over the facts: a script
+The skill is the owner's own, see `skills.py`. It never wins over the facts: a script
 that tells a better story still passes the same checks.
 """
 
-from shorts_studio import skills
-from shorts_studio.paths import SKILLS
+from shorts_studio.skills import Skill
 
-SKILL = SKILLS / "screenwriting-storytelling"
+SKILL = Skill("story", "screenwriting-storytelling")
 FOR_IDEAS = ("dramatic-construction",)
 FOR_SCRIPT = ("short-form-storytelling", "dramatic-construction")
 FOR_EDITOR = ("script-review", "short-form-storytelling")
@@ -41,4 +40,4 @@ def for_shots() -> str:
 
 
 def _guide(title: str, names: tuple[str, ...]) -> str:
-    return f"{title}\n{LIMITS}\n{skills.pages(SKILL, names)}"
+    return f"{title}\n{LIMITS}\n{SKILL.pages(names)}"

@@ -181,7 +181,7 @@ Each part is added by the pull request that first uses it: the prompts with the 
 **The art director** (added on 30 December 2026) looks at Claude's 3D work before the preview is rendered, so that a weak picture costs minutes and not hours:
 
 - Blender makes 5 to 13 small pictures of every shot, at equal distances in time. The art director opens the first, the middle and the last, and a strip with all of them to see the movement. A separate Claude conversation, which can only read files, does this. It does not see what the artist says about the work.
-- It gets the concept's style guide, `art_direction/<style>.md`, and the scorecard of the owner's `art-director` skill, copied in `.claude/skills`. The shot list and the 3D work get the style guide too.
+- It gets the concept's style guide, `art_direction/<style>.md`, and the scorecard of the owner's `art-director` skill. The shot list and the 3D work get the style guide too.
 - It scores seven things from 1 to 5: hook, composition, light, look, readability, continuity and motion. The app decides: every score must be at least 4. Otherwise the artist gets the fixes.
 - It looks at most three times, so there are at most two corrections. Then the version with the best scores is used, and the preview page shows the scores and what is not solved.
 - If it cannot answer, the 3D work is used anyway and the page says so. Each round is saved, so a pause at the plan's limit loses nothing.
@@ -189,7 +189,16 @@ Each part is added by the pull request that first uses it: the prompts with the 
 - It cannot judge rhythm, small shaking or sound, and it does not check facts. The owner still watches the preview.
 - **Not tested yet:** how good its judgement is on real videos. Compare its scores with the owner's opinion on the first ones, then correct the scorecard.
 
-**Storytelling** (added on 30 December 2026) comes from the owner's `screenwriting-storytelling` skill, copied in `.claude/skills`:
+**The owner's skills** come from the Claude-Skills repository, and this project keeps no copy of them (since 30 December 2026):
+
+- `.claude/settings.json` subscribes to it. Claude Code follows that file by itself when someone works on the project.
+- The app's own Claude loads no plugins and no settings files, for safety. So the app downloads the repository named in that file into `data/skills` each time it starts, or with `shorts-studio skills`, and sends the pages that a step needs.
+- A new version is used only if every page that the app needs is there and the scorecard still asks for the same scores. Otherwise, or without internet, the version before is used and the window says so. Without any version, the steps that need them stop and explain why.
+- The skills change only when the app starts, never during a step. If a video's 3D work was paused and the skills changed since, Claude looks at that work again.
+- The tests use short pretend pages. GitHub also checks the real ones, so a change that the app cannot use is seen early.
+- The third-party `blender-*` skills stay copied at a fixed version, because they contain scripts that run on the owner's computer.
+
+**Storytelling** (added on 30 December 2026) comes from the owner's `screenwriting-storytelling` skill:
 
 - the story finder gets its page about drama, the script its pages about short videos and drama, and the shot list its page about pictures that tell a story;
 - a **script editor**, a separate question to Claude, reads each proven script once and gives at most three notes on the story. The writer answers them, and the new version passes the same rules and the same fact review. If it does not, the proven version before it is used;
@@ -197,7 +206,7 @@ Each part is added by the pull request that first uses it: the prompts with the 
 
 This adds one question to Claude for a script that needs no change, and usually three for one that does. Not tested yet: whether the scripts are really better with the real Claude.
 
-**Motion design** (added on 30 December 2026) comes from the owner's `motion-video-design` skill, copied in `.claude/skills`. It is used in three places:
+**Motion design** (added on 30 December 2026) comes from the owner's `motion-video-design` skill. It is used in three places:
 
 - the shot list gets its pages about the camera and about cuts, below our own rules, the kit and the style guide;
 - the 3D work can open the whole skill, and is told that a movement needs a purpose;

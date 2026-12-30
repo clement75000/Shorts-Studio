@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from shorts_studio import art_direction, motion, skills, storytelling
 from shorts_studio.blender_engine import Blender
 from shorts_studio.claude_code import ClaudeCode
 from shorts_studio.concepts import Concept
@@ -63,3 +64,22 @@ def real_functions(concepts: Mapping[str, Concept]) -> dict[str, StepFunction]:
         "details": lambda job: write_details(job, concept_of(job)),
         "final_approval": lambda job: ask_final_approval(job, concept_of(job)),
     }
+
+
+def check_skills() -> None:
+    """Every page that a step needs must be there. Raises SkillError if one is missing."""
+    motion.SKILL.pages([*motion.FOR_SHOTS, *motion.FOR_REVIEW])
+    pages = (storytelling.FOR_IDEAS, storytelling.FOR_SCRIPT)
+    pages += (storytelling.FOR_EDITOR, storytelling.FOR_SHOTS)
+    storytelling.SKILL.pages([name for names in pages for name in names])
+    art_direction.check_scorecard()
+
+
+def update_skills() -> bool:
+    """Gets the latest skills and tells the owner. Without any, the steps that need them stop."""
+    try:
+        print(skills.refresh(check_skills))
+    except skills.SkillError as error:
+        print(f"Skills: missing, so Claude's steps cannot run. {error}")
+        return False
+    return True

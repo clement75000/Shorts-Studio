@@ -26,6 +26,7 @@ from shorts_studio.paths import SKILLS
 from shorts_studio.processes import awake
 from shorts_studio.render import PROGRESS, shots_of
 from shorts_studio.schemas import TEXT, fields
+from shorts_studio.skills import SkillError
 from shorts_studio.worker import Job
 
 log = logging.getLogger(__name__)
@@ -161,6 +162,8 @@ def work_on_scenes(job: Job, concept: Concept) -> SceneWork | None:
         return SceneWork(str(kept.resolve()), result["summary"], review=result["review"])
     except Paused, PlanLimit:
         raise  # the step waits, then goes on with what is in the folder
+    except SkillError:
+        raise  # the owner can solve this, so do not use hours for simpler scenes
     except Exception as error:
         log.warning("Claude's 3D work is not used: %s", error)
         return SceneWork(None, "", str(error) or type(error).__name__)
@@ -325,7 +328,7 @@ def _prompt(job: Job, concept: Concept, folder: Path) -> str:
 def _skills() -> list[str]:
     """What each Blender skill is for. Claude opens the ones that it needs."""
     listed = []
-    for path in [*sorted(SKILLS.glob("blender-*/SKILL.md")), motion.SKILL / "SKILL.md"]:
+    for path in [*sorted(SKILLS.glob("blender-*/SKILL.md")), motion.SKILL.folder / "SKILL.md"]:
         if not path.is_file():
             continue
         found = re.search(r"^description: (.+)$", path.read_text(encoding="utf-8"), re.MULTILINE)

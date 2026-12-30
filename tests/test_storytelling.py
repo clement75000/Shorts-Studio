@@ -1,18 +1,6 @@
-"""The pages of the screenwriting skill that the app sends to Claude."""
+"""How the pages of the screenwriting skill are presented to Claude."""
 
-from shorts_studio import skills, storytelling
-
-
-def test_every_page_of_the_skill_is_there() -> None:
-    assert (storytelling.SKILL / "SKILL.md").is_file()
-    guides = (
-        storytelling.FOR_IDEAS,
-        storytelling.FOR_SCRIPT,
-        storytelling.FOR_EDITOR,
-        storytelling.FOR_SHOTS,
-    )
-    for name in {name for guide in guides for name in guide}:
-        assert len(skills.pages(storytelling.SKILL, [name])) > 1000
+from shorts_studio import storytelling
 
 
 def test_history_is_never_made_gentler() -> None:
