@@ -1,4 +1,4 @@
-{% macro show_preview(preview, address) %}
+{% macro show_preview(preview, address, prefix) %}
 <div class="screening">
 <video controls playsinline preload="metadata" src="{{ address }}"></video>
 <div class="notes">
@@ -15,14 +15,18 @@
 <ul>{% for fix in review.fixes %}<li><strong>{{ fix.shot|shot_name }}:</strong> {{ fix.problem }}</li>{% endfor %}</ul>
 {% endif %}
 {% if review.for_shot_list %}
-<h3>Only another shot list can change this</h3>
+<details class="fold" id="{{ prefix }}-plan" open>
+<summary>Only another shot list can change this</summary>
 <ul>{% for point in review.for_shot_list %}<li>{{ point }}</li>{% endfor %}</ul>
 <p>If you agree, ask Claude for it.</p>
+</details>
 {% endif %}
 <p>The art director sees pictures, not the video. You judge how the movements feel, the rhythm and the sound.</p>
 {% endif %}
-<h3>What Claude did in the 3D scenes</h3>
+<details class="fold" id="{{ prefix }}-work">
+<summary>What Claude did in the 3D scenes</summary>
 <p>{{ preview.scene.summary }}</p>
+</details>
 {% elif preview.scene %}
 <p class="error">These are the app's own scenes, because Claude's 3D work could not be used: {{ preview.scene.problem }}</p>
 {% endif %}
