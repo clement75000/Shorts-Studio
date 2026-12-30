@@ -217,6 +217,14 @@ def test_a_cast_member_that_is_never_seen_is_left_out(run):
     assert "ghost" not in [x["id"] for x in run(plan).output["cast"]]
 
 
+def test_claude_knows_how_to_plan_camera_and_cuts(run):
+    run(PLAN)
+    prompt = run.claude.prompts[0]
+    assert "# Cinematography and camera motion" in prompt
+    assert "# Editing, transitions and pacing" in prompt
+    assert prompt.index("Rules:") < prompt.index("HOW TO PLAN CAMERA AND CUTS")
+
+
 def test_lessons_reach_claude(run):
     run.store.add_lesson(CONCEPT.id, "shot_list", "Show faces when someone is afraid")
     run(PLAN)
