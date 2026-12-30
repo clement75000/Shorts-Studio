@@ -68,7 +68,7 @@
     {% if current.name != "idea" %}
     <button class="yes" formnovalidate>{{ icon("yes") }}Approve</button>
     {% endif %}
-    <p class="when">{% if current.name != "idea" %}You can approve with a note too. {% endif %}Your notes become <a href="/lessons">lessons</a> for later videos.</p>
+    <p class="when">{% if current.name != "idea" %}You can approve with a note too. {% endif %}{% if current.name == "universe" %}Your note changes this universe only. It never becomes a lesson.{% else %}Your notes become <a href="/lessons">lessons</a> for later videos, except a wish about the style of the series.{% endif %}</p>
     {% endif %}
   </form>
 </section>

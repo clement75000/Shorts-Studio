@@ -38,6 +38,9 @@ Rules:
 - Keep only what the owner said. Never add an opinion or a rule of your own.
 - Leave out what only concerns this video, such as "make line 3 shorter" or "remove the lamp".
   Most notes give one lesson, and many give none: then answer with an empty list.
+- The style of the series is never a lesson, such as "use a cartoon style", "more realistic" or
+  "I don't like this look". It is a setting of the series, and a lesson would contradict it. What
+  went wrong within that style, such as "the faces are too dark", can be a lesson.
 - Each lesson is one short instruction in plain English that makes sense without seeing this
   video. Say what to do, not only what was wrong.
 - At most {most} lessons, and none that repeats one of the existing lessons.
