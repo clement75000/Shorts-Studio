@@ -1,0 +1,12 @@
+[
+  {
+    "version": "1.0.0",
+    "date": "2026-12-30",
+    "summary": "First version, made for Tiny Stories",
+    "bump": "first",
+    "digest": "fcb89a595b2ae765",
+    "changes": [
+      "first release"
+    ]
+  }
+]

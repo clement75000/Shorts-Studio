@@ -1,0 +1,78 @@
+{
+  "id": "dib",
+  "name": "Dib",
+  "status": "approved",
+  "role": "The small creature with one problem, in every video",
+  "canonical": "Dib is a small round creature of matte coral clay, one squashed ball for head and body, with a paler belly and cheeks, two big dark eyes, short arms and legs without fingers, and one single green leaf on top of its head. The tip of the leaf points to a place that Dib never looks at.",
+  "personality": "Hopeful, serious about small things, quick to try and slow to notice",
+  "motivation": "To get one small thing that it can see, reach for or hold, right now",
+  "relationships": {},
+  "behaviors": [
+    "Before each attempt, it lifts both arms a little and shifts its weight back",
+    "When an attempt fails, it stays still for half a second, then blinks once"
+  ],
+  "traits": [
+    "Looks everywhere except in the right place",
+    "Is content with an answer that it did not ask for",
+    "Carries the best clue on its own head without knowing it"
+  ],
+  "visual": {
+    "shape": "squashed ball",
+    "height": 1,
+    "silhouette": "A ball with two short legs, two short arms, and one leaf that leans to one side",
+    "proportions": "Body width is 0.9 of the height. Legs are 0.15 and arms 0.25 of the height. The leaf adds 0.35 of the height.",
+    "face": "On the upper half of the ball: eyes, a small mouth just under and between them, and two round pale cheeks. No nose, no teeth, no eyebrows.",
+    "eyes": "Two upright dark ovals, each one fifth of the body width, one eye-width apart, with one cream highlight at the upper left",
+    "surface": "Matte clay with very soft wide bumps, seen only in close shots",
+    "colors": {
+      "body": "coral",
+      "belly": "coral-light",
+      "cheeks": "coral-light",
+      "eyes": "eye-dark",
+      "highlights": "cream",
+      "leaf": "leaf-green"
+    },
+    "features": [
+      "One green leaf in the middle of the top of the head, visible from every side",
+      "Two very big dark eyes",
+      "One pale oval belly at the front"
+    ]
+  },
+  "wardrobe": {},
+  "performance": {
+    "expressions": "Joy: the body stretches by 10 percent, arms up, leaf held high. Doubt: the head end tilts by 10 degrees, one eyelid half closed, leaf halfway. Sadness: the body sinks by 10 percent, arms hang, leaf held low. Surprise: eyes grow by 15 percent and the body leans back.",
+    "gestures": [
+      "Reaches up on the tips of its feet",
+      "Pats its belly when content",
+      "Turns the whole body to look, because it has no neck"
+    ],
+    "body": "Low and soft weight. The belly leads, and arms and leaf follow.",
+    "movement": "Short steps of 0.3 seconds, or small hops of at most 0.4 units. It moves at most 1 unit in a video.",
+    "exaggeration": "Squash and stretch of at most 15 percent, with the same volume",
+    "limits": "Before the answer it never looks at the answer place. It never touches or looks at its own leaf, unless the leaf or Dib is the answer. It never speaks, floats or cries for more than one second."
+  },
+  "voice": "none",
+  "variations": {
+    "performance.gestures": {
+      "note": "Each video may add one gesture that belongs to its problem."
+    }
+  },
+  "forbidden": {
+    "extra-leaves": {
+      "rule": "Never a second leaf, a flower or hair on the head.",
+      "negative": "two leaves, hair, sprout with flower, antenna"
+    },
+    "fruit-look": {
+      "rule": "It must not read as a tomato, a peach or a strawberry: legs, arms and the pale belly are always visible, or hidden for only a moment.",
+      "negative": "tomato, peach, strawberry, fruit with face"
+    },
+    "shiny-toy": {
+      "rule": "Never shiny or see-through.",
+      "negative": "glossy plastic, rubber, jelly, glass"
+    }
+  },
+  "locks": [
+    "canonical",
+    "visual"
+  ]
+}

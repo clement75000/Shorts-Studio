@@ -1,0 +1,481 @@
+{
+  "format": "universe/1",
+  "id": "tiny-stories",
+  "name": "The Garden Knows First",
+  "version": "1.0.0",
+  "status": "approved",
+  "identity": {
+    "premise": "In this garden every plant leans toward the place where the answer will appear, and the only one who never notices is the small creature with the problem.",
+    "concept": "The garden knows first: everything that grows leans toward the place where the answer will come from, and stands up straight again once it has come.",
+    "vision": "The viewer feels clever and tender: they see that the garden knows something, guess, and still get the end wrong. It must never look like a cheap game, a plastic advertisement or a real place.",
+    "philosophy": "The picture tells where, the story hides what. Every plant is a pointer first and a decoration second, so a plant that cannot lean is left out.",
+    "audience": "Everyone from about 5 years old, watching on a phone, often without sound.",
+    "genre": "Very short cartoon comedy with a surprising end",
+    "tone": "Warm, simple, amused, never mocking",
+    "emotion": "Fond suspense, then a small laugh of relief",
+    "distinctive": [
+      "All plants in a picture lean toward one same place",
+      "The leaf on the creature's own head points there too, and the creature does not know it",
+      "When the answer has come, the whole garden swings upright in three swings",
+      "The narrator has not noticed anything either"
+    ],
+    "constraints": [
+      "No wind and no idle swaying of plants: this gives up easy life in the background, and makes every lean mean something",
+      "The answer may not come from a place that the plants did not show: this gives up tricks, and makes the end feel fair",
+      "One creature, one problem and one answer place per video: this gives up subplots, and makes 8 seconds enough"
+    ]
+  },
+  "anchors": {
+    "garden-leans": {
+      "level": "essential",
+      "domains": [
+        "visual",
+        "environment"
+      ],
+      "rule": "From the first frame until the answer arrives, every plant in the picture leans toward one single answer place. Flowers and grass lean 12 degrees, giant mushrooms 6 degrees. In the last 0.7 seconds before the answer, this grows to 20 and 10 degrees. The widest shot shows at least 3 leaning plants. If the answer comes from above or is the creature itself, plants on both sides lean inward. The plant that is the answer does not lean.",
+      "check": "In a frame of the widest shot taken before the answer arrives, do at least 3 plants lean toward the same place, with none leaning away from it?"
+    },
+    "leaf-points": {
+      "level": "essential",
+      "domains": [
+        "character",
+        "visual"
+      ],
+      "rule": "The leaf on the creature's head is a plant, so its tip also points to the answer place until the answer arrives: left, right, straight up, or curled down to its own head when the creature is the answer. The side of the leaf tells the place. How high the leaf is held tells the feeling.",
+      "check": "In every shot before the answer, does the tip of the leaf point to the place where the answer then appears?"
+    },
+    "never-notices": {
+      "level": "essential",
+      "domains": [
+        "character",
+        "narrative"
+      ],
+      "rule": "Before the answer arrives, the creature looks for help at least once in a wrong place, with eyes and body, and holds that look for at least 0.5 seconds. It never looks at the answer place and never reacts to the leaning plants.",
+      "check": "Before the answer, does the creature look somewhere wrong at least once, and never at the answer place?"
+    },
+    "three-swings": {
+      "level": "essential",
+      "domains": [
+        "motion",
+        "environment"
+      ],
+      "rule": "When the answer has arrived, all plants and the leaf spring upright together in three swings that shrink: 10, 5, then 2.5 degrees past upright, in 1.2 seconds in total. Mushrooms use half of these angles. Then they stand still.",
+      "check": "After the answer arrives, do the plants swing three times, smaller each time, and end upright?"
+    },
+    "crooked-answer": {
+      "level": "essential",
+      "domains": [
+        "narrative"
+      ],
+      "rule": "The answer solves the problem in a way that the creature did not ask for. What it wanted and what it gets are two different things, and it is content with the second.",
+      "check": "Can you name what the creature wanted and what it got, are they different, and is it content in the last second?"
+    },
+    "narrator-misses-it": {
+      "level": "essential",
+      "domains": [
+        "sound",
+        "narrative"
+      ],
+      "rule": "The narrator tells only the problem and the attempts, as a friend who has not noticed the garden either. The narrator never mentions leaning, plants that know, or where to look, and is silent for 0.6 seconds while the answer arrives.",
+      "check": "Is the narration free of any hint about the leaning, and silent for about 0.6 seconds while the answer arrives?"
+    },
+    "one-coral": {
+      "level": "supporting",
+      "domains": [
+        "visual",
+        "character"
+      ],
+      "rule": "The creature is the only coral thing in the picture. The peach evening sky is paler and is not coral.",
+      "check": "Is the creature the only coral thing in the frame?"
+    },
+    "yellow-glows": {
+      "level": "supporting",
+      "domains": [
+        "visual",
+        "object"
+      ],
+      "rule": "Yellow appears only on things that give light, such as a fallen star, a lamp or the moon. No yellow petal, pebble or cap.",
+      "check": "Does everything yellow in the frame give light?"
+    },
+    "light-from-left": {
+      "level": "supporting",
+      "domains": [
+        "visual"
+      ],
+      "rule": "The main light comes from the upper left at every time of day, and a paler edge light comes from behind on the right.",
+      "check": "Do the shadows on the ground fall to the right, with a lighter edge on the right side of the creature?"
+    }
+  },
+  "variables": {
+    "the-problem": {
+      "domains": [
+        "narrative"
+      ],
+      "rule": "Any small problem that can be shown in one second without words: something too high, too heavy, too loud, lost, stuck, shared or wished for."
+    },
+    "the-answer-place": {
+      "domains": [
+        "environment",
+        "narrative"
+      ],
+      "rule": "Left, right, above, or the creature itself. Two videos in a row do not use the same one."
+    },
+    "the-answer": {
+      "domains": [
+        "object",
+        "narrative"
+      ],
+      "rule": "Anything may be the answer: a visitor, a thing that falls, a thing that was in plain sight from the start, a change of size, or the creature's own mistake."
+    },
+    "the-visitor": {
+      "domains": [
+        "character"
+      ],
+      "rule": "At most one other character per video, new or returning, such as the sleepy cloud. It is not coral, and differs from the creature in form and in height."
+    },
+    "the-time": {
+      "domains": [
+        "visual"
+      ],
+      "rule": "Morning, evening or night. The time may change once within a video if the story needs time to pass."
+    },
+    "the-props": {
+      "domains": [
+        "object"
+      ],
+      "rule": "One or two story objects per video, in any palette color that is not reserved, built from the round shapes of this world."
+    },
+    "the-last-lean": {
+      "domains": [
+        "motion",
+        "narrative"
+      ],
+      "rule": "After the three swings, one single plant may lean again toward a new place in the last 0.5 seconds, as a hint of a next story. Use it in about one video out of four."
+    }
+  },
+  "motifs": {
+    "the-lean": {
+      "meaning": "The answer will come from there.",
+      "use": "Only plants and the creature's leaf lean. They never lean for wind, music, sadness or decoration."
+    },
+    "the-garden-upright": {
+      "meaning": "It is solved.",
+      "use": "Only after the answer. A garden that stands straight at the beginning of a video is a mistake."
+    }
+  },
+  "visual": {
+    "style": "Bright cartoon 3D made of soft, round, clay-like shapes with a matte finish and few details. One warm main light from the upper left makes soft shadows, and a paler edge light separates the subject from a calm, pale, slightly blurred background. The plants all lean gently toward the same place.",
+    "shape": {
+      "forms": "Main form: the squashed ball, for everything that lives or feels. Counter-form: the bending stem, for everything that knows. A stem is always a smooth curve fixed at its foot.",
+      "silhouettes": "Each thing reads in flat black at 40 pixels high. The creature is a ball with one leaf. A plant is a stem with one mass on top.",
+      "proportions": "A plant carries its weight at the top: the head or cap is at least 3 times as wide as the stem, so that a lean is easy to see.",
+      "curvature": "Every edge is rounded by at least 5 percent of the width of the thing. No point and no corner.",
+      "symmetry": "Things are symmetrical when upright. The lean is what breaks the symmetry.",
+      "exaggeration": "Heads, caps and eyes are too big. Arms and legs are too short.",
+      "simplification": "At most 5 separate parts per plant or object and 12 per character. No fingers, no veins on leaves, no single blades of grass near the camera.",
+      "detail": "Detail is allowed only on faces and on the object of the story.",
+      "applied": {
+        "characters": "One round body without a neck, with short arms and legs.",
+        "objects": "Balls, pillows and thick rings, as if rolled between two hands.",
+        "architecture": "None in the garden. If a story needs a shelter, it is a hollow mushroom or an upturned pot shape.",
+        "environment": "Round hills, round pebbles, and plants with thick stems and heavy tops."
+      }
+    },
+    "color": {
+      "palette": {
+        "coral": {
+          "hex": "#F0765E",
+          "role": "primary",
+          "use": "Body, arms and legs of the creature, and nothing else",
+          "only": [
+            "characters/dib"
+          ]
+        },
+        "coral-light": {
+          "hex": "#F5BBA9",
+          "role": "secondary",
+          "use": "Belly and cheeks of the creature",
+          "only": [
+            "characters/dib"
+          ]
+        },
+        "eye-dark": {
+          "hex": "#2E2A3A",
+          "role": "neutral",
+          "use": "Eyes and mouths of all characters"
+        },
+        "cream": {
+          "hex": "#F7F0E3",
+          "role": "neutral",
+          "use": "Mushroom stems, dots on caps, hearts of flowers, clouds, lights in the eyes"
+        },
+        "leaf-green": {
+          "hex": "#5FAE5B",
+          "role": "accent",
+          "use": "The creature's leaf and the leaves of the plants"
+        },
+        "stem-green": {
+          "hex": "#3F8F5A",
+          "role": "secondary",
+          "use": "Flower stems and tufts of grass that lean"
+        },
+        "grass": {
+          "hex": "#8CCB7E",
+          "role": "background",
+          "use": "Ground of the garden"
+        },
+        "hill": {
+          "hex": "#B9DDC0",
+          "role": "background",
+          "use": "Round hills behind, always paler than the ground"
+        },
+        "cap-blue": {
+          "hex": "#4F8FB8",
+          "role": "secondary",
+          "use": "Caps of the giant mushrooms"
+        },
+        "petal-blue": {
+          "hex": "#A9CDE8",
+          "role": "secondary",
+          "use": "Petals of flowers"
+        },
+        "pebble": {
+          "hex": "#C9CFCB",
+          "role": "neutral",
+          "use": "Pebbles and other hard things"
+        },
+        "sky-morning": {
+          "hex": "#CBE6F2",
+          "role": "background",
+          "use": "Morning sky"
+        },
+        "sky-evening": {
+          "hex": "#F6D3B8",
+          "role": "background",
+          "use": "Evening sky"
+        },
+        "sky-night": {
+          "hex": "#2F4A78",
+          "role": "background",
+          "use": "Night sky"
+        },
+        "glow": {
+          "hex": "#F5CD66",
+          "role": "accent",
+          "use": "Only things that give light"
+        }
+      },
+      "rules": {
+        "characters": "The creature is coral. Any other character has a lead color of cream, blue, green or gray.",
+        "emotions": "Color does nothing for feeling. Body, eyes and the height of the leaf show it.",
+        "background": "The further back a thing is, the paler it is.",
+        "avoid": [
+          "Coral or red on anything but the creature",
+          "Yellow on something that gives no light",
+          "Purple and neon colors",
+          "Pure black and pure white"
+        ]
+      },
+      "contrast": [
+        {
+          "a": "coral",
+          "b": "sky-morning",
+          "min": 2
+        },
+        {
+          "a": "coral",
+          "b": "sky-evening",
+          "min": 1.8
+        },
+        {
+          "a": "coral",
+          "b": "sky-night",
+          "min": 2.5
+        },
+        {
+          "a": "coral",
+          "b": "hill",
+          "min": 1.7
+        },
+        {
+          "a": "eye-dark",
+          "b": "coral",
+          "min": 4
+        },
+        {
+          "a": "cap-blue",
+          "b": "hill",
+          "min": 2
+        },
+        {
+          "a": "stem-green",
+          "b": "hill",
+          "min": 2
+        }
+      ],
+      "maxSaturation": 90,
+      "tolerance": 18
+    },
+    "materials": {
+      "surface": "Matte modeling clay for everything, including clouds and leaves. Things that glow are the same clay, lit from inside.",
+      "texture": "Very soft, wide bumps made with a low-strength noise, visible only in close shots. No image textures.",
+      "roughness": "0.7 to 0.85 for clay, 0.2 for eyes.",
+      "reflectivity": "No mirror and no metal. Only the eyes have a clear highlight.",
+      "imperfections": "Shapes are slightly uneven, by at most 2 percent of their size, and always the same on a given model. No fingerprints, no dirt and no cracks.",
+      "outlines": "None. The edge light separates shapes.",
+      "shading": "Smooth, with soft steps from light to shadow. No hard cartoon bands."
+    },
+    "lighting": {
+      "philosophy": "One main light, one weak fill, one edge light. The face of the creature is always the clearest large area of the subject.",
+      "shadows": "Soft and colored, never black: the shadow side keeps at least 35 percent of the brightness of the lit side.",
+      "softness": "The main light is a large area light or a sun with an angle of at least 10 degrees.",
+      "temperature": "Main light warm, about 5000 K in the morning and 3500 K in the evening. Fill light pale blue.",
+      "atmosphere": "Clear air. No fog volume and no light rays, which are slow to render. Distance is shown by paler colors.",
+      "dayNight": "Morning: main light 45 degrees high. Evening: 20 degrees high, with long shadows to the right. Night: moonlight from the upper left, plus a soft light on the face so that it is never dark."
+    },
+    "composition": {
+      "framing": "The creature fills 30 to 50 percent of the picture height, leaf included. The widest shot shows it whole, with at least 3 plants.",
+      "placement": "The creature stands on the middle line, or up to 10 percent of the width away from it on the side opposite the answer place. Faces stay between 30 and 65 percent of the height.",
+      "balance": "The leaning plants draw lines to the answer place. That place stays empty until the answer comes, unless the answer was in plain sight from the start.",
+      "depth": "Three layers: creature and answer place sharp, near plants almost sharp, big mushrooms and hills blurred.",
+      "background": "At most 3 big shapes behind the creature, and none touches the outline of its head.",
+      "negativeSpace": "Nothing important in the outer 10 percent of the width, the top 12 percent or the bottom 25 percent, which stay free for captions and buttons.",
+      "motifs": "Lines of stems that meet at one point."
+    }
+  },
+  "characterDesign": {
+    "unit": "1 is the height of Dib from the feet to the top of the head, without the leaf",
+    "construction": "One squashed ball for head and body, short round arms and legs, no neck and no fingers. Visitors may lack legs if they float.",
+    "faces": "Two large dark eyes with one cream highlight each, one eye-width apart, and a small simple mouth. No nose, no teeth and no eyebrows. Eyelids show doubt and sleep.",
+    "population": "Dib is in every video. Each visitor differs from Dib in main form, in height by at least 30 percent, and in color. Only Dib has a leaf on its head. Plants never have a face.",
+    "expression": "One feeling at a time, readable from the whole body with the face hidden.",
+    "acting": "Each action starts with a small preparation of 0.15 seconds, and ends with a small settling of 0.3 seconds. At most 4 clear actions per video.",
+    "naming": "One short syllable that sounds like something small dropped on grass, such as Dib."
+  },
+  "costume": {
+    "applies": false,
+    "reason": "Nobody wears clothes here. A story may put one object on somebody, as a prop."
+  },
+  "environment": {
+    "geography": "A soft green garden without a visible end: flat grass in front, round hills behind.",
+    "climate": "Mild and dry. There is no wind, because only the answer moves the plants.",
+    "architecture": "Nothing is built. Mushrooms serve as roof, seat or table.",
+    "proportions": "Flowers are 0.9 units high, and giant mushrooms are 1.6 to 2.4 units high. The garden is bigger than the creature, never threatening.",
+    "interiors": "None by default. If a story needs one, it is the inside of a hollow mushroom, and small sprouts on its floor do the leaning.",
+    "vegetation": "Only plants with a clear stem and a heavy top, or thick tufts of grass. Every plant can lean, and its foot never moves.",
+    "weather": "Only as a story event with a cause, such as a small cloud that rains on one spot. The plants do not react to it.",
+    "transport": "On foot. Visitors float, roll or fall.",
+    "technology": "None. The most advanced thing is a lamp that glows.",
+    "storytelling": "The garden shows its knowledge only by leaning. It never pushes, carries or speaks.",
+    "density": "3 to 7 plants that can be told apart, up to 8 pebbles, and tufts of grass made as copies of 2 models."
+  },
+  "objectDesign": {
+    "silhouettes": "One main mass with at most two smaller parts, thick everywhere.",
+    "scale": "Between 0.2 and 1.2 units, so that Dib can hold it, push it or stand on it.",
+    "materials": "The same matte clay as the rest. Glowing things use the glow color.",
+    "technology": "Nothing electric or digital. No object can grant every wish: each one does one thing.",
+    "mechanics": "Visible and simple: it rolls, falls, opens, grows, shrinks or glows.",
+    "interfaces": "No button, screen, sign, letter or number.",
+    "nativeTest": "Could a child roll it from at most 5 balls of clay, and does it do only one thing?"
+  },
+  "motion": {
+    "technique": "3D keyframe animation. The lean is one value per plant, computed by code from the position of the answer place, and turned only in the plane of the picture. Stems bend from a fixed foot.",
+    "frameRate": "The frame rate of the project, with a new pose on every frame. No stop-motion steps.",
+    "movement": "Characters start from the weight of the body, and move in arcs. Plants move only for the answer.",
+    "exaggeration": "Large in poses and in the size of the eyes, small in distance: Dib moves at most 1 unit in a video.",
+    "timing": "Small action 0.4 seconds, big action 0.8 seconds, hold of a readable pose at least 0.5 seconds. Final lean 0.7 seconds, three swings 1.2 seconds.",
+    "easing": "Slow in and slow out, because clay has weight. Exception: the answer arrives fast, in 0.3 seconds or less, when it falls or jumps.",
+    "squash": "Characters and falling things squash by at most 15 percent and keep their volume. Plants bend but do not squash.",
+    "secondary": "Dib's leaf follows the body 0.1 seconds late, then returns to the side of the answer.",
+    "environment": "Nothing moves in the background when nobody acts, except the slow deepening of the lean. That stillness is a choice.",
+    "realism": "Weight and contact are true: feet rest on the grass. Size and falling speed may be bent for a joke."
+  },
+  "camera": {
+    "position": "At the height of Dib's eyes, about 0.6 units above the grass, facing the scene, 4 to 6 units away.",
+    "movement": "Still. The one permitted move is a slow push of at most 5 percent of the distance over the whole shot. It never shakes, turns around the subject or follows the answer.",
+    "lens": "70 mm for a 36 mm sensor on the long side. All of Dib is sharp, and the big mushrooms are softly blurred.",
+    "transitions": "One to 3 shots per video, joined by straight cuts. The answer place stays on the same side of the picture after a cut. The arrival and the first swing are in one shot, without a cut."
+  },
+  "sound": {
+    "voices": "One narrator, close and calm, like a friend who tells a secret at a small table. 16 to 22 words per video, sentences of at most 9 words, present tense, everyday words. The first sentence names the problem. The narrator smiles, and never shouts or imitates a baby. Characters do not speak.",
+    "silence": "The narrator stops for 0.6 seconds while the answer arrives. Then comes one last short sentence of at most 7 words, which does not explain the joke.",
+    "emotions": "Feeling changes the speed, not the loudness: a little slower for worry, a little lighter after the answer.",
+    "restrictions": [
+      "No music",
+      "No sound effects",
+      "No hint about the leaning plants",
+      "No question to the viewer and no request to subscribe"
+    ]
+  },
+  "narrative": {
+    "tone": "Amused and tender. The narrator takes small problems seriously and never laughs at the creature.",
+    "scale": "A thing as big as a flower is big. Nothing larger than this garden is ever at stake.",
+    "themes": [
+      "Who sees the answer first?",
+      "Is what we want the same as what we need?",
+      "How much help is there around us that we do not notice?"
+    ],
+    "humor": "The viewer knows where to look and the creature does not. Then the thing that comes is not the thing that everybody expected.",
+    "emotions": "From puzzled or a little sad to surprised and content. Never terror, never triumph over somebody.",
+    "conflict": "The creature looks in the wrong place while the whole garden points to the right one.",
+    "boundaries": [
+      "No fear, wound, death or tears that last",
+      "Nobody is mocked or punished",
+      "No moral said aloud",
+      "No villain"
+    ],
+    "worldRules": [
+      "Plants always lean toward the true answer place. They never lie and never change their mind, so an end cannot come from anywhere else.",
+      "Plants know where, not what: nothing in the picture may point out the nature of the answer.",
+      "Plants can only lean. They cannot carry, catch or speak, so the creature must manage without their help.",
+      "Nobody in the garden can read the lean, so nobody can warn the creature.",
+      "Each answer solves one problem, once. It cannot be kept as a tool for the next video."
+    ],
+    "behavior": "Trying alone is ordinary, asking is polite, and being wrong is normal. Characters say no by turning their whole body away.",
+    "patterns": "0 to 1 second: the creature and its problem, large, with the plants already leaning. Then one or two attempts in the wrong place. The answer arrives between second 5 and second 7, and at least 2.5 seconds before the end. Then the three swings, and a last pose held for at least 0.5 seconds. The number of attempts may change, the order may not."
+  },
+  "forbidden": {
+    "wind": {
+      "rule": "No wind and no idle swaying of plants.",
+      "why": "A plant that moves without reason destroys the meaning of the lean.",
+      "negative": "wind, swaying grass, blowing leaves"
+    },
+    "false-lean": {
+      "rule": "No plant leans toward a place where the answer does not come.",
+      "why": "The end must feel fair when the video is watched again.",
+      "negative": "plants leaning in random directions"
+    },
+    "pointing-out": {
+      "rule": "No arrow, sparkle, glance or camera move that draws attention to the lean.",
+      "why": "Viewers must find it by themselves.",
+      "negative": "arrows, sparkles, highlight circles"
+    },
+    "plant-faces": {
+      "rule": "Plants never have eyes, a mouth or hands.",
+      "why": "They are a garden that knows, not a group of characters.",
+      "negative": "flower with a face, mushroom with eyes"
+    },
+    "writing": {
+      "rule": "No letter, number, sign or logo in the picture.",
+      "why": "All texts are added later.",
+      "negative": "text, letters, numbers, logo, watermark"
+    },
+    "real-surfaces": {
+      "rule": "No realistic skin, fur, dirt or shiny plastic.",
+      "why": "It must feel made by hand, not real and not like an advertisement.",
+      "negative": "realistic skin, fur, dirt, glossy plastic, metal"
+    },
+    "sharp-or-scary": {
+      "rule": "No sharp edge, wound, threat or dark face.",
+      "why": "The world is safe, even when a problem is big.",
+      "negative": "spikes, teeth, claws, blood, horror, dark face"
+    }
+  },
+  "locks": [
+    "identity.concept",
+    "visual.style",
+    "visual.shape.forms",
+    "visual.materials.surface",
+    "camera.position"
+  ]
+}
