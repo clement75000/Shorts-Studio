@@ -51,6 +51,22 @@ def test_a_concept_can_name_a_universe(tmp_path: Path) -> None:
         assert "real events" not in text
 
 
+@pytest.mark.parametrize(
+    ("look", "said"),
+    [
+        ({"style": "stylized", "look": "x"}, "must have a style"),
+        ({"style": "stylized", "look": "x", "guide": " "}, "must have a style"),
+        ({"style": "watercolor", "look": "x", "guide": "y"}, "has no watercolor style"),
+    ],
+)
+def test_a_wrong_look_is_explained(tmp_path: Path, look, said) -> None:
+    folder = tmp_path / "universes" / "harbor"
+    write_universe(folder)
+    (folder / "look.json").write_text(json.dumps(look), encoding="utf-8")
+    with pytest.raises(ConceptError, match=said):
+        load_concept(make_concept(tmp_path, ROME), tmp_path / "universes")
+
+
 def test_a_universe_never_adds_to_real_history(tmp_path: Path) -> None:
     write_universe(tmp_path / "universes" / "harbor")
     concept = load_concept(make_concept(tmp_path, ROME), tmp_path / "universes")

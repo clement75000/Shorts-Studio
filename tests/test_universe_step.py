@@ -3,6 +3,7 @@
 import json
 import re
 from contextlib import closing
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
 from shorts_studio.demo import FUNCTIONS, add_demo_video, demo_modules
 from shorts_studio.fakes import fake_modules
+from shorts_studio.modules import PlanLimit
 from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.store import Store
@@ -176,6 +178,94 @@ def test_a_refusal_changes_the_last_universe(studio: Studio) -> None:
     assert "Colder, please" in studio.prompts[1]
     assert "The premise of Ember" in studio.prompts[1]
     assert studio.latest(video).output["name"] == "Frost"
+
+
+CARTOON = {
+    "changed": True,
+    "style": "stylized",
+    "look": "A bright cartoon",
+    "guide": "## People\n\nBig heads",
+}
+SAME = {"changed": False, "style": "stylized", "look": "", "guide": ""}
+
+
+@pytest.fixture
+def realistic(tmp_path: Path):
+    """A series that its settings call realistic, and a refused universe."""
+    source = ROME.copy(tmp_path / "last_60_seconds")
+    settings = source / "concept.toml"
+    text = settings.read_text(encoding="utf-8").replace('"stylized" #', '"realistic" #')
+    settings.write_text(text, encoding="utf-8")
+    guide = source / "art_direction" / "realistic.md"
+    guide.write_text("Never a cartoon", encoding="utf-8")
+    with closing(open_database(tmp_path / "studio.db")) as connection:
+        studio = Studio(connection, tmp_path, source)
+        studio.new()
+        studio.run(proposal())
+        refuse(studio, "Cartoon style")
+        yield studio
+
+
+def refuse(studio: Studio, note: str) -> None:
+    studio.store.reject(1, "universe", studio.latest(1).id, note)
+    studio.store.retry(1, "universe")
+
+
+def test_a_refused_style_changes_the_whole_series(realistic: Studio) -> None:
+    realistic.run(proposal("Toon") | {"new_look": CARTOON})
+    prompt = realistic.prompts[1]
+    assert "It wins over the look, the style guide and the refused universe" in prompt
+    assert prompt.index("Never a cartoon") < prompt.index("Cartoon style")
+    assert realistic.concepts[realistic.id].style == "realistic"  # nothing before the approval
+    realistic.approve(1)
+    realistic.run()
+    concept = realistic.concepts[realistic.id]
+    assert (concept.style, concept.look) == ("stylized", "A bright cartoon")
+    assert "Big heads" in concept.style_guide
+    assert "Never a cartoon" not in concept.style_guide
+    # The same after a restart.
+    assert load_concept(concept.folder, realistic.universes).style == "stylized"
+
+
+def test_a_later_note_keeps_the_new_style(realistic: Studio) -> None:
+    realistic.run(proposal("Toon") | {"new_look": CARTOON})
+    refuse(realistic, "Darker")
+    realistic.run(proposal("Night") | {"new_look": SAME})
+    assert "A bright cartoon" in realistic.prompts[2]
+    assert "Never a cartoon" not in realistic.prompts[2]
+    realistic.approve(1)
+    realistic.run()
+    assert realistic.concepts[realistic.id].style == "stylized"
+
+
+def test_a_note_about_something_else_keeps_the_settings(realistic: Studio) -> None:
+    realistic.run(proposal("Frost") | {"new_look": SAME})
+    assert "new_look" not in realistic.latest(1).output
+    realistic.approve(1)
+    realistic.run()
+    assert "Never a cartoon" in realistic.concepts[realistic.id].style_guide
+
+
+def test_a_new_style_without_words_goes_back_to_claude(realistic: Studio) -> None:
+    empty = {"new_look": CARTOON | {"guide": " "}}
+    realistic.run(proposal() | empty, proposal() | {"new_look": CARTOON})
+    assert "its look and its guide cannot be empty" in realistic.prompts[2]
+    assert realistic.latest(1).output["new_look"]["look"] == "A bright cartoon"
+
+
+def test_the_plan_limit_does_not_lose_the_note(realistic: Studio) -> None:
+    until = datetime.now(UTC) - timedelta(minutes=1)
+    realistic.run(PlanLimit("The plan is full", until), proposal() | {"new_look": CARTOON})
+    assert realistic.latest(1).number == 3
+    assert "Cartoon style" in realistic.prompts[2]
+
+
+def test_the_owner_sees_the_new_style(realistic: Studio) -> None:
+    realistic.run(proposal("Toon") | {"new_look": CARTOON})
+    with TestClient(realistic.app, base_url=SITE) as browser:
+        page = browser.get("/videos/1").text
+    assert "New style of the series" in page
+    assert "A bright cartoon" in page
 
 
 def test_invented_series_may_have_characters(tmp_path: Path) -> None:

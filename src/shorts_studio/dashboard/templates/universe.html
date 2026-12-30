@@ -6,7 +6,9 @@
   <dl>
     <dt>The rule</dt><dd>{{ world.law }}</dd>
     {% if world.style %}<dt>The look</dt><dd>{{ world.style }}</dd>{% endif %}
+    {% if world.new_look %}<dt>New style of the series</dt><dd>{{ world.new_look.look }} It replaces the style in the concept's settings.</dd>{% endif %}
   </dl>
+  {% if world.new_look %}<details><summary>The new style guide</summary><pre class="guide">{{ world.new_look.guide }}</pre></details>{% endif %}
   {% if world.palette %}
   <ul class="palette">
     {% for color in world.palette %}

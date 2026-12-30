@@ -5,7 +5,7 @@ A concept is a folder of settings. Adding one never needs a change to the pipeli
 
 import re
 import string
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +13,7 @@ from shorts_studio.kit import Kit, load_kit
 from shorts_studio.paths import KITS, UNIVERSES
 from shorts_studio.settings import ConceptError, Settings
 from shorts_studio.steps import check_steps
-from shorts_studio.universe import Universe, load_universe
+from shorts_studio.universe import LOOK, Look, Universe, load_universe
 
 # No concept can leave these out, so none can skip the owner's approval of the video.
 REQUIRED_STEPS = (
@@ -78,6 +78,14 @@ class Concept:
         """The look and its style guide, for the prompts about pictures."""
         guide = f"\nTHE STYLE GUIDE\n{self.art_direction}\n" if self.art_direction else ""
         return f"THE LOOK\n{self.look}\n{guide}"
+
+    @property
+    def styles(self) -> list[str]:
+        """The styles that its 3D kit can show."""
+        return [name for name in STYLES if (self.kit.folder / f"{name}.py").is_file()]
+
+    def with_look(self, look: Look) -> Concept:
+        return replace(self, style=look.style, look=look.look, art_direction=look.guide)
 
     def world(self, work: str) -> str:
         """What the universe says about a kind of work, for a prompt. Empty without a universe."""
@@ -145,6 +153,13 @@ def load_concept(folder: Path, universes: Path = UNIVERSES) -> Concept:
     for step, names in PROMPTS.items():
         if step in concept.steps:
             concept.prompt(step, **dict.fromkeys(names, ""))  # finds mistakes early
+    if concept.universe and (look := concept.universe.look):
+        if look.style not in concept.styles:
+            raise ConceptError(
+                f"universes/{concept.universe.id}/{LOOK}: the 3D kit of {concept.id} has no"
+                f" {look.style} style"
+            )
+        concept = concept.with_look(look)
     return concept
 
 
