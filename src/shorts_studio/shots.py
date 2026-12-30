@@ -140,6 +140,7 @@ def _prompt(job: Job, concept: Concept, lines) -> str:
             "shot_list", title=story["title"], end_point=story["end_point"], look=concept.look
         ),
         RULES,
+        concept.style_guide,
         "KIT",
         _show_kit(concept.kit),
         "FACTS",

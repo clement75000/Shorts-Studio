@@ -60,6 +60,7 @@ LESSON_GROUPS = {
     "idea": "Story ideas",
     "script": "Script",
     "shot_list": "Shot list",
+    "preview": "3D scenes",
     "details": "Title and description",
     APP: "Needs a change of the app",
 }

@@ -22,6 +22,7 @@ FOR = {
     "idea": "Finding and scoring story ideas",
     "script": "Writing the script: the words that are spoken and the texts on the screen",
     "shot_list": "Planning the shots: places, people, actions and camera",
+    "preview": "Improving the 3D scenes: light, colors, materials, dust, background, framing",
     "details": "Writing the title, the description and the hashtags for YouTube",
     APP: "Only a change of the app's own code can fix it: how a movement, a hand, a face or an"
     " object looks in 3D, the voice's sound, the captions' design, or the app's pages",

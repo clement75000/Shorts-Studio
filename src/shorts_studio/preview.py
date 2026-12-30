@@ -27,7 +27,9 @@ def _render(job: Job, concept: Concept) -> tuple[list[Path], dict[str, Any]]:
     if scene and scene.code:
         try:
             frames, result = render_shots(job, concept, PREVIEW_PERCENT, scene.code)
-            return frames, result | {"scene": scene.saved()}
+            # The store keeps these lessons if the owner approves this preview.
+            lessons = (scene.review or {}).get("lessons", [])
+            return frames, result | {"scene": scene.saved(), "lessons": lessons}
         except Paused:
             raise
         except Exception as error:

@@ -77,6 +77,7 @@ class Lesson:
     text: str
     note: str | None  # the owner's note that it comes from, if any
     title: str | None  # the video of that note
+    by_director: bool = False  # the art director's own, from a preview that the owner approved
 
 
 def _now() -> str:
@@ -306,14 +307,14 @@ class Store:
     def lessons(self, concept: str | None = None, step: str | None = None) -> list[Lesson]:
         """The lessons of a concept and a step, or all of them, oldest first."""
         rows = self._db.execute(
-            "SELECT l.id, l.concept, l.step, l.text, a.note, p.title FROM lessons l"
+            "SELECT l.id, l.concept, l.step, l.text, a.note, p.title, l.by_director FROM lessons l"
             " LEFT JOIN approvals a ON a.id = l.approval_id"
             " LEFT JOIN projects p ON p.id = a.project_id"
             " WHERE (:concept IS NULL OR l.concept = :concept)"
             " AND (:step IS NULL OR l.step = :step) ORDER BY l.id",
             {"concept": concept, "step": step},
         )
-        return [Lesson(**row) for row in rows]
+        return [Lesson(**(dict(row) | {"by_director": bool(row["by_director"])})) for row in rows]
 
     def notes_to_learn(self) -> list[Note]:
         """The owner's notes that did not become lessons yet, oldest first."""
@@ -349,12 +350,34 @@ class Store:
             if not self._db.execute(change, {"id": lesson_id, "text": text}).rowcount:
                 raise LookupError(f"There is no lesson {lesson_id}")
 
-    def _add_lesson(self, concept: str, step: str, text: str, approval_id: int | None) -> None:
+    def _add_lesson(
+        self,
+        concept: str,
+        step: str,
+        text: str,
+        approval_id: int | None,
+        by_director: bool = False,
+    ) -> None:
         self._db.execute(
-            "INSERT INTO lessons (concept, step, text, approval_id, created_at)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (concept, step, text, approval_id, _now()),
+            "INSERT INTO lessons (concept, step, text, approval_id, created_at, by_director)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (concept, step, text, approval_id, _now(), by_director),
         )
+
+    def _learn_from_director(self, project_id: int, step: str, attempt_id: int) -> None:
+        """The owner approved the pictures, so what the art director learned is worth keeping."""
+        output = next(a.output for a in self.attempts(project_id, step) if a.id == attempt_id)
+        found = output.get("lessons", []) if isinstance(output, dict) else []
+        if not found:
+            return
+        concept = self.project(project_id).concept
+        known = {lesson.text for lesson in self.lessons(concept, step)}
+        approval = self._db.execute(
+            "SELECT max(id) FROM approvals WHERE attempt_id = ?", (attempt_id,)
+        ).fetchone()[0]
+        for text in dict.fromkeys(found):
+            if text not in known:
+                self._add_lesson(concept, step, text, approval, by_director=True)
 
     # --- Decisions ---
 
@@ -375,6 +398,8 @@ class Store:
         """
         with transaction(self._db):
             self._decide(project_id, step, attempt_id, True, note, choice)
+            if step == "preview":
+                self._learn_from_director(project_id, step, attempt_id)
             if new_title:
                 self._db.execute(
                     "UPDATE projects SET title = ? WHERE id = ?", (new_title, project_id)

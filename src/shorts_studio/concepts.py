@@ -53,6 +53,7 @@ class Concept:
     summary: str
     look: str
     style: str  # one of STYLES
+    art_direction: str  # the style guide of this look; empty if the concept has none
     claude_builds: bool  # Claude writes and runs Blender code for the scenes, unrestricted
     countdown: int | None  # seconds shown on the screen, down to zero
     for_children: bool  # YouTube asks it for every video
@@ -63,6 +64,12 @@ class Concept:
     height: int
     scoring: tuple[Criterion, ...]
     kit: Kit
+
+    @property
+    def style_guide(self) -> str:
+        """The look and its style guide, for the prompts about pictures."""
+        guide = f"\nTHE STYLE GUIDE\n{self.art_direction}\n" if self.art_direction else ""
+        return f"THE LOOK\n{self.look}\n{guide}"
 
     def prompt(self, step: str, **values: Any) -> str:
         """The concept's own instructions for Claude, with $names replaced by their values."""
@@ -84,13 +91,15 @@ def load_concept(folder: Path) -> Concept:
     settings = Settings(folder / "concept.toml")
     length = settings.section("length")
     size = settings.section("format")
+    style = settings.text("style")
     concept = Concept(
         id=folder.name,
         folder=folder,
         name=settings.text("name"),
         summary=settings.text("summary"),
         look=settings.text("look"),
-        style=settings.text("style"),
+        style=style,
+        art_direction=_art_direction(folder, style),
         claude_builds="claude_builds" in settings.values
         and settings.take("claude_builds", bool, "true or false"),
         countdown=settings.number("countdown") if "countdown" in settings.values else None,
@@ -155,6 +164,18 @@ def _steps(settings: Settings) -> tuple[str, ...]:
     if "voice" in steps and "script" not in steps:
         settings.fail("the voice step needs the script step")
     return tuple(steps)
+
+
+def _art_direction(folder: Path, style: str) -> str:
+    if style not in STYLES:  # explained later, with the other settings
+        return ""
+    path = folder / "art_direction" / f"{style}.md"
+    if not path.is_file():
+        return ""
+    text = path.read_text(encoding="utf-8").strip()
+    if not text:
+        raise ConceptError(f"{folder.name}/art_direction/{style}.md: this file is empty")
+    return text
 
 
 def _scoring(path: Path) -> tuple[Criterion, ...]:

@@ -340,6 +340,18 @@ def test_a_question_never_gets_commands(fake: Fake) -> None:
         fake.ask()
 
 
+def test_the_art_director_can_only_read(fake: Fake, tmp_path: Path) -> None:
+    (tmp_path / "frame.png").touch()
+    fake.will(start(tools=["Read", "StructuredOutput"]), result())
+    assert fake.claude.look(tmp_path, "Look at it", SCHEMA) == {"title": "Pompeii"}
+    [call] = fake.questions
+    assert "frame.png" in call["files"]
+    assert "--tools=Read" in call["arguments"]
+    fake.will(start(tools=["Read", claude_code.SHELL]), result())
+    with pytest.raises(ClaudeError, match="unexpected tools"):
+        fake.claude.look(tmp_path, "Look at it", SCHEMA)
+
+
 def test_the_3d_work_never_uses_a_paid_key(fake: Fake, tmp_path: Path) -> None:
     fake.will(start(apiKeySource="ANTHROPIC_API_KEY"), result())
     with pytest.raises(ClaudeError, match="paid key"):
