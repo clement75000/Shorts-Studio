@@ -80,6 +80,7 @@ LESSON_GROUPS = {
     APP: "Needs a change of the app",
 }
 FOR_THE_OWNER = ("needs_approval", "failed", "refused", "unknown")
+STEPS_WITH_PICTURES = ("storyboard", "preview", "render")
 
 
 @dataclass(frozen=True)
@@ -101,11 +102,17 @@ class StepView:
     def state(self) -> str:
         return STATES[self.look]
 
+    @property
+    def status(self) -> str:
+        """The step and its state in one line, such as "Script: needs you"."""
+        return f"{self.label}: {self.state[0].lower()}{self.state[1:]}"
+
 
 @dataclass(frozen=True)
 class VideoView:
     project: Project
     steps: list[StepView]
+    still: Path | None = None  # its newest first picture, for the poster
 
     @property
     def current(self) -> StepView | None:
@@ -133,7 +140,26 @@ def _look(status: StepStatus, is_current: bool, refusal: str | None, built: Coll
     return status.state
 
 
-def _view(store: Store, project: Project, built: Collection[str]) -> VideoView:
+def _still(folder: Path, steps: Sequence[StepView]) -> Path | None:
+    """The first shot in the newest pictures of a video. Old pictures may have been deleted."""
+    attempts = [a for step in steps if step.name in STEPS_WITH_PICTURES for a in step.attempts]
+    for attempt in sorted(attempts, key=lambda attempt: attempt.id, reverse=True):
+        if attempt.step == "storyboard":
+            pictures = pictures_of(folder / "storyboard" / str(attempt.number))
+            path = next((pictures[name] for name in sorted(pictures) if name[:5] == "shot-"), None)
+        else:
+            shots = (attempt.output or {}).get("shots")
+            path = _middle_picture(shots[0]) if shots else None
+        if path and path.is_file():
+            return path
+    return None
+
+
+def _middle_picture(shot: Mapping[str, Any]) -> Path:
+    return Path(shot["folder"]) / f"frame_{(shot['frames'] + 1) // 2:04}.png"
+
+
+def _view(store: Store, project: Project, built: Collection[str], data: Path) -> VideoView:
     current = store.current_step(project.id)
     steps = []
     for status in store.steps(project.id):
@@ -149,7 +175,18 @@ def _view(store: Store, project: Project, built: Collection[str]) -> VideoView:
                 attempts=store.attempts(project.id, status.name)[::-1],
             )
         )
-    return VideoView(project, steps)
+    return VideoView(project, steps, _still(data / "videos" / str(project.id), steps))
+
+
+def _groups(views: Sequence[VideoView]) -> list[tuple[str, list[VideoView]]]:
+    """The videos by who has to act. A group without videos is left out."""
+    groups = {"Waiting for you": [], "In production": [], "Finished": []}
+    for view in views:
+        if view.needs_owner:
+            groups["Waiting for you"].append(view)
+        else:
+            groups["In production" if view.current else "Finished"].append(view)
+    return [(name, videos) for name, videos in groups.items() if videos]
 
 
 def _progress(data: Path, view: VideoView) -> str:
@@ -268,6 +305,12 @@ def _pretty(value: Any) -> str:
     return text
 
 
+def _shot_name(name: str) -> str:
+    """The name that the owner sees: "Shot 11" for "shot-11"."""
+    kind, _, number = name.partition("-")
+    return f"Shot {int(number)}" if kind == "shot" and number.isdecimal() else name
+
+
 def _local_time(saved: str) -> str:
     return datetime.fromisoformat(saved).astimezone().strftime("%d %b %Y, %H:%M:%S")
 
@@ -284,7 +327,11 @@ def create_app(
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     pages = Jinja2Templates(directory=HERE / "templates")
-    pages.env.filters |= {"pretty": _pretty, "local_time": _local_time}
+    pages.env.filters |= {
+        "pretty": _pretty,
+        "local_time": _local_time,
+        "shot_name": _shot_name,
+    }
     pages.env.globals |= {
         "demo": demo,
         "worker_is_on": worker_is_on,
@@ -329,14 +376,14 @@ def create_app(
     @app.get("/")
     def videos(request: Request) -> Response:
         with open_store() as store:
-            views = [_view(store, project, built) for project in reversed(store.projects())]
-        views.sort(key=lambda view: not view.needs_owner)
-        return page(request, "videos.html", videos=views)
+            projects = reversed(store.projects())
+            views = [_view(store, project, built, database.parent) for project in projects]
+        return page(request, "videos.html", groups=_groups(views))
 
     @app.get("/videos/{video}")
     def video_page(request: Request, video: int) -> Response:
         with open_store() as store:
-            view = _view(store, store.project(video), built)
+            view = _view(store, store.project(video), built, database.parent)
             by_hand = store.facts_by_hand(video)
             voice_use = store.voice_use()
             to_approve = None
@@ -398,6 +445,14 @@ def create_app(
                 for name, attempt in chats.items()
             ],
         }
+
+    @app.get("/videos/{video}/still")
+    def still(video: int) -> Response:
+        with open_store() as store:
+            path = _view(store, store.project(video), built, database.parent).still
+        if path is None:
+            raise LookupError("This video has no picture yet")
+        return FileResponse(path, media_type="image/png")
 
     @app.get("/videos/{video}/voice/{number}")
     def hear(video: int, number: int) -> Response:
@@ -465,8 +520,7 @@ def create_app(
         shots = output.get("shots", []) if output else []
         if not 1 <= shot <= len(shots):
             raise LookupError("There is no such picture")
-        chosen = shots[shot - 1]
-        path = Path(chosen["folder"]) / f"frame_{(chosen['frames'] + 1) // 2:04}.png"
+        path = _middle_picture(shots[shot - 1])
         if not path.is_file():
             raise LookupError("The picture was deleted")
         return FileResponse(path, media_type="image/png")

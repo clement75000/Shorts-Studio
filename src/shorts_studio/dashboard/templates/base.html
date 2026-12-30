@@ -7,13 +7,17 @@
   <link rel="stylesheet" href="/static/style.css">
   <link rel="icon" href="/static/icon.svg">
   <script src="/static/refresh.js" defer></script>
+  <script src="/static/steps.js" defer></script>
 </head>
 <body>
-  <header>
+  {% if demo %}<p class="notice">Demo: fake tools and pretend videos. Everything is deleted when you stop the app.</p>{% endif %}
+  <header class="top">
     <a class="home" href="/">Shorts Studio</a>
-    <a href="/lessons">Lessons</a>
+    <nav aria-label="Pages">
+      <a href="/"{% if request.url.path == "/" %} aria-current="page"{% endif %}>Videos</a>
+      <a href="/lessons"{% if request.url.path == "/lessons" %} aria-current="page"{% endif %}>Lessons</a>
+    </nav>
     {% block tools %}{% endblock %}
-    {% if demo %}<p class="notice">Demo: fake tools and pretend videos. Everything is deleted when you stop the app.</p>{% endif %}
   </header>
   <main id="page">
     {% if not worker_is_on() %}

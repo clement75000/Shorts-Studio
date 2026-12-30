@@ -51,6 +51,16 @@ VRAM is the graphics card's own memory. A scene that does not fit renders very s
 
 **Does Blender 5.2 LTS support this card?** Yes. The one-shot test in section 9 ran on the real machine with Blender 5.2.6, in both EEVEE and Cycles.
 
+### The look of the dashboard
+
+The owner judges pictures here, so the pages look like a grading room: neutral grey walls that do not change how colours are seen, in light and dark.
+
+- Colour is a pencil mark with one meaning. Yellow is the owner: what waits for them, and what they said. Blue is Claude: what it does, and what it corrected. Red is a problem. Nothing else has a colour.
+- The videos are posters, sorted by who has to act. A poster shows the first shot in its newest version, or only the title until there is a picture.
+- On a video's page, the result is on the left and the decision stays in view beside it: one text field, then "Ask Claude to change it" or "Approve".
+- Words that the viewer hears are in a serif typeface (Sitka); everything else is not. All typefaces come with Windows 11, so nothing is downloaded.
+- `video.html` puts the page together: `approve.html` is the decision, `now.html` every other state, `steps.html` the history, and `result.html` picks how the result of each step is shown.
+
 ## 3. The pipeline
 
 These are all the steps the app knows. A concept declares which ones it uses (section 5).

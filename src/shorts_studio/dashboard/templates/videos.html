@@ -1,39 +1,42 @@
 {% extends "base.html" %}
 {% from "track.html" import track %}
 {% block page %}
-<div class="heading">
-  <h1>Videos</h1>
-</div>
-{% for problem in problems %}<p class="error">{{ problem }}</p>{% endfor %}
+{% for problem in problems %}<p class="alarm">{{ problem }}</p>{% endfor %}
+<h1 class="unseen">Videos</h1>
 {% if concepts %}
 <form method="post" action="/videos" class="new-video">
   <input type="hidden" name="form_token" value="{{ form_token }}">
-  <label for="concept">Concept</label>
-  <select id="concept" name="concept">
+  <label for="theme">What should the next video be about?</label>
+  <input id="theme" name="theme" required maxlength="{{ longest_theme }}" autocomplete="off" placeholder="ancient Rome">
+  <select id="concept" name="concept" aria-label="Concept">
     {% for concept in concepts.values() %}<option value="{{ concept.id }}">{{ concept.name }}{% if concept.universe %} (universe: {{ concept.universe.name }}){% endif %}</option>{% endfor %}
   </select>
-  <label for="theme">Theme</label>
-  <input id="theme" name="theme" required maxlength="{{ longest_theme }}" autocomplete="off" placeholder="ancient Rome">
   <button class="main">Find stories</button>
 </form>
 {% endif %}
-{% if videos %}
-<ul class="videos">
-  {% for video in videos %}
-  <li>
-    <a href="/videos/{{ video.project.id }}">
-      <h2>{{ video.project.title }}</h2>
-      {% if video.current %}
-      <p class="status {{ video.current.look }}">{{ video.current.label }}: {{ video.current.state|lower }}</p>
-      {% else %}
-      <p class="status done">Finished</p>
-      {% endif %}
-    </a>
-    {{ track(video) }}
-  </li>
-  {% endfor %}
-</ul>
+{% for name, videos in groups %}
+<section class="wall">
+  <h2>{{ name }}</h2>
+  <ul class="posters">
+    {% for video in videos %}
+    <li>
+      <a href="/videos/{{ video.project.id }}">
+        <div class="poster{{ " bare" if not video.still }}">
+          {% if video.still %}<img src="/videos/{{ video.project.id }}/still?of={{ video.still.parent.name }}" alt="" width="432" height="768">{% endif %}
+          <h3>{{ video.project.title }}</h3>
+        </div>
+        {% if video.current %}
+        <p class="status {{ video.current.look }}">{{ video.current.status }}</p>
+        {% else %}
+        <p class="status done">Finished</p>
+        {% endif %}
+      </a>
+      {{ track(video) }}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
 {% else %}
 <p class="empty">No videos yet. Type a theme above, and Claude will suggest stories for you to choose from.</p>
-{% endif %}
+{% endfor %}
 {% endblock %}

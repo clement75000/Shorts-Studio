@@ -2,10 +2,10 @@
 const page = document.getElementById("page");
 
 // Only what the owner changed counts, not what the page filled in.
-function isChanged(place) {
+function isChanged() {
   return (
-    [...place.querySelectorAll("input:not([type=hidden]), textarea")].some((i) => i.value !== i.defaultValue) ||
-    [...place.querySelectorAll("select")].some((menu) => {
+    [...page.querySelectorAll("input:not([type=hidden]), textarea")].some((i) => i.value !== i.defaultValue || i.checked !== i.defaultChecked) ||
+    [...page.querySelectorAll("select")].some((menu) => {
       const usual = [...menu.options].findIndex((option) => option.defaultSelected);
       return menu.selectedIndex !== Math.max(usual, 0);
     })
@@ -13,7 +13,7 @@ function isChanged(place) {
 }
 
 function isBusy() {
-  const typed = isChanged(page);
+  const typed = isChanged();
   const typing = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName);
   const selecting = !document.getSelection().isCollapsed;
   const listening = [...page.querySelectorAll("audio, video")].some((a) => !a.paused);
@@ -41,10 +41,10 @@ async function refresh() {
   }
 }
 
-// Another button, such as Approve, would lose what was written for Claude and not sent.
+// Another button, such as Approve, would lose what was written under the shots and not sent.
 page.addEventListener("submit", (event) => {
-  const shots = page.querySelector("form.shots");
-  if (!shots || event.target === shots || !isChanged(shots)) return;
+  const wishes = [...page.querySelectorAll("textarea[form=decision]")].some((wish) => wish.value);
+  if (!wishes || event.submitter?.matches(".ask")) return;
   if (!confirm("You wrote changes for Claude and did not send them. Go on without them?")) event.preventDefault();
 });
 

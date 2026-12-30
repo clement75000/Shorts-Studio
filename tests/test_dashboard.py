@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 import time
@@ -8,6 +9,7 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
+from shorts_studio import storyboard
 from shorts_studio.concepts import load_concepts
 from shorts_studio.dashboard.app import LABELS, create_app
 from shorts_studio.dashboard.run import hide_closed_connections, worker_thread
@@ -208,6 +210,37 @@ def test_refusal_needs_a_reason_and_waits_for_a_retry(store, worker, browser) ->
     assert "Idea: refused" in page
     assert "Shorter &lt;please&gt;" in page
     assert "next in line" in click(browser, f"{path}/retry").text
+
+
+def test_a_video_shows_its_first_shot_as_a_poster(store, worker, browser, tmp_path) -> None:
+    video = add_demo_video(store)
+    assert "/still" not in browser.get("/").text
+    assert browser.get(f"/videos/{video}/still").status_code == 404
+    pictures = {"before-0": b"old", "shot-02": b"second", "shot-01": b"first"}
+    for name, data in pictures.items():
+        (tmp_path / f"{name}.png").write_bytes(data)
+    run_until_needed(worker)
+    store.approve(video, "idea", store.attempt_to_approve(video, "idea").id, choice=0)
+    run_until_needed(worker)
+    store.approve(video, "script", store.attempt_to_approve(video, "script").id)
+    run_until_needed(worker)
+    [board] = store.attempts(video, "storyboard")
+    folder = tmp_path / "videos" / str(video) / "storyboard" / str(board.number)
+    folder.mkdir(parents=True, exist_ok=True)
+    places = {name: str(tmp_path / f"{name}.png") for name in pictures}
+    (folder / storyboard.FILE).write_text(json.dumps(places), encoding="utf-8")
+    assert f"/videos/{video}/still" in browser.get("/").text
+    assert browser.get(f"/videos/{video}/still").content == b"first"
+
+
+def test_videos_are_sorted_by_who_has_to_act(store, worker, browser) -> None:
+    add_demo_video(store, "Asks the owner")
+    run_until_needed(worker)
+    add_demo_video(store, "Goes on alone")
+    page = browser.get("/").text
+    order = ["Waiting for you", "Asks the owner", "In production", "Goes on alone"]
+    assert sorted(order, key=page.index) == order
+    assert "<h2>Finished</h2>" not in page
 
 
 def test_old_page_cannot_approve_a_newer_result(store, worker, browser) -> None:

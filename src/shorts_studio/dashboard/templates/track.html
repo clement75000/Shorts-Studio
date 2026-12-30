@@ -1,7 +1,8 @@
-{% macro track(video) %}
-<ol class="track" aria-label="Progress: {{ video.finished_steps }} of {{ video.steps|length }} steps done">
+{# The steps as clips on a timeline. With links, each clip has its name and opens its step below. #}
+{% macro track(video, links=false) %}
+<ol class="track{{ " named" if links }}" aria-label="Progress: {{ video.finished_steps }} of {{ video.steps|length }} steps done">
   {% for step in video.steps %}
-  <li class="{{ step.look }}" title="{{ step.label }}: {{ step.state }}"><span>{{ step.label }}: {{ step.state }}</span></li>
+  <li class="{{ step.look }}" title="{{ step.label }}: {{ step.state }}">{% if links %}<a href="#step-{{ step.name }}">{{ step.label }}<span class="unseen">: {{ step.state }}</span></a>{% else %}<span class="unseen">{{ step.label }}: {{ step.state }}</span>{% endif %}</li>
   {% endfor %}
 </ol>
 {% endmacro %}

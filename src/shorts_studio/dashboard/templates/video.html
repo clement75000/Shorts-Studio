@@ -1,15 +1,6 @@
 {% extends "base.html" %}
 {% from "track.html" import track %}
 {% from "skills.html" import show_skills %}
-{% from "facts.html" import show_facts %}
-{% from "script.html" import show_script %}
-{% from "voice.html" import show_voice %}
-{% from "shots.html" import show_shots %}
-{% from "storyboard.html" import show_storyboard, show_missing %}
-{% from "preview.html" import show_preview %}
-{% from "render.html" import show_render %}
-{% from "edit.html" import show_edit %}
-{% from "details.html" import show_details %}
 {% block title %}{{ video.project.title }} – Shorts Studio{% endblock %}
 {% block tools %}<button id="chat-button" type="button" aria-controls="chat" aria-expanded="false">Claude's chat</button>{% endblock %}
 {% block side %}{% include "chat.html" %}{% endblock %}
@@ -20,186 +11,14 @@
   <h1>{{ video.project.title }}</h1>
   <p>{% if video.project.theme and video.project.theme != video.project.title %}Theme: {{ video.project.theme }}. {% endif %}{{ video.finished_steps }} of {{ video.steps|length }} steps done</p>
 </div>
-{{ track(video) }}
-
-{% if not current %}
-<section class="panel done"><h2>This video is finished</h2></section>
-{% elif to_approve %}
-<section class="panel needs_approval">
-  {% if confirms %}
-  <h2>{{ "Try the upload again?" if current.look == "failed" else "Publish this video?" }}</h2>
-  {% if current.look == "failed" %}<p class="error">{{ current.attempts[0].error }}</p>{% endif %}
-  <p>Nothing is uploaded until you confirm. After publishing, the video can no longer be changed.</p>
-  {% else %}
-  <h2>{{ "Which story do you want to tell?" if current.name == "idea" else current.label ~ ": is this right?" }}</h2>
-  {% endif %}
-  {% if current.name == "idea" %}
-  <p>These are Claude's suggestions. Their facts are checked after you choose.</p>
-  <form method="post" action="{{ address }}/idea/approve">
-    <input type="hidden" name="form_token" value="{{ form_token }}">
-    <input type="hidden" name="attempt" value="{{ to_approve.id }}">
-    <ol class="ideas">
-      {% for idea in to_approve.output.ideas %}
-      <li>
-        <div class="idea-head"><h3>{{ idea.title }}</h3><p class="score"><strong>{{ idea.score }}</strong> out of 100</p></div>
-        <p>{{ idea.story }}</p>
-        <dl>
-          <dt>Opens with</dt><dd>{{ idea.opening }}</dd>
-          <dt>Ends at</dt><dd>{{ idea.end_point }}</dd>
-          <dt>To check</dt><dd>{{ idea.caution }}</dd>
-        </dl>
-        <details id="marks-{{ loop.index }}">
-          <summary>Why this score?</summary>
-          <ul>
-            {% for mark in idea.marks %}<li><strong>{{ mark.mark }} out of 10</strong>{% if mark.weight > 1 %} (counts {{ mark.weight }} times){% endif %}: {{ mark.question }} {{ mark.reason }}</li>{% endfor %}
-          </ul>
-        </details>
-        <button class="main" name="choice" value="{{ loop.index0 }}">Choose this story</button>
-      </li>
-      {% endfor %}
-    </ol>
-  </form>
-  {% elif current.name == "script" %}
-  <p>Read it aloud once. Lines marked “Not a fact” need your attention: nothing in them may be false.</p>
-  {{ show_script(to_approve.output, "approve") }}
-  {% elif current.name == "storyboard" and storyboards.get(to_approve.number) %}
-  {% set board = storyboards[to_approve.number] %}
-  <p>{% if board.result.looked %}The art director looked at every picture, and Claude corrected what it found. {% endif %}Judge the story, the places, the light and what the camera shows. People and materials are still simple: Claude gives them their real look in the next step, which takes much longer.</p>
-  {{ show_missing(board.plan) }}
-  <form method="post" action="{{ address }}/storyboard/ask" class="shots">
-    <input type="hidden" name="form_token" value="{{ form_token }}">
-    <input type="hidden" name="attempt" value="{{ to_approve.id }}">
-    {{ show_storyboard(board, address, longest_wish) }}
-    <div class="save">
-      <label for="whole">Something else, for the whole video?</label>
-      <textarea id="whole" name="note" rows="2" maxlength="2000"></textarea>
-      <button>Send to Claude</button>
-      <p class="when">You can ask for several changes first. Claude changes the shots, the art director looks again, and only the shots that look different are drawn again.</p>
-    </div>
-  </form>
-  {% elif current.name == "preview" and to_approve.output.video %}
-  <p>This is a quick, small version. Check the story, the movements and the captions, not the sharpness.</p>
-  {{ show_preview(to_approve.output, "%s/preview/%d/video"|format(address, to_approve.number)) }}
-  <p>If you refuse, choose below what Claude does again from your note. Then a new preview is made.</p>
-  {% elif current.name == "final_approval" and to_approve.output.details.texts %}
-  <p>This is what YouTube will get, with a short reference code added at the end of the description. Nothing is uploaded yet: you confirm the upload in the next step.</p>
-  <video controls playsinline preload="metadata" src="{{ address }}/final_approval/{{ to_approve.number }}/video"></video>
-  {{ show_details(to_approve.output.details, "approve") }}
-  <p>If you refuse, Claude writes the title and description again from your note. To change the video itself, run an earlier step again from the list below.</p>
-  {% else %}
-  <pre tabindex="0">{{ to_approve.output|pretty }}</pre>
-  {% endif %}
-  <div class="actions">
-    {% if current.name != "idea" %}
-    <form method="post" action="{{ address }}/{{ current.name }}/approve" class="refuse">
-      <input type="hidden" name="form_token" value="{{ form_token }}">
-      <input type="hidden" name="attempt" value="{{ to_approve.id }}">
-      {% if not confirms %}
-      <label for="remark">Approve, and do something better next time? (optional)</label>
-      <input id="remark" name="note" maxlength="2000" autocomplete="off">
-      {% endif %}
-      <button class="main">{{ "Upload to YouTube" if confirms else "Approve" }}</button>
-    </form>
-    {% endif %}
-    {% if not confirms and current.name != "storyboard" %}
-    <form method="post" action="{{ address }}/{{ current.name }}/refuse" class="refuse">
-      <input type="hidden" name="form_token" value="{{ form_token }}">
-      <input type="hidden" name="attempt" value="{{ to_approve.id }}">
-      <label for="note">{{ "None of these? Say what you want instead" if current.name == "idea" else "What should change?" }}</label>
-      <input id="note" name="note" required maxlength="2000" autocomplete="off">
-      {% if redone_by.get(current.name, ())|length > 1 %}
-      <label for="redo">What should be done again?</label>
-      <select id="redo" name="redo">
-        {% for name in redone_by[current.name] %}<option value="{{ name }}">{{ redo_labels[name] }}</option>{% endfor %}
-      </select>
-      {% endif %}
-      <button>Refuse</button>
-    </form>
-    {% endif %}
-  </div>
-  {% if not confirms %}<p class="when">Your notes also become <a href="/lessons">lessons</a> for later videos.</p>{% endif %}
-</section>
-{% elif current.look == "not_built" %}
-<section class="panel">
-  <h2>{{ current.label }}: not built yet</h2>
-  <p>This video is saved. It goes on by itself once a new version of the app adds this step.</p>
-</section>
-{% elif current.look == "unknown" %}
-<section class="panel unknown">
-  <h2>Is this video already on YouTube?</h2>
-  <p>The upload was interrupted, so this video is blocked to avoid publishing it twice.
-    Look in YouTube Studio for a video whose description contains <strong>{{ current.attempts[0].input.code }}</strong>.</p>
-  <p class="error">{{ current.attempts[0].error }}</p>
-</section>
-{% elif current.look in ("failed", "refused") %}
-<section class="panel failed">
-  <h2>{{ current.label }}: {{ current.state|lower }}</h2>
-  {% if current.look == "failed" %}<p class="error">{{ current.attempts[0].error }}</p>
-  {% else %}<p>You asked for: {{ current.refusal }}</p>
-  <p>Run this step again, or an earlier one from the list below.</p>{% endif %}
-  <form method="post" action="{{ address }}/{{ current.name }}/retry">
-    <input type="hidden" name="form_token" value="{{ form_token }}">
-    <button class="main">Run again</button>
-  </form>
-</section>
-{% else %}
-<section class="panel {{ current.look }}">
-  <h2>{{ current.label }}: {{ current.state|lower }}</h2>
-  {% if progress %}<p>{{ progress }}.</p>{% endif %}
-  {% if current.name == "storyboard" and current.look == "running" and storyboards.get(current.attempts[0].number) %}{{ show_storyboard(storyboards[current.attempts[0].number], address) }}{% endif %}
-  {% if current.name == "render" and current.look == "running" %}<p>This can take hours. Leave the app and the computer on; the app keeps Windows awake. You can stop it with Ctrl+C at any time: it goes on where it stopped at the next start.</p>{% endif %}
-  {% if current.look == "queued" and current.attempts and current.attempts[0].error %}<p>Last try: {{ current.attempts[0].error }}</p>{% endif %}
-</section>
-{% endif %}
-
+{{ track(video, links=true) }}
+{% if to_approve %}{% include "approve.html" %}{% else %}{% include "now.html" %}{% endif %}
+{% include "steps.html" %}
 {% if skills %}
-<h2 class="list-title">Skills at work</h2>
-<p class="when">Who does what in this video, and what they delivered. The guides are part of the question that Claude gets; in the 3D work, Claude also opens them itself.</p>
-{{ show_skills(skills) }}
+<section class="records">
+  <h2>Skills at work</h2>
+  <p class="when">Who does what in this video, and what they delivered. The guides are part of the question that Claude gets; in the 3D work, Claude also opens them itself.</p>
+  {{ show_skills(skills) }}
+</section>
 {% endif %}
-
-<h2 class="list-title">Steps</h2>
-<ol class="steps">
-  {% for step in video.steps %}
-  <li>
-    <details id="step-{{ step.name }}">
-      <summary>
-        <span class="name">{{ step.label }}</span>
-        <span class="status {{ step.look }}">{{ step.state }}</span>
-        <span class="count">{% if step.attempts|length > 1 %}{{ step.attempts|length }} attempts{% endif %}</span>
-      </summary>
-      {% for attempt in step.attempts %}
-      <article>
-        <h3>Attempt {{ attempt.number }}: {{ attempt.state }}</h3>
-        <p class="when">Started {{ attempt.started_at|local_time }}{% if attempt.finished_at %}, ended {{ attempt.finished_at|local_time }}{% endif %}</p>
-        {% if attempt.error %}<p class="error">{{ attempt.error }}</p>{% endif %}
-        {% if skills_of[step.name].get(attempt.number) %}{{ show_skills(skills_of[step.name][attempt.number], false) }}{% endif %}
-        {% if step.name == "fact_check" and attempt.output is not none %}
-        {% set latest = loop.first and step.look == "done" and step.can_retry %}
-        {{ show_facts(attempt.output, by_hand if loop.first else {}, {"address": address ~ "/fact_check/confirm", "token": form_token, "attempt": attempt.id} if latest else none) }}
-        {% elif step.name == "preview" and attempt.output is not none and attempt.output.video %}{{ show_preview(attempt.output, "%s/preview/%d/video"|format(address, attempt.number)) }}
-        {% elif step.name == "edit" and attempt.output is not none and attempt.output.megabytes %}{{ show_edit(attempt.output, "%s/edit/%d/video"|format(address, attempt.number)) }}
-        {% elif step.name == "details" and attempt.output is not none and attempt.output.texts %}{{ show_details(attempt.output, "details-%d"|format(attempt.number)) }}
-        {% elif step.name == "final_approval" and attempt.output is not none and attempt.output.details.texts %}<p>The video of the Edit step, with the title “{{ attempt.output.details.title }}”.</p>
-        {% elif step.name == "render" and attempt.output is not none and attempt.output.shots %}{{ show_render(attempt.output, "%s/render/%d"|format(address, attempt.number)) }}
-        {% elif step.name == "storyboard" and storyboards.get(attempt.number) %}{{ show_storyboard(storyboards[attempt.number], address) }}
-        {% elif step.name == "shot_list" and attempt.output is not none %}{% if attempt.input.corrected_during %}<p>Corrected by Claude after the art director looked at the storyboard.</p>{% endif %}{{ show_shots(attempt.output) }}
-        {% elif step.name == "voice" and attempt.output is not none %}{{ show_voice(attempt.output, "%s/voice/%d"|format(address, attempt.number), voice_use if loop.first else {}, voice_limits) }}
-        {% elif step.name == "script" and attempt.output is not none %}{{ show_script(attempt.output, "attempt-%d"|format(attempt.number)) }}
-        {% elif attempt.output is not none %}<pre tabindex="0">{{ attempt.output|pretty }}</pre>{% endif %}
-      </article>
-      {% else %}
-      <p class="when">This step has not run yet.</p>
-      {% endfor %}
-      {% if step.can_retry and step.look != "not_built" and not (step.is_current and step.look in ("failed", "refused")) %}
-      <form method="post" action="{{ address }}/{{ step.name }}/retry">
-        <input type="hidden" name="form_token" value="{{ form_token }}">
-        <button>Run again</button>
-        <p class="when">The steps after it will also run again, and need your approval again.</p>
-      </form>
-      {% endif %}
-    </details>
-  </li>
-  {% endfor %}
-</ol>
 {% endblock %}

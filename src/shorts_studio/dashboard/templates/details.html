@@ -1,23 +1,27 @@
 {% from "facts.html" import show_sources %}
 {% macro show_details(details, prefix) %}
-<h3>{{ details.title }}</h3>
+<h3 class="video-title">{{ details.title }}</h3>
 <pre class="description" tabindex="0">{{ details.description }}</pre>
+{% for text in details.texts if text.warning %}<p class="error">Please check “{{ text.text }}” {{ text.warning }}</p>{% endfor %}
 <dl>
   <dt>“Altered or synthetic content” label on YouTube</dt><dd><strong>{{ "Yes" if details.altered.answer else "No" }}.</strong> {{ details.altered.reason }}</dd>
   <dt>Made for children</dt><dd><strong>{{ "Yes" if details.for_children.answer else "No" }}.</strong> {{ details.for_children.reason }}</dd>
 </dl>
-{% for text in details.texts if text.warning %}<p class="error">Please check “{{ text.text }}” {{ text.warning }}</p>{% endfor %}
 <details id="{{ prefix }}-proof">
   <summary>See the proof of each sentence</summary>
+  <ul class="proofs">
   {% for text in details.texts %}
-  <p class="spoken">{{ text.text }}</p>
+  <li>
+  <p class="claim">{{ text.text }}</p>
   {% if text.facts %}
   {% for number in text.facts %}
   {% set fact = details.facts[number|string] %}
-  <p class="claim"><span class="label {{ fact.label }}">{{ fact.label|capitalize }}</span> {{ fact.text }}</p>
+  <p><span class="label {{ fact.label }}">{{ fact.label|capitalize }}</span> {{ fact.text }}</p>
   {{ show_sources(fact) }}
   {% endfor %}
   {% else %}<p><span class="label not-a-fact">Not a fact</span> {{ text.not_a_fact_because }}</p>{% endif %}
+  </li>
   {% endfor %}
+  </ul>
 </details>
 {% endmacro %}
