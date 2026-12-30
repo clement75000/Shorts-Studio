@@ -9,8 +9,8 @@ Style:
 
 - The video is tall, for phones, and very short: three to five shots. The captions are added later,
   so keep the subject near the middle.
-- The kit is used exactly as it is: no new object, movement or place can be built for this video.
-  In "what", describe only what the kit's actions really show.
+- Start from the kit's actions. Ask for something new only if the story or the universe needs it,
+  and keep that list short.
 - The first shot shows the creature and its problem together, large.
 - Show feelings from close, and the turn of the story wide enough to understand it at once.
 - One action per shot, with time to read it. Give the last shot the most time.

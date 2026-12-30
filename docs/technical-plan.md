@@ -313,7 +313,7 @@ Added on 30 December 2026, at the owner's request, to test the whole pipeline wi
 
 - A small cartoon creature has one problem and a surprising end, in 8 to 10 seconds. The stories are invented, so there is no fact check, no source note and no countdown.
 - Its kit is in the `stylized` look only: one creature with ten actions, a flower, a little cloud, a star, and one garden with three lights. Everything is made with code, so nothing is downloaded.
-- `claude_builds` is off, to keep the test short: the videos use the scenes of the kit as they are. With `claude_builds = true`, Claude improves them before the preview, which can take hours.
+- `claude_builds` is on, by the owner's decision of 30 December 2026: Claude improves the scenes of the kit before the preview, which can take hours.
 - It needed one change to the pipeline: the script step always asked for checked facts. Nothing in this change is about Tiny Stories.
 - Not tested yet: a whole video with the real Claude.
 

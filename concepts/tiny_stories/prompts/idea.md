@@ -4,7 +4,8 @@ invented story about a small creature in $shortest to $longest seconds.
 Theme chosen by the owner: $theme
 
 The 3D kit has one kind of creature, a flower, a little cloud that can rain, and a small glowing
-star, in one garden, in the morning, at sunset or at night. Build the stories from these only.
+star, in one garden, in the morning, at sunset or at night. Build the stories mostly from these: a new
+movement or one small object can be made, but not a second place.
 
 A good idea:
 

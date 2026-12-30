@@ -14,7 +14,7 @@ question = "Is the ending surprising, and does it make people smile?"
 weight = 3
 
 [buildable]
-question = "Can the existing 3D kit show it, without any new model or movement?"
+question = "Can it be built from the existing 3D kit, with few new models or movements?"
 weight = 3
 
 [short]
