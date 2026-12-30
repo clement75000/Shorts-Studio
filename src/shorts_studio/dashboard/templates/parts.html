@@ -1,0 +1,13 @@
+{# The 3D parts of a finished video that later stories of the same country and time may use. #}
+{% macro show_parts(kept, address, number, approved=false) %}
+{% if kept and kept.parts %}
+<h3>3D parts to keep</h3>
+<p>{% if approved %}These are saved in the universe.{% else %}If you approve, these are saved in the universe.{% endif %} Only later stories of the same country and time get them.</p>
+<ul class="pictures parts">
+  {% for part in kept.parts %}
+  <li><img src="{{ address }}/final_approval/{{ number }}/part/{{ part.id }}" alt="{{ part.what }}" width="540" height="960">{{ part.what }} <span class="when">{{ part.where }}</span></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if kept and kept.problem %}<p class="when">Some 3D parts could not be kept, which does not change this video: {{ kept.problem }}</p>{% endif %}
+{% endmacro %}

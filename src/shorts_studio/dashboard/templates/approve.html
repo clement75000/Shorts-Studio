@@ -5,6 +5,7 @@
 {% from "storyboard.html" import show_storyboard, show_missing %}
 {% from "preview.html" import show_preview %}
 {% from "details.html" import show_details %}
+{% from "parts.html" import show_parts %}
 {% set output = to_approve.output %}
 {% set board = storyboards.get(to_approve.number) if current.name == "storyboard" %}
 <section class="panel needs_approval">
@@ -38,6 +39,7 @@
       <video controls playsinline preload="metadata" src="{{ address }}/final_approval/{{ to_approve.number }}/video"></video>
       <div class="notes">{{ show_details(output.details, "approve") }}</div>
     </div>
+    {% if not confirms %}{{ show_parts(output.kept, address, to_approve.number) }}{% endif %}
     {% elif current.name != "idea" and not confirms %}
     <pre tabindex="0">{{ output|pretty }}</pre>
     {% endif %}

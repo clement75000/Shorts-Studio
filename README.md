@@ -106,6 +106,10 @@ The storyboard and the preview need **Blender 5.2** on your computer, from [blen
 
 The Preview step starts when you approve the storyboard. Claude improves the 3D scenes, and an art director, also Claude, looks at a few pictures and may ask for corrections, twice at most. The page then shows its scores. This has no time limit: it can take several hours and uses a lot of your Claude plan. If the scenes cannot be finished, the step stops and says why, and "Run again" goes on from the saved work. Under "Skills at work", the page shows which skill does what, and what it delivered. It uses your graphics card, so close games and other heavy programs. When it is done, watch the video and approve it, or refuse it, say what to change, and choose what Claude does again: the plan of the shots, or only the 3D work.
 
+## Keep 3D parts for later videos
+
+Before the final approval, Claude takes a few good 3D parts out of the finished video, such as a desk, a street or a coat. You see their pictures under the video. When you approve it, the app saves them in the `universes` folder, with a country and years. Only later stories of the same country and time get them. To forget a part, delete its folder in `universes`, under `parts`.
+
 ## Licence
 
 All rights reserved: not to be copied or reused without permission. See [LICENSE](LICENSE).

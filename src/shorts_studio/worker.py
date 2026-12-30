@@ -52,7 +52,8 @@ StepFunction = Callable[[Job], Any]
 
 
 LEARNING = "lessons"
-LESSONS_FROM = {"storyboard": "shot_list"}  # it corrects the shot list, so it follows its lessons
+# The storyboard corrects the shot list, and the final approval keeps parts of the 3D work.
+LESSONS_FROM = {"storyboard": "shot_list", "final_approval": "preview"}
 
 
 class Worker:

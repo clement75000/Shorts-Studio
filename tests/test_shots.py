@@ -307,6 +307,7 @@ def test_the_universe_reaches_claude(run, monkeypatch) -> None:
 # --- A neutral kit shows nothing of the story ---
 
 ROOF = {"id": "roof", "what": "A flat roof in London in 1923, with a low stone edge"}
+LONDON = {"country": "GB", "town": "London", "first_year": 1923, "last_year": 1923}
 
 
 def on_the_roof(**changes) -> dict:
@@ -318,7 +319,7 @@ def on_the_roof(**changes) -> dict:
     ]
     lines[1] = lines[1] | {"camera": camera | {"framing": "close"}} | changes
     who = {"id": "dryland", "model": "man", "who": "A BBC engineer in a wool coat"}
-    return {"cast": [who], "shots": lines, "missing": [], "sets": [ROOF]}
+    return {"cast": [who], "shots": lines, "missing": [], "sets": [ROOF], "setting": LONDON}
 
 
 NEUTRAL_KIT = load_concept(CONCEPTS / "last_60_seconds").kit
@@ -330,6 +331,11 @@ NEUTRAL_KIT = load_concept(CONCEPTS / "last_60_seconds").kit
         (on_the_roof(set="tower"), 'happens in "tower", which is not in "sets"'),
         (on_the_roof(place="empty_room"), 'puts the set "roof" in another place'),
         (on_the_roof() | {"sets": [ROOF | {"what": ""}]}, 'does not say what "roof" is'),
+        (on_the_roof() | {"setting": None}, '"setting" is missing'),
+        (on_the_roof() | {"setting": LONDON | {"country": "England"}}, "two capital letters"),
+        (on_the_roof() | {"setting": LONDON | {"country": ""}}, "it must have a country"),
+        (on_the_roof() | {"setting": LONDON | {"first_year": 1800}}, "at most 100 years"),
+        (on_the_roof() | {"setting": LONDON | {"last_year": 1900}}, "from the first to the last"),
     ],
 )
 def test_the_real_places_must_be_described(plan, problem) -> None:

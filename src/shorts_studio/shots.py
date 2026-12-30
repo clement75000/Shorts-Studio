@@ -10,7 +10,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from shorts_studio import motion, shot_review, storytelling, universe
+from shorts_studio import motion, parts, shot_review, storytelling, universe
 from shorts_studio.camera import FRAMINGS, HEIGHTS, MOVES
 from shorts_studio.concepts import Concept
 from shorts_studio.kit import Kit
@@ -64,6 +64,10 @@ THE KIT IS NEUTRAL
 It shows no time and no country: only positions, movements, light and sizes. Never plan a story
 around it. Plan what really happened where it really happened, and say what must be built.
 
+- "setting" says where and when the pictures happen. "country" is the two capital letters of the
+  country in which the place lies today, such as "GB", and "town" its English name. Leave the town
+  empty outside towns, and both empty if there is no country, such as at sea. "first_year" and
+  "last_year" are the years that the pictures show, often the same one. Years BC are negative.
 - "sets" has every real place of the story, each with a short id, such as "roof", and "what": which
   place it is, in which town and year, and its shape, size, materials and objects, as far as the
   facts allow. Do not invent what they do not support: say "plain" instead. Each shot names its
@@ -121,6 +125,7 @@ def correct_shots(
         "shots": [{name: shot.get(name, "") for name in PLANNED} for shot in plan["shots"]],
         "missing": plan["missing"],
         "sets": plan.get("sets", []),
+        "setting": plan.get("setting"),
     }
     question = _again(_prompt(job, concept, lines), mine, notes)
     better = _good_plan(job, concept, question, lines, length, DRAFTS_AFTER_REVIEW)
@@ -215,7 +220,7 @@ def _prompt(job: Job, concept: Concept, lines) -> str:
         shown = " ".join(f"{i}:{w['text']}({w['start']:.1f})" for i, w in enumerate(words, 1))
         narration.append(f"{line}, {words[0]['start']:.1f} to {words[-1]['end']:.1f} s: {shown}")
     facts = [f"- {fact['text']}" for fact in script["facts"].values()]
-    parts = [
+    asks = [
         concept.prompt(
             "shot_list", title=story["title"], end_point=story["end_point"], look=concept.look
         ),
@@ -237,16 +242,16 @@ def _prompt(job: Job, concept: Concept, lines) -> str:
         f"The voice ends at {job.results['voice']['seconds']:.1f} s.",
         "",
     ]
-    parts.append(for_prompt(job.lessons))
+    asks.append(for_prompt(job.lessons))
     if job.feedback:
         if job.history:
             before = {name: job.history[-1][name] for name in ("cast", "shots")}
-            parts.append(
+            asks.append(
                 "The last shot list, which the owner saw as pictures or as a video:\n"
                 f"{json.dumps(before)}\n"
             )
-        parts.append(f"The owner refused it. Change only what they ask for:\n{job.feedback}\n")
-    return "\n".join(parts)
+        asks.append(f"The owner refused it. Change only what they ask for:\n{job.feedback}\n")
+    return "\n".join(asks)
 
 
 def _show_kit(kit: Kit) -> str:
@@ -287,6 +292,9 @@ def _schema(kit: Kit, lines: Sequence[str]) -> dict[str, Any]:
     if kit.neutral:
         shot["set"] = TEXT
         plan["sets"] = list_of(fields({"id": TEXT, "what": TEXT}))
+        year = {"type": "integer"}
+        setting = {"country": TEXT, "town": TEXT, "first_year": year, "last_year": year}
+        plan["setting"] = fields(setting)
     return fields(plan | {"shots": list_of(fields(shot))})
 
 
@@ -328,9 +336,18 @@ def _read(answer: Any) -> dict[str, Any]:
                 {name: str(item[name]).strip() for name in ("id", "what")}
                 for item in answer.get("sets", [])
             ],
+            "setting": _setting(answer.get("setting")),
         }
     except (KeyError, TypeError, ValueError) as error:
         raise BadShots("Claude's shot list is incomplete. Try again") from error
+
+
+def _setting(given: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """Where and when the story happens. A kit that is not neutral does not need it."""
+    if given is None:
+        return None
+    texts = {name: " ".join(str(given[name]).split()) for name in ("country", "town")}
+    return texts | {name: int(given[name]) for name in ("first_year", "last_year")}
 
 
 def find_problems(plan: Mapping[str, Any], kit: Kit, lines, length: float) -> list[str]:
@@ -345,6 +362,7 @@ def find_problems(plan: Mapping[str, Any], kit: Kit, lines, length: float) -> li
     problems += _missing_fixtures(shots, models, kit)
     if kit.neutral:
         problems += _set_problems(plan["sets"], shots)
+        problems += parts.setting_problems(plan["setting"])
     for number, (one, two) in enumerate(zip(shots, shots[1:], strict=False), 2):
         if _view(one) == _view(two):
             problems.append(f"Shot {number} shows the same view as the shot before it.")
@@ -519,4 +537,5 @@ def _result(plan: Mapping[str, Any], lines, length: float) -> dict[str, Any]:
         "shots": shots,
         "missing": plan["missing"],
         "sets": plan["sets"],
+        "setting": plan["setting"],
     }
