@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from shorts_studio.concepts import load_concept
+from shorts_studio.concepts import Concept, load_concept
 from shorts_studio.database import open_database
 from shorts_studio.fakes import fake_modules
 from shorts_studio.paths import CONCEPTS
@@ -303,3 +303,11 @@ def test_the_editor_knows_the_owners_wishes_and_lessons(studio: Studio) -> None:
     studio.write(GOOD, CLEAN, FINE)
     assert "Keep it calm" in studio.prompts[-1]
     assert "- Start with a question" in studio.prompts[-1]
+
+
+def test_the_universe_reaches_the_writer_and_the_editor(studio: Studio, monkeypatch) -> None:
+    monkeypatch.setattr(Concept, "world", lambda self, work: f"WORLD {work}")
+    studio.write(GOOD, CLEAN, FINE)
+    writing, _, editor = studio.prompts
+    assert "WORLD screenwriting" in writing
+    assert "WORLD screenwriting" in editor

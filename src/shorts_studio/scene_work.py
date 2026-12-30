@@ -18,7 +18,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import art_direction, motion
+from shorts_studio import art_direction, motion, universe
 from shorts_studio.concepts import Concept
 from shorts_studio.lessons import for_prompt
 from shorts_studio.modules import Paused, PlanLimit
@@ -311,6 +311,7 @@ def _prompt(job: Job, concept: Concept, folder: Path) -> str:
             kit=concept.folder / "kit",
         ),
         concept.style_guide,
+        concept.world(universe.PICTURES),
         "FACTS",
         *(f"- {fact['text']}" for fact in facts),
         "",

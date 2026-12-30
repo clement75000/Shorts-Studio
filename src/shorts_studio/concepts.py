@@ -10,8 +10,10 @@ from pathlib import Path
 from typing import Any
 
 from shorts_studio.kit import Kit, load_kit
+from shorts_studio.paths import UNIVERSES
 from shorts_studio.settings import ConceptError, Settings
 from shorts_studio.steps import check_steps
+from shorts_studio.universe import Universe, load_universe
 
 # No concept can leave these out, so none can skip the owner's approval of the video.
 REQUIRED_STEPS = (
@@ -54,6 +56,7 @@ class Concept:
     look: str
     style: str  # one of STYLES
     art_direction: str  # the style guide of this look; empty if the concept has none
+    universe: Universe | None  # the world of all its videos
     claude_builds: bool  # Claude writes and runs Blender code for the scenes, unrestricted
     countdown: int | None  # seconds shown on the screen, down to zero
     for_children: bool  # YouTube asks it for every video
@@ -71,6 +74,12 @@ class Concept:
         guide = f"\nTHE STYLE GUIDE\n{self.art_direction}\n" if self.art_direction else ""
         return f"THE LOOK\n{self.look}\n{guide}"
 
+    def world(self, work: str) -> str:
+        """What the universe says about a kind of work, for a prompt. Empty without a universe."""
+        if self.universe is None:
+            return ""
+        return self.universe.text(work, real_events="fact_check" in self.steps)
+
     def prompt(self, step: str, **values: Any) -> str:
         """The concept's own instructions for Claude, with $names replaced by their values."""
         path = self.folder / "prompts" / f"{step}.md"
@@ -85,7 +94,7 @@ class Concept:
         raise ConceptError(f"{self.id}/prompts/{step}.md: {problem}")
 
 
-def load_concept(folder: Path) -> Concept:
+def load_concept(folder: Path, universes: Path = UNIVERSES) -> Concept:
     if not re.fullmatch(r"[a-z][a-z0-9_]*", folder.name):
         raise ConceptError(f"{folder.name}: use only small letters, digits and _ in folder names")
     settings = Settings(folder / "concept.toml")
@@ -100,6 +109,7 @@ def load_concept(folder: Path) -> Concept:
         look=settings.text("look"),
         style=style,
         art_direction=_art_direction(folder, style),
+        universe=_universe(settings, universes),
         claude_builds="claude_builds" in settings.values
         and settings.take("claude_builds", bool, "true or false"),
         countdown=settings.number("countdown") if "countdown" in settings.values else None,
@@ -164,6 +174,17 @@ def _steps(settings: Settings) -> tuple[str, ...]:
     if "voice" in steps and "script" not in steps:
         settings.fail("the voice step needs the script step")
     return tuple(steps)
+
+
+def _universe(settings: Settings, universes: Path) -> Universe | None:
+    if "universe" not in settings.values:
+        return None
+    name = settings.text("universe")
+    if not re.fullmatch(r"[a-z][a-z0-9_-]*", name):
+        settings.fail("universe must be the name of a folder in universes")
+    if not (universes / name).is_dir():
+        settings.fail(f"the universe {name} does not exist")
+    return load_universe(universes / name)
 
 
 def _art_direction(folder: Path, style: str) -> str:

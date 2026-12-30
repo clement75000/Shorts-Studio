@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from shorts_studio.concepts import load_concept
+from shorts_studio.concepts import Concept, load_concept
 from shorts_studio.database import open_database
 from shorts_studio.fakes import fake_modules
 from shorts_studio.kit import load_kit
@@ -250,3 +250,9 @@ def test_after_three_bad_plans_the_step_fails(run):
 
 def test_an_incomplete_answer_is_explained(run):
     assert "incomplete" in run({"cast": [], "shots": [{}], "missing": []}).error
+
+
+def test_the_universe_reaches_claude(run, monkeypatch) -> None:
+    monkeypatch.setattr(Concept, "world", lambda self, work: f"WORLD {work}")
+    run(PLAN)
+    assert "WORLD motion" in run.claude.prompts[0]

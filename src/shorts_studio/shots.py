@@ -9,7 +9,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from shorts_studio import motion, storytelling
+from shorts_studio import motion, storytelling, universe
 from shorts_studio.concepts import Concept
 from shorts_studio.kit import Kit
 from shorts_studio.lessons import for_prompt
@@ -142,6 +142,7 @@ def _prompt(job: Job, concept: Concept, lines) -> str:
         ),
         RULES,
         concept.style_guide,
+        concept.world(universe.CAMERA),
         storytelling.for_shots(),
         motion.for_shots(),
         "KIT",

@@ -10,7 +10,7 @@
   <input type="hidden" name="form_token" value="{{ form_token }}">
   <label for="concept">Concept</label>
   <select id="concept" name="concept">
-    {% for concept in concepts.values() %}<option value="{{ concept.id }}">{{ concept.name }}</option>{% endfor %}
+    {% for concept in concepts.values() %}<option value="{{ concept.id }}">{{ concept.name }}{% if concept.universe %} (universe: {{ concept.universe.name }}){% endif %}</option>{% endfor %}
   </select>
   <label for="theme">Theme</label>
   <input id="theme" name="theme" required maxlength="{{ longest_theme }}" autocomplete="off" placeholder="ancient Rome">
