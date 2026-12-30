@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "tabs.html" import tab %}
+{% from "universe.html" import show_universe %}
+{% block title %}Universes – Shorts Studio{% endblock %}
+{% block page %}
+<div class="heading">
+  <h1>Universes</h1>
+  <p>The world that all videos of a concept share: how it looks, its rules and who lives in it. You approve it once, in the first video of the concept.</p>
+</div>
+{% set many = universes|length > 1 %}
+{% if many %}
+<div class="tabs" role="tablist" aria-label="Universes">
+  {% for universe in universes %}{{ tab("universe-" ~ universe.id, universe.world.name) }}{% endfor %}
+</div>
+{% endif %}
+{% for universe in universes %}
+<section class="record" id="universe-{{ universe.id }}"{% if many %} role="tabpanel" aria-labelledby="tab-universe-{{ universe.id }}"{% endif %}>
+  <p class="when">Used by {{ universe.concepts|join(", ") }}. Version {{ universe.world.version }}.</p>
+  {% if universe.videos %}
+  <h3>Newest pictures from its videos</h3>
+  <ul class="storyboard">
+    {% for video in universe.videos %}
+    <li><a href="/videos/{{ video.project.id }}"><img src="/videos/{{ video.project.id }}/still?of={{ video.still.parent.name }}" alt="" width="432" height="768">{{ video.project.title }}</a></li>
+    {% endfor %}
+  </ul>
+  <p class="when">A picture made before the latest version of the universe can look different.</p>
+  {% else %}
+  <p class="when">No video of this universe has a picture yet.</p>
+  {% endif %}
+  {{ show_universe(universe.world) }}
+  {% if universe.bible %}
+  <details class="fold" id="bible-{{ universe.id }}"><summary>Every rule, as Claude's skill wrote them</summary><pre>{{ universe.bible }}</pre></details>
+  {% endif %}
+</section>
+{% else %}
+<p class="empty">No universe yet. The first video of a concept proposes one, and it appears here once you approve it.</p>
+{% endfor %}
+{% endblock %}

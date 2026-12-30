@@ -305,6 +305,7 @@ A **universe** is a world with its own rules: shapes, light, movement, sound and
 - A concept whose universe is missing, a draft or out of date is not loaded, and the app says why.
 - The rules of each step and the 3D kit win over the universe. In a concept with a fact check, it decides only how real events are shown and told, and never adds a person, an object, a place or an event.
 - A new version of a universe also counts for the videos in progress: their next steps use it.
+- The Universes page (since 30 December 2026) shows each one: the newest pictures of its videos, its look, colors, characters and places, main rules, and the whole bible, folded. A video's page names its universe and links to it, because later videos have no Universe step. The page only shows; it changes nothing.
 - Not tested yet: how good the proposals of the real Claude are.
 - Not built yet: what a video adds to its world does not go back into the universe by itself.
 

@@ -190,7 +190,7 @@ fieldset label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap:
 .universe { display: grid; gap: 1rem; }
 .universe h3 { font: 700 2.25rem/1 var(--poster); font-stretch: 75%; }
 .universe h4 { margin: 0.5rem 0 -0.5rem; font-size: 1rem; font-weight: 650; }
-.palette { display: grid; gap: 0.5rem; list-style: none; padding: 0; }
+.palette { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 0.5rem 1rem; list-style: none; padding: 0; }
 .palette svg { width: 2.5rem; height: 1.5rem; vertical-align: middle; margin-right: 0.5rem; }
 
 /* The script, as for television: heard on the left, seen and proven on the right */
@@ -224,7 +224,7 @@ q { display: block; color: var(--soft); }
 .change img, .storyboard .change img { float: left; width: 4rem; margin: 0.2rem 0.6rem 0.25rem 0; }
 
 /* What a step made, and its earlier attempts */
-[id^="step-"][role="tabpanel"], #skills { scroll-margin-top: 100vh; } /* a link to a tab still shows the title and the tabs */
+[id^="step-"][role="tabpanel"], #skills, [id^="universe-"] { scroll-margin-top: 100vh; } /* a link to a tab still shows the title and the tabs */
 .record { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: clamp(1rem, 2.5cqi, 2rem); background: var(--sheet); }
 .panel + .record { padding-top: 0; }
 .record ul:not([class]) { padding-left: 1.25rem; max-width: 68ch; }
@@ -310,6 +310,7 @@ q { display: block; color: var(--soft); }
   .home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #chat-button { padding: 0 0.6rem; }
 }
+@media (max-width: 30rem) { .top nav .icon { display: none; } } /* three pages and the chat in one row */
 @media (max-height: 30rem) {
   /* A phone on its side is too low for two bars that stay in view. */
   .step-tabs { position: relative; top: 0; }

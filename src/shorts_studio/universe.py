@@ -1,7 +1,8 @@
 """The universe of a concept: a world with its own rules, shared by all its videos.
 
 The universe-architect skill checks it and makes one package of rules for each kind of work. This
-file only reads these packages; `universe_step.py` proposes a universe to the owner.
+file only reads these packages, and describes the universe for the dashboard. `universe_step.py`
+proposes one to the owner.
 """
 
 import json
@@ -18,6 +19,9 @@ WRITING = "screenwriting"  # ideas and script
 CAMERA = "motion"  # shot list
 PICTURES = "video"  # 3D work and art director
 PACKAGES = (WRITING, CAMERA, PICTURES)
+
+BIBLE = "BIBLE.md"  # every rule in words, made by the skill
+CAST = {"characters": "Characters", "locations": "Places", "objects": "Objects"}
 
 RULES = """\
 Every video of this series happens in the universe below. Keep its essential anchors and its
@@ -81,6 +85,53 @@ def load_universe(folder: Path) -> Universe:
         folder,
         _look(folder),
     )
+
+
+def describe(folder: Path) -> dict[str, Any]:
+    """What the owner sees of a universe. A part that it does not use stays empty."""
+    canon = _read(folder, "universe.json")
+    identity, visual = _part(canon, "identity"), _part(canon, "visual")
+    palette = _part(_part(visual, "color"), "palette")
+    anchors = _parts(canon, "anchors")
+    return {
+        "name": canon.get("name", folder.name),
+        "version": canon.get("version", ""),
+        "premise": identity.get("premise", ""),
+        "law": identity.get("concept", ""),
+        "style": visual.get("style", ""),
+        "feeling": identity.get("vision", ""),
+        "tone": identity.get("tone", ""),
+        "anchors": [anchor["rule"] for anchor in anchors if anchor["level"] == "essential"],
+        "free": [variable["rule"] for variable in _parts(canon, "variables")],
+        "palette": [
+            {"name": name, "hex": color["hex"], "role": color["role"]}
+            for name, color in palette.items()
+            if isinstance(color, dict)
+        ],
+        "never": [ban["rule"] for ban in _parts(canon, "forbidden")],
+        "cast": {title: found for kind, title in CAST.items() if (found := _cast(folder, kind))},
+    }
+
+
+def _cast(folder: Path, kind: str) -> list[dict[str, str]]:
+    """The characters, places or objects that come back in every video."""
+    records = [
+        _read(folder, f"{kind}/{path.name}") for path in sorted(folder.glob(f"{kind}/*.json"))
+    ]
+    return [
+        {"name": record.get("name", record["id"]), "what": record.get("canonical", "")}
+        for record in records
+    ]
+
+
+def _part(record: dict[str, Any], name: str) -> dict[str, Any]:
+    found = record.get(name)
+    return found if isinstance(found, dict) else {}
+
+
+def _parts(record: dict[str, Any], name: str) -> list[dict[str, Any]]:
+    """The entries of a part, without the words that say why a part is not used."""
+    return [entry for entry in _part(record, name).values() if isinstance(entry, dict)]
 
 
 def _look(folder: Path) -> Look | None:
