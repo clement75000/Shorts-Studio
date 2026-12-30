@@ -29,7 +29,7 @@
     {{ show_sources(claim) }}
     {% if claim.passages_not_found %}<p class="when">Left out because the passage was not in the page: {{ claim.passages_not_found }}.</p>{% endif %}
     {% if confirm_form and claim.label == "unproven" and number not in by_hand %}
-    <form method="post" action="{{ confirm_form.address }}" class="refuse">
+    <form method="post" action="{{ confirm_form.address }}" class="by-hand">
       <input type="hidden" name="form_token" value="{{ confirm_form.token }}">
       <input type="hidden" name="attempt" value="{{ confirm_form.attempt }}">
       <input type="hidden" name="claim" value="{{ number }}">

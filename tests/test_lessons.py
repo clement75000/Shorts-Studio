@@ -169,6 +169,11 @@ def test_notes_from_before_the_update_are_learned_too(tmp_path: Path, monkeypatc
             video = studio.create_project("rome", "Old", ["script"])
             attempt = studio.start(video, "script")
             studio.finish(attempt, {})
-            studio.reject(video, "script", attempt, NOTE)
+            # Written as that version did it: today's code knows newer columns.
+            connection.execute(
+                "INSERT INTO approvals (project_id, step, attempt_id, approved, note, decided_at)"
+                " VALUES (?, 'script', ?, 0, ?, '2026-01-01')",
+                (video, attempt, NOTE),
+            )
     with closing(open_database(path)) as connection:
         assert [note.text for note in Store(connection).notes_to_learn()] == [NOTE]

@@ -2,7 +2,7 @@
 
 An app that manages 3D YouTube Shorts from idea to publication:
 
-market study → idea → fact check → script → voice → shot list → preview → 3D render → edit → publishing details → approval → publish → analytics
+market study → idea → fact check → script → voice → shot list → storyboard → preview → 3D render → edit → publishing details → approval → publish → analytics
 
 The first concept is **Last 60 Seconds**: the final minute before a famous historical event, starting with ancient Rome.
 
@@ -68,6 +68,10 @@ This opens the dashboard, and installs the app first if needed. If Windows refus
 
 Type a theme, such as "ancient Rome", and click **Find stories**. After you choose a story, its facts are checked on the web: open **Fact check** in the list of steps to see each claim with its sources. The app then writes a script from the proven facts and waits for your approval. Each of these steps uses some of your Claude plan; the fact check uses the most. Videos are kept in the `data` folder.
 
+## Follow Claude's chat
+
+On a video's page, click **Claude's chat**. A panel opens at the side and shows the conversation between the app and Claude while it happens: the question, what Claude says and does, and its answer. Click a line such as "The app asks" to read it whole, and choose an older conversation in the menu. **Hide** closes the panel, and the app remembers your choice.
+
 ## Listen to the voice
 
 After you approve the script, a free draft voice reads it. Open **Voice** in the list of steps to listen. It is only for your ears: published videos use Azure's official voice.
@@ -86,14 +90,23 @@ You need an Azure Speech resource on the free F0 tier. In the Azure portal, open
 
 Then choose one with `voice use azure`, `voice use azure-omni` or `voice use draft`, and run the Voice step again. The app stops before 500,000 characters a month. `voice forget-key` deletes the key from your computer.
 
+## Approve the storyboard
+
+After the shot list, the app draws one quick picture of every shot. The art director looks at them and Claude corrects the shots, twice at most. Then the app waits for you: nothing long starts before you approve. The pictures show the story, the places, the light and the camera; people and materials are still simple.
+
+- Under each shot, you see what Claude corrected and why, with the picture before.
+- To change something, click **Ask Claude to change it** under a shot, or write under the pictures for the whole video. Then click **Send to Claude**.
+
+Videos that you started before this version do not have this step.
+
 ## Watch the preview
 
-The preview needs two more things on your computer:
+The storyboard and the preview need two more things on your computer:
 
 1. **Blender 5.2**, from [blender.org](https://www.blender.org/download/lts/), installed in its usual folder.
 2. **The soldier**: download the file listed in [assets/README.md](assets/README.md) and put it in the `assets` folder, still zipped.
 
-The Preview step starts by itself after the shot list. Claude improves the 3D scenes, and an art director, also Claude, looks at a few pictures and may ask for corrections, twice at most. The page then shows its scores. This has no time limit: it can take several hours and uses a lot of your Claude plan. If the scenes cannot be finished, the step stops and says why, and "Run again" goes on from the saved work. Under "Skills at work", the page shows which skill does what, and what it delivered. It uses your graphics card, so close games and other heavy programs. When it is done, watch the video and approve it, or refuse it and say what to change. Claude then plans the shots again, and only the shots that changed are rendered.
+The Preview step starts when you approve the storyboard. Claude improves the 3D scenes, and an art director, also Claude, looks at a few pictures and may ask for corrections, twice at most. The page then shows its scores. This has no time limit: it can take several hours and uses a lot of your Claude plan. If the scenes cannot be finished, the step stops and says why, and "Run again" goes on from the saved work. Under "Skills at work", the page shows which skill does what, and what it delivered. It uses your graphics card, so close games and other heavy programs. When it is done, watch the video and approve it, or refuse it, say what to change, and choose what Claude does again: the plan of the shots, or only the 3D work.
 
 ## Licence
 

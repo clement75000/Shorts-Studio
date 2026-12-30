@@ -1,0 +1,45 @@
+{% macro plain(name) %}{{ name|replace("_", " ") }}{% endmacro %}
+{% macro picture(address, board, name, text) %}
+<a href="{{ address }}/storyboard/{{ board.number }}/{{ name }}"><img src="{{ address }}/storyboard/{{ board.number }}/{{ name }}" alt="{{ text }}" width="432" height="768"></a>
+{% endmacro %}
+{% macro show_change(change, address, board) %}
+<div class="change {{ "by-you" if change.by == "you" else "by-claude" }}">
+  {% if change.picture and change.picture in board.pictures %}{{ picture(address, board, change.picture, "Before: " ~ change.what) }}{% endif %}
+  <p><strong>{{ "Changed after your note" if change.by == "you" else "Corrected by Claude" }}{% if change.picture %}. Before:{% endif %}</strong> {{ change.why }}</p>
+</div>
+{% endmacro %}
+{% macro show_storyboard(board, address, wishes=0) %}
+{% set plan = board.plan %}
+{% if board.result.problem %}<p class="error">{{ board.result.problem }}. Judge them yourself.</p>{% endif %}
+{% for change in board.changes("") %}{{ show_change(change, address, board) }}{% endfor %}
+{% if board.result.unsolved %}
+<p><strong>The art director still sees:</strong></p>
+<ul>{% for note in board.result.unsolved %}<li>{{ note }}</li>{% endfor %}</ul>
+{% endif %}
+<ol class="storyboard">
+  {% for shot in plan.shots %}
+  <li>
+    {% if shot.name in board.pictures %}{{ picture(address, board, shot.name, "Shot %d: "|format(loop.index) ~ shot.what) }}
+    {% else %}<div class="blank">Not drawn yet</div>{% endif %}
+    <p><strong>Shot {{ loop.index }}</strong> <span class="when">{{ "%.1f"|format(shot.seconds) }} s</span></p>
+    {% for change in board.changes(shot.name) %}{{ show_change(change, address, board) }}{% endfor %}
+    <p class="spoken">“{{ shot.said }}”</p>
+    <p>{{ shot.what }}</p>
+    <p class="when">{{ plain(shot.place) }}, {{ plain(shot.light) }}. {{ shot.camera.framing|capitalize }} on {{ plain(shot.camera.target) }}, {{ shot.camera.height }} height, {{ plain(shot.camera.move) }}.</p>
+    {% if shot.why %}<p class="when">Why: {{ shot.why }}</p>{% endif %}
+    {% if wishes %}
+    <details id="ask-{{ shot.name }}">
+      <summary>Ask Claude to change it</summary>
+      <textarea form="decision" name="note.{{ shot.name }}" rows="3" maxlength="{{ wishes }}" aria-label="What should change in shot {{ loop.index }}?" placeholder="Closer on the hands, and darker"></textarea>
+    </details>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+{% macro show_missing(plan) %}
+{% if plan.missing %}
+<p><strong>Not in these pictures yet.</strong> Claude builds this next:</p>
+<ul>{% for thing in plan.missing %}<li>{{ thing }}</li>{% endfor %}</ul>
+{% endif %}
+{% endmacro %}

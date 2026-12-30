@@ -12,6 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from shorts_studio.chat import Talk
 from shorts_studio.database import open_database
 from shorts_studio.fakes import FakeEngine3D, FakePages, FakeVoice, FakeYouTube
 from shorts_studio.modules import FRAMES_PER_SECOND, Modules, Shot
@@ -19,6 +20,7 @@ from shorts_studio.narration import narrate
 from shorts_studio.paths import PRONUNCIATIONS
 from shorts_studio.steps import STEPS
 from shorts_studio.store import NotAllowed, Store
+from shorts_studio.storyboard import note_pictures
 from shorts_studio.worker import Job, StepFunction, Worker
 
 
@@ -106,6 +108,12 @@ class DemoClaude:
     """Gives the same answer each time a step is run, so that steps can be retried."""
 
     def ask(self, prompt: str, schema: dict[str, Any], tools: Sequence[str] = ()) -> Any:
+        talk = Talk(f"A pretend question about: {prompt}")
+        said = [
+            {"type": "text", "text": "This is a pretend message. The real Claude is not asked."}
+        ]
+        talk.event({"message": {"content": said}})
+        talk.answer(ANSWERS[prompt])
         return ANSWERS[prompt]
 
 
@@ -134,6 +142,7 @@ def _shot_list(job: Job) -> Any:
         "frames": round(voice["seconds"] * FRAMES_PER_SECOND),
         "said": " ".join(word["text"] for word in voice["words"]),
         "what": "A pretend person stands in a pretend street.",
+        "why": "A pretend reason.",
         "place": "pretend_street",
         "light": "daylight",
         "camera": {"framing": "wide", "height": "eye", "move": "still", "target": "nobody"},
@@ -148,6 +157,14 @@ def _shot_list(job: Job) -> Any:
         "shots": [shot],
         "missing": ["A pretend cat"],
     }
+
+
+def _storyboard(job: Job) -> Any:
+    [shot] = job.results["shot_list"]["shots"]
+    one_picture = Shot(shot["name"], 1 / FRAMES_PER_SECOND, scene={})
+    [picture] = job.modules.engine.render(one_picture, job.folder / shot["name"], 40)
+    note_pictures(job.folder, {shot["name"]: picture})
+    return {"pictures": 1, "minutes": 0, "plan": job.results["shot_list"], "changes": []}
 
 
 def _render(percent: int) -> StepFunction:
@@ -190,6 +207,7 @@ FUNCTIONS: dict[str, StepFunction] = {
     "script": _ask_claude,
     "voice": _voice,
     "shot_list": _shot_list,
+    "storyboard": _storyboard,
     "preview": _render(percent=25),
     "render": _render(percent=100),
     "edit": _edit,

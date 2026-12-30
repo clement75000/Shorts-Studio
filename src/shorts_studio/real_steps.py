@@ -20,6 +20,7 @@ from shorts_studio.render import render_video
 from shorts_studio.script import write_script
 from shorts_studio.shots import plan_shots
 from shorts_studio.stories import find_stories, use_theme
+from shorts_studio.storyboard import draw_storyboard
 from shorts_studio.voices import ChosenVoice
 from shorts_studio.worker import Job, StepFunction
 
@@ -58,6 +59,7 @@ def real_functions(concepts: Mapping[str, Concept]) -> dict[str, StepFunction]:
         "script": lambda job: write_script(job, concept_of(job)),
         "voice": lambda job: narrate(job, concept_of(job), PRONUNCIATIONS),
         "shot_list": lambda job: plan_shots(job, concept_of(job)),
+        "storyboard": lambda job: draw_storyboard(job, concept_of(job)),
         "preview": lambda job: make_preview(job, concept_of(job)),
         "render": lambda job: render_video(job, concept_of(job)),
         "edit": lambda job: edit_video(job, concept_of(job)),

@@ -14,6 +14,7 @@ steps = [
   "script",
   "voice",
   "shot_list",
+  "storyboard",
   "preview",
   "render",
   "edit",

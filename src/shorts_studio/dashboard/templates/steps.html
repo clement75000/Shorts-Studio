@@ -1,0 +1,36 @@
+{# Every step with all its attempts. #}
+{% from "result.html" import show_result with context %}
+<section class="records">
+  <h2>Steps</h2>
+  <ol class="steps">
+    {% for step in video.steps %}
+    <li>
+      <details id="step-{{ step.name }}">
+        <summary>
+          <span class="name">{{ step.label }}</span>
+          <span class="count">{% if step.attempts|length > 1 %}{{ step.attempts|length }} attempts{% endif %}</span>
+          <span class="status {{ step.look }}">{{ step.state }}</span>
+        </summary>
+        {% for attempt in step.attempts %}
+        <article>
+          <h3>Attempt {{ attempt.number }}: {{ attempt.state }}</h3>
+          <p class="when">Started {{ attempt.started_at|local_time }}{% if attempt.finished_at %}, ended {{ attempt.finished_at|local_time }}{% endif %}</p>
+          {% if attempt.error %}<p class="error">{{ attempt.error }}</p>{% endif %}
+          {% if skills_of[step.name].get(attempt.number) %}{{ show_skills(skills_of[step.name][attempt.number], false) }}{% endif %}
+          {{ show_result(step, attempt, address, loop.first) }}
+        </article>
+        {% else %}
+        <p class="when">This step has not run yet.</p>
+        {% endfor %}
+        {% if step.can_retry and step.look != "not_built" and not (step.is_current and step.look in ("failed", "refused")) %}
+        <form method="post" action="{{ address }}/{{ step.name }}/retry" class="again">
+          <input type="hidden" name="form_token" value="{{ form_token }}">
+          <button>Run again</button>
+          <p class="when">The steps after it will also run again, and need your approval again.</p>
+        </form>
+        {% endif %}
+      </details>
+    </li>
+    {% endfor %}
+  </ol>
+</section>

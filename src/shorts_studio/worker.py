@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from shorts_studio import chat
 from shorts_studio.lessons import learn
 from shorts_studio.modules import Modules, NothingUploaded, Paused, PlanLimit
 from shorts_studio.steps import PUBLISH, STEP_BY_NAME
@@ -38,13 +39,20 @@ class Job:
     modules: Modules
 
 
+@dataclass(frozen=True)
+class Corrected:
+    """The result of a step that also corrected earlier ones."""
+
+    output: Any
+    earlier: Mapping[str, Any]  # by step
+
+
 # Does the work of one step. What it returns is saved as JSON, so files are given as text paths.
 StepFunction = Callable[[Job], Any]
 
 
-# The preview shows the shots, so what the owner says about it is for the shot list.
-FEEDBACK_FROM = {"shot_list": "preview", "details": "final_approval"}
 LEARNING = "lessons"
+LESSONS_FROM = {"storyboard": "shot_list"}  # it corrects the shot list, so it follows its lessons
 
 
 class Worker:
@@ -66,6 +74,7 @@ class Worker:
 
     def run_next(self) -> bool:
         """Runs the next step that is ready. Returns False if there is nothing to do."""
+        chat.save_in(None)  # what Claude says between two steps belongs to neither
         now = datetime.now(UTC)
         self._paused = {step: until for step, until in self._paused.items() if until > now}
         self._learn()
@@ -81,13 +90,14 @@ class Worker:
         if by_hand and step != "fact_check":
             input["facts_confirmed_by_owner"] = by_hand
         project = self._store.project(project_id)
-        lessons = [lesson.text for lesson in self._store.lessons(project.concept, step)]
+        taught = LESSONS_FROM.get(step, step)
+        lessons = [lesson.text for lesson in self._store.lessons(project.concept, taught)]
         if lessons:
             input["lessons"] = lessons
         if step == PUBLISH:
             # Saved before the upload, so that an interrupted upload can be found on the channel.
             input["code"] = f"SS-{secrets.token_hex(4)}"
-        feedback = self._store.last_refusal(project_id, FEEDBACK_FROM.get(step, step))
+        feedback = self._store.feedback(project_id, step)
         earlier = self._store.attempts(project_id, step)
         attempt_id = self._store.start(project_id, step, input)
         number = len(earlier) + 1
@@ -95,6 +105,7 @@ class Worker:
         log.info("Video %s: %s, attempt %s", project_id, step, number)
         try:
             folder.mkdir(parents=True, exist_ok=True)
+            chat.save_in(folder)
             results = {name: attempt.output for name, attempt in used.items()}
             job = Job(
                 project=project,
@@ -110,7 +121,10 @@ class Worker:
                 folder=folder,
                 modules=self._modules,
             )
-            self._store.finish(attempt_id, self._functions[step](job))
+            made = self._functions[step](job)
+            if not isinstance(made, Corrected):
+                made = Corrected(made, {})
+            self._store.finish(attempt_id, made.output, made.earlier)
         except Paused as pause:
             self._store.postpone(attempt_id, str(pause))
         except PlanLimit as limit:

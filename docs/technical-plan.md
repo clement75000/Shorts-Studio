@@ -51,6 +51,16 @@ VRAM is the graphics card's own memory. A scene that does not fit renders very s
 
 **Does Blender 5.2 LTS support this card?** Yes. The one-shot test in section 9 ran on the real machine with Blender 5.2.6, in both EEVEE and Cycles.
 
+### The look of the dashboard
+
+The owner judges pictures here, so the pages look like a grading room: neutral grey walls that do not change how colours are seen, in light and dark.
+
+- Colour is a pencil mark with one meaning. Yellow is the owner: what waits for them, and what they said. Blue is Claude: what it does, and what it corrected. Red is a problem. Nothing else has a colour.
+- The videos are posters, sorted by who has to act. A poster shows the first shot in its newest version, or only the title until there is a picture.
+- On a video's page, the result is on the left and the decision stays in view beside it: one text field, then "Ask Claude to change it" or "Approve".
+- Words that the viewer hears are in a serif typeface (Sitka); everything else is not. All typefaces come with Windows 11, so nothing is downloaded.
+- `video.html` puts the page together: `approve.html` is the decision, `now.html` every other state, `steps.html` the history, and `result.html` picks how the result of each step is shown.
+
 ## 3. The pipeline
 
 These are all the steps the app knows. A concept declares which ones it uses (section 5).
@@ -63,13 +73,14 @@ These are all the steps the app knows. A concept declares which ones it uses (se
 | 4 | Script | Narration and on-screen text, line by line | Approve the script, with its facts and sources |
 | 5 | Voice | Audio and the time of each word | |
 | 6 | Shot list | Shots, camera, objects, and lengths taken from the voice | |
-| 7 | Preview | Low-resolution video with voice and captions | Approve the preview |
-| 8 | Full render | Image frames per shot, at full size | |
-| 9 | Edit | Final video with voice and captions | |
-| 10 | Publishing details | Title, description, altered-content answer, audience setting | |
-| 11 | Final approval | Decision and notes | Approve the video and its publishing details together |
-| 12 | Publish | YouTube ID and schedule | Confirm the upload |
-| 13 | Analytics | Daily results and retention | |
+| 7 | Storyboard | One quick picture per shot, from the app's own simple scenes | Approve the pictures, or ask Claude for changes |
+| 8 | Preview | Low-resolution video with voice and captions | Approve the preview |
+| 9 | Full render | Image frames per shot, at full size | |
+| 10 | Edit | Final video with voice and captions | |
+| 11 | Publishing details | Title, description, altered-content answer, audience setting | |
+| 12 | Final approval | Decision and notes | Approve the video and its publishing details together |
+| 13 | Publish | YouTube ID and schedule | Confirm the upload |
+| 14 | Analytics | Daily results and retention | |
 
 Until phase 5, step 1 is replaced by a theme the owner types in, such as "ancient Rome".
 
@@ -84,7 +95,7 @@ The voice comes before the shot list because the narration decides how long each
 - `waiting` means that the worker will run the step as soon as the earlier ones are finished. A step that failed stays `failed` until the owner asks for a retry. When the owner refuses a result in the dashboard, that retry is part of the refusal: the step that makes the result runs again at once with their note.
 - Retrying a step marks the later steps as out of date. They are not deleted, and the worker runs them again in order, stopping at each approval.
 - A worker runs one job at a time, and a lock stops a second copy of the app from working on the same videos, so there is never more than one job on the graphics card.
-- If the app stops mid-step, that attempt becomes `failed` at the next start and can be retried. There are two exceptions: the preview, the full render and the edit go on by themselves, and publishing becomes `unknown`.
+- If the app stops mid-step, that attempt becomes `failed` at the next start and can be retried. There are two exceptions: the storyboard, the preview, the full render and the edit go on by themselves, and publishing becomes `unknown`.
 
 ### Publishing never happens twice
 
@@ -133,7 +144,7 @@ After a video is published, the dashboard offers to delete its temporary frames 
 | `steps` | State of each step of each video |
 | `attempts` | Every try of every step, including the voice service or render settings used |
 | `checks_by_hand` | Unproven claims that the owner confirmed, and where they checked |
-| `approvals` | What was approved, when, which attempts, and which item if there were several |
+| `approvals` | What was approved, when, which attempts, which item if there were several, and which step a refusal is for |
 | `lessons` | What the owner's notes and the art director teach for later videos, with where each one comes from |
 | `voice_usage` | Characters sent per service, voice and month |
 | `publications` | Unique code, YouTube ID, schedule, publishing details, status |
@@ -221,7 +232,19 @@ What the owner types to start a video, such as "15 seconds, 3 shots", also reach
 
 The captions do not use it yet.
 
-**The preview** is the whole video at 40% of the size, with the voice, captions, a countdown and the source note. Pictures are kept in `data/frames`, in a folder named after everything that can change them: the shot, the kit's files, the look and the size. So a retry continues where it stopped, and a new shot list renders only the shots that changed. When the owner refuses a preview, their note goes to the shot list step, which runs again by itself. FFmpeg comes with the `imageio-ffmpeg` package.
+**The storyboard** (added on 30 December 2026): the owner must see the pictures before the long work. Two previews took more than two hours each, and about 100 minutes of that was Claude's 3D work, which the owner only saw at the end.
+
+- After the shot list, Blender makes one picture from the middle of each shot, from the app's own simple scenes. The owner approves them before Claude starts on the 3D. They show the story, the places, the light and the camera, never the finished look, and the page says so. These scenes still never replace Claude's work.
+- Each shot says why Claude chose it, and the page lists what the pictures do not show yet.
+- **Claude finds and corrects the mistakes first.** The art director looks at the pictures, in a separate conversation that can only read files, and gets what Blender measured, such as two people in the same place. It gives at most six notes. Claude corrects the shot list under the same rules, and only the changed shots are drawn again. There are at most two corrections; the version with the fewest notes is used, and what is not solved is shown.
+- A corrected shot list becomes a new attempt of its own step, marked `corrected_during`, so that everything after it uses it (`Corrected` in `worker.py`).
+- The page shows each change: the picture before, who asked for it and why. The owner approves, or says in words what to change, for one shot or the whole video. Claude does it, and the art director looks again. There are no menus to edit a shot (owner's decision, 30 December 2026).
+- Pictures are kept in `data/storyboards`, so only the shots that look different are made again. Drawing takes about 26 seconds per shot, measured on 30 December 2026 on four shots: 103 seconds in all, and 225 without `--quick`. That option of `stage.py` works out only the poses that one picture needs, and gives practically the same picture.
+- A refusal goes back to the shot list. When the owner refuses a preview, they choose who gets the note: the shot list, or only the 3D work. `REDONE_BY` in `steps.py` holds these choices.
+- Videos made before this step do not have it.
+- Next: a look test of one finished shot before all the others, which the art director approves by itself and which waits for the owner only if it is not satisfied, a sheet for the project's direction, and a page for the skills.
+
+**The preview** is the whole video at 40% of the size, with the voice, captions, a countdown and the source note. Pictures are kept in `data/frames`, in a folder named after everything that can change them: the shot, the kit's files, the look and the size. So a retry continues where it stopped, and a new shot list renders only the shots that changed. When the owner refuses a preview, their note goes to the step that they choose, which runs again by itself. FFmpeg comes with the `imageio-ffmpeg` package.
 
 **The shot list** uses only the names in `kit.toml`, so the 3D module never receives something it cannot build. Each place has named spots, and each model has a list of actions. The camera choices are the same for all concepts. Things tied to a spot, such as the curtain, must be in every shot of their place, or they would disappear. Claude also lists what it missed, which shows what to model next. The code takes the lengths from the voice: cuts fall in the silence before a word, each shot lasts 1 to 6 seconds, and lengths are counted in whole frames so that the pictures and the voice stay together. The last picture stays one second after the voice if the concept has room. Shots for a concept without a voice are not built yet.
 
@@ -229,7 +252,7 @@ The pipeline reads this folder and knows nothing about Rome. Each concept lists 
 
 ```toml
 # Last 60 Seconds
-steps = ["market_study", "idea", "fact_check", "script", "voice", "shot_list",
+steps = ["market_study", "idea", "fact_check", "script", "voice", "shot_list", "storyboard",
          "preview", "render", "edit", "details", "final_approval", "publish", "analytics"]
 ```
 
@@ -291,6 +314,13 @@ Automated tests use only the fakes. They never call Claude, edge-tts, Azure or Y
 
 - Called with `--output-format stream-json` and `--json-schema`, with the prompt sent through standard input. The answer is read from `structured_output`; `is_error` and a missing answer both count as failures.
 - Only the tools a step needs are available. Web pages it reads are treated as information, never as instructions. One kind of work may run commands: the 3D work, described in section 5.
+
+**Showing the conversations** (added on 30 December 2026)
+
+- A video's page has a side panel, hidden until the owner opens it, with the real conversation: the question, what Claude says, the tools it uses, what they give back and the answer. New messages appear by themselves. It only shows them: nothing can be sent from there.
+- The worker says which attempt a conversation belongs to, and the Claude module writes each message in `chat.jsonl` in the attempt's folder. Long messages are cut, and pictures are left out. A problem with this file never stops a step.
+- The messages can hold text from web pages and from files on the computer, so the page shows them as plain text, never as HTML. They stay in `data/`, which Git ignores.
+- Conversations from before this version were not kept. Reading the owner's notes for lessons is not shown, because it belongs to no step.
 
 **Using the plan login, not a key**
 

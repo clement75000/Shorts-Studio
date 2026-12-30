@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 import time
@@ -8,6 +9,7 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
+from shorts_studio import storyboard
 from shorts_studio.concepts import load_concepts
 from shorts_studio.dashboard.app import LABELS, create_app
 from shorts_studio.dashboard.run import hide_closed_connections, worker_thread
@@ -205,7 +207,7 @@ def test_videos_that_need_the_owner_come_first(store, worker, browser) -> None:
 
 def test_whole_video_can_be_approved_and_published(store, worker, browser) -> None:
     video = add_demo_video(store)
-    for step in ("idea", "script", "preview", "final_approval", "publish"):
+    for step in ("idea", "script", "storyboard", "preview", "final_approval", "publish"):
         run_until_needed(worker)
         attempt = store.attempt_to_approve(video, step).id
         choice = {"choice": 0} if step == "idea" else {}
@@ -234,6 +236,37 @@ def test_a_refusal_needs_a_reason_and_starts_again_at_once(store, worker, browse
     assert store.attempt_to_approve(video, step).number == 2
 
 
+def test_a_video_shows_its_first_shot_as_a_poster(store, worker, browser, tmp_path) -> None:
+    video = add_demo_video(store)
+    assert "/still" not in browser.get("/").text
+    assert browser.get(f"/videos/{video}/still").status_code == 404
+    pictures = {"before-0": b"old", "shot-02": b"second", "shot-01": b"first"}
+    for name, data in pictures.items():
+        (tmp_path / f"{name}.png").write_bytes(data)
+    run_until_needed(worker)
+    store.approve(video, "idea", store.attempt_to_approve(video, "idea").id, choice=0)
+    run_until_needed(worker)
+    store.approve(video, "script", store.attempt_to_approve(video, "script").id)
+    run_until_needed(worker)
+    [board] = store.attempts(video, "storyboard")
+    folder = tmp_path / "videos" / str(video) / "storyboard" / str(board.number)
+    folder.mkdir(parents=True, exist_ok=True)
+    places = {name: str(tmp_path / f"{name}.png") for name in pictures}
+    (folder / storyboard.FILE).write_text(json.dumps(places), encoding="utf-8")
+    assert f"/videos/{video}/still" in browser.get("/").text
+    assert browser.get(f"/videos/{video}/still").content == b"first"
+
+
+def test_videos_are_sorted_by_who_has_to_act(store, worker, browser) -> None:
+    add_demo_video(store, "Asks the owner")
+    run_until_needed(worker)
+    add_demo_video(store, "Goes on alone")
+    page = browser.get("/").text
+    order = ["Waiting for you", "Asks the owner", "In production", "Goes on alone"]
+    assert sorted(order, key=page.index) == order
+    assert "<h2>Finished</h2>" not in page
+
+
 def test_old_page_cannot_approve_a_newer_result(store, worker, browser) -> None:
     video = add_demo_video(store)
     run_until_needed(worker)
@@ -253,7 +286,7 @@ def test_error_and_unknown_upload_are_explained(store, worker, browser) -> None:
     assert "No answer from &lt;Claude&gt;" in page
 
     store.retry(video, "market_study")
-    for step in ("idea", "script", "preview", "final_approval", "publish"):
+    for step in ("idea", "script", "storyboard", "preview", "final_approval", "publish"):
         run_until_needed(worker)
         store.approve(video, step, store.attempt_to_approve(video, step).id)
     store.lose_track(store.start(video, "publish", {"code": "SS-1234"}), "Connection lost")
@@ -340,7 +373,7 @@ def actions(app, store, worker) -> list[str]:
     run_until_needed(worker)
     store.add_lesson("last_60_seconds", "script", "Keep the ending for the end")
     paths = [route.path for route in app.app.routes if "POST" in getattr(route, "methods", ())]
-    assert len(paths) == 8  # a new button must be covered here too
+    assert len(paths) == 9  # a new button must be covered here too
     known = {"{video}": str(video), "{step}": "idea", "{lesson}": "1"}
     for name, value in known.items():
         paths = [path.replace(name, value) for path in paths]

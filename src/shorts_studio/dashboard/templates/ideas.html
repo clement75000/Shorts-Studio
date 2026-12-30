@@ -1,0 +1,26 @@
+{# With `choose`, each idea has a button of the decision form. #}
+{% macro show_ideas(ideas, prefix, choose=false) %}
+<ol class="ideas">
+  {% for idea in ideas %}
+  <li>
+    <p class="score"><strong>{{ idea.score }}</strong> out of 100</p>
+    <div class="idea">
+      <h3>{{ idea.title }}</h3>
+      <p>{{ idea.story }}</p>
+      <dl>
+        <dt>Opens with</dt><dd>{{ idea.opening }}</dd>
+        <dt>Ends at</dt><dd>{{ idea.end_point }}</dd>
+        <dt>To check</dt><dd>{{ idea.caution }}</dd>
+      </dl>
+      <details id="{{ prefix }}-marks-{{ loop.index }}">
+        <summary>Why this score?</summary>
+        <ul class="marks">
+          {% for mark in idea.marks %}<li><strong>{{ mark.mark }} out of 10</strong><meter min="0" max="10" value="{{ mark.mark }}"></meter><p>{{ mark.question }}{% if mark.weight > 1 %} (counts {{ mark.weight }} times){% endif %} {{ mark.reason }}</p></li>{% endfor %}
+        </ul>
+      </details>
+      {% if choose %}<button class="yes" form="decision" formnovalidate name="choice" value="{{ loop.index0 }}">Choose this story</button>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}

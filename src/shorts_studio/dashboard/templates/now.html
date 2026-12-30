@@ -1,0 +1,38 @@
+{# What happens now, when there is nothing to approve. #}
+{% from "storyboard.html" import show_storyboard %}
+{% set look = current.look if current else "done" %}
+{% set drawing = storyboards.get(current.attempts[0].number) if current and current.name == "storyboard" and look == "running" %}
+{% set doing = skills_of[current.name].get(current.attempts[0].number) if look == "running" %}
+<section class="panel {{ look }}{{ " with-still" if video.still and not drawing }}">
+  {% if video.still and not drawing %}<img class="still" src="{{ address }}/still?of={{ video.still.parent.name }}" alt="The first shot, in its newest version" width="432" height="768">{% endif %}
+  <div class="result">
+    {% if not current %}
+    <h2>This video is finished</h2>
+    {% elif look == "not_built" %}
+    <h2>{{ current.status }}</h2>
+    <p>This video is saved. It goes on by itself once a new version of the app adds this step.</p>
+    {% elif look == "unknown" %}
+    <h2>Is this video already on YouTube?</h2>
+    <p>The upload was interrupted, so this video is blocked to avoid publishing it twice.
+      Look in YouTube Studio for a video whose description contains <strong>{{ current.attempts[0].input.code }}</strong>.</p>
+    <p class="error">{{ current.attempts[0].error }}</p>
+    {% elif look in ("failed", "refused") %}
+    <h2>{{ current.status }}</h2>
+    {% if look == "failed" %}<p class="error">{{ current.attempts[0].error }}</p>
+    {% else %}<p>You asked for: {{ current.refusal }}</p>
+    <p>Run this step again, or an earlier one from the list below.</p>{% endif %}
+    <form method="post" action="{{ address }}/{{ current.name }}/retry">
+      <input type="hidden" name="form_token" value="{{ form_token }}">
+      <button class="main">Run again</button>
+    </form>
+    {% else %}
+    <h2>{{ current.status }}</h2>
+    {% if progress %}<p class="progress">{{ progress }}.</p>{% endif %}
+    {% if doing %}{{ show_skills(doing, false) }}{% endif %}
+    {% if drawing %}{{ show_storyboard(drawing, address) }}{% endif %}
+    {% if current.name == "render" and look == "running" %}<p>This can take hours. Leave the app and the computer on; the app keeps Windows awake. You can stop it with Ctrl+C at any time: it goes on where it stopped at the next start.</p>{% endif %}
+    {% if look == "queued" and current.refusal %}<p>You asked for: {{ current.refusal }}</p>{% endif %}
+    {% if look == "queued" and current.attempts and current.attempts[0].error %}<p>Last try: {{ current.attempts[0].error }}</p>{% endif %}
+    {% endif %}
+  </div>
+</section>
