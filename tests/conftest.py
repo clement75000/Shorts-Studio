@@ -1,13 +1,14 @@
 """Rules that apply to every test."""
 
 import socket
+from pathlib import Path
 
 import keyring
 import keyring.backend
 import keyring.errors
 import pytest
 
-from shorts_studio import azure_voice
+from shorts_studio import art_direction, azure_voice, motion, skills, storytelling
 
 
 class MemoryKeyring(keyring.backend.KeyringBackend):
@@ -45,6 +46,43 @@ def protect_azure(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(azure_voice, "ask_azure", refuse)
     yield
     keyring.set_keyring(real)
+
+
+def write_skills(home: Path) -> None:
+    """Short pretend versions of the owner's skills. The real ones are never in this project."""
+    pages = {
+        motion.SKILL: {*motion.FOR_SHOTS, *motion.FOR_REVIEW},
+        storytelling.SKILL: {
+            *storytelling.FOR_IDEAS,
+            *storytelling.FOR_SCRIPT,
+            *storytelling.FOR_EDITOR,
+            *storytelling.FOR_SHOTS,
+        },
+        art_direction.SKILL: {art_direction.SCORECARD},
+    }
+    for skill, names in pages.items():
+        folder = home / "plugins" / skill.plugin / "skills" / skill.name
+        (folder / "references").mkdir(parents=True)
+        (folder / "SKILL.md").write_text(f"---\ndescription: {skill.name}\n---\n", "utf-8")
+        for name in names:
+            (folder / "references" / f"{name}.md").write_text(f"\n# Page {name}\n", "utf-8")
+        if skill is art_direction.SKILL:
+            scores = "".join(f"- **{name}**: good.\n" for name in art_direction.CRITERIA)
+            fix = f"Each score under {art_direction.PASS_MARK} needs a fix."
+            text = f"# Scorecard\n\n{scores}\n{fix}\n"
+            (folder / "references" / "scorecard.md").write_text(text, "utf-8")
+
+
+@pytest.fixture(scope="session")
+def pretend_skills(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    home = tmp_path_factory.mktemp("skills") / "claude-skills"
+    write_skills(home)
+    return home
+
+
+@pytest.fixture(autouse=True)
+def use_pretend_skills(monkeypatch: pytest.MonkeyPatch, pretend_skills: Path) -> None:
+    monkeypatch.setattr(skills, "HOME", pretend_skills)
 
 
 LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost"}

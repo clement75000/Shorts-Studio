@@ -3,7 +3,7 @@
 - **Style guides:** `concepts/<concept>/art_direction/<style>.md`, one per look of a concept.
 - **In the app:** `src/shorts_studio/art_direction.py` does the review during the preview step. It
   sends `references/scorecard.md` to Claude, so its criteria and its pass mark must stay the same as
-  in the code. A test checks it. The app adds a seventh score,
+  in the code. The app checks it each time it gets the skills. The app adds a seventh score,
   motion, judged from strips with the motion-video-design skill.
 - **Pictures:** the app keeps those that the director saw in `data/scenes/<video>/looks`. A preview
   is `data/videos/<video>/preview/<attempt>/preview.mp4`. Never start Blender while the app renders.

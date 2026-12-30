@@ -19,6 +19,7 @@ from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.render import describe_progress
 from shorts_studio.scene_work import HELPER
+from shorts_studio.skills import SkillError
 from shorts_studio.store import Store
 from shorts_studio.worker import Worker
 
@@ -228,3 +229,13 @@ def test_the_page_says_what_is_going_on(studio: Studio) -> None:
         "Checking Claude's work: shot 1 of 2",
         "Checking Claude's work: shot 2 of 2",
     ]
+
+
+def test_missing_skills_stop_the_step_with_an_explanation(studio, monkeypatch, tmp_path) -> None:
+    def missing(*_):
+        raise SkillError("Connect to the internet")
+
+    monkeypatch.setattr("shorts_studio.scene_work._judged_with", missing)
+    failed = studio.run(Artist("one"), Engine())
+    assert failed.state == "failed"
+    assert "Connect to the internet" in failed.error

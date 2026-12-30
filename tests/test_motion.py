@@ -40,9 +40,3 @@ def test_a_broken_picture_is_explained(tmp_path: Path) -> None:
     (tmp_path / "frame.png").write_bytes(b"not a picture")
     with pytest.raises(VideoError, match="side by side"):
         motion.strip([tmp_path / "frame.png"])
-
-
-def test_every_page_of_the_skill_is_there() -> None:
-    assert (motion.SKILL / "SKILL.md").is_file()
-    for name in {*motion.FOR_SHOTS, *motion.FOR_REVIEW}:
-        assert len(motion.pages([name])) > 1000

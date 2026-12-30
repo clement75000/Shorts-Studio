@@ -62,6 +62,7 @@ GOOD = script(
     line("What would you do?", [], because="It is a question."),
 )
 CLEAN = {"problems": []}
+FINE = {"notes": []}  # the script editor has nothing to say
 
 
 # --- The rules that the code checks ---
@@ -155,13 +156,13 @@ def studio(tmp_path: Path):
 
 
 def test_script_waits_for_approval_with_its_proof(studio: Studio) -> None:
-    done = studio.write(GOOD, CLEAN)
+    done = studio.write(GOOD, CLEAN, FINE)
     assert studio.store.step(studio.video, "script").state == "needs_approval"
     assert [item["id"] for item in done.output["lines"]][:2] == ["line-1", "line-2"]
     assert set(done.output["facts"]) == {"1", "2"}
     assert (done.output["words"], done.output["seconds"]) == (40, 16)
     assert done.output["source_note"] == NOTE
-    writing, review = studio.prompts
+    writing, review, _ = studio.prompts
     assert f'Source note: "{NOTE}"' in review
     assert "{" not in writing
     assert "He hid behind a curtain." in writing
@@ -174,13 +175,13 @@ def test_script_waits_for_approval_with_its_proof(studio: Studio) -> None:
 
 def test_mistakes_go_back_to_claude(studio: Studio) -> None:
     broken = script(line("The palace was looted.", [3]))
-    assert studio.write(broken, GOOD, CLEAN).state == "done"
+    assert studio.write(broken, GOOD, CLEAN, FINE).state == "done"
     assert "not in the list: [3]" in studio.prompts[1]
 
 
 def test_hidden_facts_go_back_to_claude_then_to_the_owner(studio: Studio) -> None:
     found = {"problems": [{"line": 3, "problem": "Says that it rained."}]}
-    done = studio.write(GOOD, found, GOOD, CLEAN)
+    done = studio.write(GOOD, found, GOOD, CLEAN, FINE)
     assert "Line 3: Says that it rained." in studio.prompts[2]
     assert not any(item["warning"] for item in done.output["lines"])
 
@@ -212,23 +213,23 @@ def test_incomplete_answers_are_refused(studio: Studio, answers) -> None:
 
 
 def test_refusal_is_passed_with_the_old_script(studio: Studio) -> None:
-    first = studio.write(GOOD, CLEAN)
+    first = studio.write(GOOD, CLEAN, FINE)
     studio.store.reject(studio.video, "script", first.id, "More tension")
     studio.store.retry(studio.video, "script")
-    studio.write(GOOD, CLEAN)
-    assert "asked for:\nMore tension" in studio.prompts[-2]
-    assert "refused this script:\nSource note: " in studio.prompts[-2]
+    studio.write(GOOD, CLEAN, FINE)
+    assert "asked for:\nMore tension" in studio.prompts[-3]
+    assert "refused this script:\nSource note: " in studio.prompts[-3]
 
 
 def test_lessons_reach_claude(studio: Studio) -> None:
     studio.store.add_lesson(CONCEPT.id, "script", "Start with a question")
-    studio.write(GOOD, CLEAN)
+    studio.write(GOOD, CLEAN, FINE)
     assert "- Start with a question" in studio.prompts[0]
 
 
 def test_fact_checked_by_the_owner_can_be_used(studio: Studio) -> None:
     studio.store.confirm_fact(studio.video, studio.facts, 3, "Smith, page 12")
-    done = studio.write(script(line("The palace was looted.", [3])), CLEAN)
+    done = studio.write(script(line("The palace was looted.", [3])), CLEAN, FINE)
     fact = done.output["facts"]["3"]
     assert (fact["label"], fact["note"]) == ("confirmed", "Checked by you: Smith, page 12")
     assert done.input["facts_confirmed_by_owner"] == {"3": "Smith, page 12"}
@@ -237,3 +238,68 @@ def test_fact_checked_by_the_owner_can_be_used(studio: Studio) -> None:
 def test_rejected_fact_can_never_be_confirmed(studio: Studio) -> None:
     with pytest.raises(NotAllowed, match="Only an unproven fact"):
         studio.store.confirm_fact(studio.video, studio.facts, 4, "I am sure")
+
+
+# --- The script editor ---
+
+NOTES = {"notes": [{"line": 1, "problem": "It is slow.", "change": "Start with the feet."}]}
+BETTER = script(line("A pair of feet."), line("What would you do?", [], because="A question."))
+FLAGGED = {"problems": [{"line": 1, "problem": "Nobody says that."}]}
+
+
+def first_line(done) -> str:
+    return done.output["lines"][0]["spoken"]
+
+
+def test_the_editor_improves_the_story(studio: Studio) -> None:
+    done = studio.write(GOOD, CLEAN, NOTES, BETTER, CLEAN)
+    assert first_line(done) == "A pair of feet."
+    editor, rewrite, review = studio.prompts[2:]
+    assert "HOW TO REVIEW A SCRIPT" in editor
+    assert "He hid behind a curtain." in editor
+    assert "Line 1: It is slow. Start with the feet." in rewrite
+    assert "Rome, and a pair of feet." in rewrite
+    assert "A pair of feet." in review  # the new version is checked too
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        [BETTER, FLAGGED, BETTER, FLAGGED],
+        [script(line("The palace was looted.", [3]))] * 2,
+        [None],
+    ],
+)
+def test_a_better_story_never_replaces_a_proven_one(studio: Studio, answers) -> None:
+    done = studio.write(GOOD, CLEAN, NOTES, *answers)
+    assert first_line(done) == "Rome, and a pair of feet."
+    assert not any(item["warning"] for item in done.output["lines"])
+
+
+def test_the_notes_stay_when_the_new_version_has_a_mistake(studio: Studio) -> None:
+    done = studio.write(GOOD, CLEAN, NOTES, BETTER, FLAGGED, BETTER, CLEAN)
+    assert "Start with the feet." in studio.prompts[5]
+    assert "Nobody says that." in studio.prompts[5]
+    assert first_line(done) == "A pair of feet."
+
+
+@pytest.mark.parametrize("answer", [None, {}, {"notes": [{"line": "x"}]}])
+def test_an_editor_that_cannot_answer_changes_nothing(studio: Studio, answer) -> None:
+    assert first_line(studio.write(GOOD, CLEAN, answer)) == "Rome, and a pair of feet."
+
+
+def test_at_most_three_notes_reach_the_writer(studio: Studio) -> None:
+    notes = {"notes": [{"line": 0, "problem": "P.", "change": f"Change {n}."} for n in range(5)]}
+    studio.write(GOOD, CLEAN, notes, BETTER, CLEAN)
+    assert "Whole script: P. Change 2." in studio.prompts[3]
+    assert "Change 3." not in studio.prompts[3]
+
+
+def test_the_editor_knows_the_owners_wishes_and_lessons(studio: Studio) -> None:
+    studio.store.add_lesson(CONCEPT.id, "script", "Start with a question")
+    first = studio.write(GOOD, CLEAN, FINE)
+    studio.store.reject(studio.video, "script", first.id, "Keep it calm")
+    studio.store.retry(studio.video, "script")
+    studio.write(GOOD, CLEAN, FINE)
+    assert "Keep it calm" in studio.prompts[-1]
+    assert "- Start with a question" in studio.prompts[-1]

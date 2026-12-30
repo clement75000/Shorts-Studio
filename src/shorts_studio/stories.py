@@ -4,6 +4,7 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
+from shorts_studio import storytelling
 from shorts_studio.concepts import Concept, Criterion
 from shorts_studio.lessons import for_prompt
 from shorts_studio.schemas import fields, list_of
@@ -51,6 +52,7 @@ def build_prompt(job: Job, concept: Concept) -> str:
             "idea", theme=job.project.theme, shortest=concept.shortest, longest=concept.longest
         ),
         RULES,
+        storytelling.for_ideas(),
         "Questions to mark:\n" + _list(f"{c.name}: {c.question}" for c in concept.scoring),
     ]
     if job.other_titles:

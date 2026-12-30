@@ -18,7 +18,7 @@ from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
 from shorts_studio.modules import Modules
 from shorts_studio.paths import CONCEPTS, DATA
-from shorts_studio.real_steps import real_functions, real_modules
+from shorts_studio.real_steps import real_functions, real_modules, update_skills
 from shorts_studio.store import Store
 from shorts_studio.worker import AlreadyRunning, Job, StepFunction, Worker, only_worker
 
@@ -129,11 +129,10 @@ def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -
         else:
             concepts, _ = load_concepts(CONCEPTS)
             functions = real_functions(concepts)
-            with (
-                only_worker(DATA),
-                worker_thread(DATA, functions, real_modules(DATA), learns=True) as worker,
-            ):
-                _serve(DATA, port, worker, open_browser, use_demo, functions)
+            with only_worker(DATA):
+                update_skills()  # before any step reads them
+                with worker_thread(DATA, functions, real_modules(DATA), learns=True) as worker:
+                    _serve(DATA, port, worker, open_browser, use_demo, functions)
     except AlreadyRunning as error:
         print(error)
         return 1

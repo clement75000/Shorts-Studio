@@ -8,9 +8,11 @@ from shorts_studio.claude_code import ClaudeCode, ClaudeError, check
 from shorts_studio.concepts import load_concepts
 from shorts_studio.dashboard.run import PORT, run_dashboard
 from shorts_studio.demo import run_demo
-from shorts_studio.paths import CONCEPTS
+from shorts_studio.paths import CONCEPTS, DATA
+from shorts_studio.real_steps import update_skills
 from shorts_studio.voice_tools import use_voice
 from shorts_studio.voices import CHOICES
+from shorts_studio.worker import AlreadyRunning, only_worker
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -22,6 +24,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", title="commands")
     commands.add_parser("demo", help="send a pretend video through every step, with fake tools")
     commands.add_parser("concepts", help="list the concepts and check their settings")
+    commands.add_parser("skills", help="get the latest skills, and check that the app can use them")
     claude = commands.add_parser("claude", help="sign in to Claude with your plan, or check it")
     claude.add_argument(
         "action",
@@ -57,6 +60,15 @@ def show_concepts() -> int:
     return 1 if problems else 0
 
 
+def get_skills() -> int:
+    try:
+        with only_worker(DATA):
+            return 0 if update_skills() else 1
+    except AlreadyRunning:
+        print("Close the app first. It also gets the latest skills each time it starts")
+        return 1
+
+
 def use_claude(action: str) -> int:
     claude = ClaudeCode()
     try:
@@ -75,6 +87,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         run_demo()
     elif options.command == "concepts":
         return show_concepts()
+    elif options.command == "skills":
+        return get_skills()
     elif options.command == "claude":
         return use_claude(options.action)
     elif options.command == "voice":

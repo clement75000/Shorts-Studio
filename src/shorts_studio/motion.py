@@ -1,6 +1,6 @@
 """What the motion-video-design skill teaches: the camera, the cuts, and how things move.
 
-The skill is the owner's own, copied in `.claude/skills`. The shot list and the art director get the
+The skill is the owner's own, see `skills.py`. The shot list and the art director get the
 pages that they need, because they cannot look for them. The 3D artist opens the skill by itself.
 """
 
@@ -8,20 +8,14 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from shorts_studio.modules import FRAMES_PER_SECOND
-from shorts_studio.paths import SKILLS
+from shorts_studio.skills import Skill
 from shorts_studio.video import make_strip
 
-SKILL = SKILLS / "motion-video-design"
+SKILL = Skill("motion", "motion-video-design")
 FOR_SHOTS = ("cinematography", "video-editing")
 FOR_REVIEW = ("cinematography", "animation-principles")
 PICTURES_PER_SECOND = 3  # in a strip
 FEWEST, MOST = 5, 13  # pictures in a strip
-
-
-def pages(names: Sequence[str]) -> str:
-    """Some pages of the skill, for a prompt."""
-    texts = [(SKILL / "references" / f"{name}.md").read_text(encoding="utf-8") for name in names]
-    return "\n".join(texts)
 
 
 def for_shots() -> str:
@@ -31,7 +25,7 @@ def for_shots() -> str:
         " over it. In this video every join is a straight cut and there is no music, so leave out"
         " what is about other transitions, speed ramps and beats. Decide why the camera moves"
         " before you choose how; most shots can be still. Vary the lengths of the shots.\n\n"
-        f"{pages(FOR_SHOTS)}"
+        f"{SKILL.pages(FOR_SHOTS)}"
     )
 
 
