@@ -31,6 +31,8 @@ HEIGHTS = {"detail": 0.74, "close": 0.98, "medium": 1.95, "wide": 4.4}
 APERTURES = {"detail": 2.8, "close": 2.0, "medium": 1.4, "wide": 0.9}
 PARTS = {"detail": "face", "close": "face", "medium": "body", "wide": "body"}
 HAND_ACTIONS = {"grab", "pull"}
+QUICK_STEP = 4  # pictures between two checks, when only one picture is wanted
+CAMERA_MEMORY = 12  # pictures after which the camera has forgotten where someone was
 ELBOW_ROOM = 0.45  # meters between two people
 PITCHES = {"floor": 0.0, "eye": 4.0, "high": 42.0}
 # Sides from which the camera tries to look, best first, in degrees from the front.
@@ -49,6 +51,7 @@ class Stage:
         self.shot = shot
         self.frames = shot["frames"]
         self.seconds = self.frames / FPS
+        self.wanted: int | None = None  # the only picture to make, for a storyboard
         number = plan["shots"].index(shot)
         kinds = {member["id"]: member["model"] for member in plan["cast"]}
         place = places.PLACES[shot["place"]]
@@ -162,7 +165,10 @@ class Stage:
         return None
 
     def animate(self) -> None:
-        for frame in range(1, self.frames + 1):
+        frames = range(1, self.frames + 1)
+        if self.wanted:
+            frames = sorted({self.wanted, *frames[::QUICK_STEP]})
+        for frame in frames:
             self.set_poses((frame - 1) / FPS, frame)
             self.check(frame)
 
@@ -343,7 +349,10 @@ class Stage:
         first = self.focus(self.seconds * 0.5)
         across = offset.cross(Vector((0, 0, 1))).normalized()
         smooth = None
-        for frame in range(1, self.frames + 1):
+        frames = range(1, self.frames + 1)
+        if self.wanted:
+            frames = frames[max(0, self.wanted - CAMERA_MEMORY) : self.wanted]
+        for frame in frames:
             t = (frame - 1) / FPS
             part = (frame - 1) / max(1, self.frames - 1) - 0.5
             focus = self.focus(t)
@@ -418,6 +427,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--code", type=Path, help="Claude's work on these scenes")
     parser.add_argument("--frames", type=int, nargs="+", help="only these; all if left out")
+    parser.add_argument("--quick", action="store_true", help="one picture, for a storyboard")
     parser.add_argument("--check", action="store_true", help="look for mistakes, without pictures")
     parser.add_argument("--engine", choices=("eevee", "cycles"), default="eevee")
     parser.add_argument("--percent", type=int, default=100)
@@ -435,13 +445,16 @@ def main() -> None:
         options.assets.resolve(),
         options.ready.resolve(),
     )
+    if options.quick:
+        stage.wanted = options.frames[0]
     code = load_code(options.code)
     stage.film()
     stage.animate()
     if hasattr(code, "improve"):
         call(code.improve, stage)
     # One or two pictures cannot be seen.
-    mistakes = [what for what, frames in stage.mistakes.items() if len(frames) > FPS / 12]
+    few = 0 if options.quick else FPS / 12
+    mistakes = [what for what, frames in stage.mistakes.items() if len(frames) > few]
     for mistake in mistakes:
         print(f"MISTAKE: {mistake} ({len(stage.mistakes[mistake])} pictures)", flush=True)
     options.out.mkdir(parents=True, exist_ok=True)

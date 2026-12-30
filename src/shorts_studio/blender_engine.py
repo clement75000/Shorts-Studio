@@ -126,8 +126,13 @@ class Blender:
         if code:
             raise EngineError(_explain(shot.name, log, shot.frames))
 
-    def stills(self, shot: Shot, folder: Path, frames: list[int], percent: int) -> list[Path]:
-        """Makes a few pictures of a shot, to look at it before the whole preview."""
+    def stills(
+        self, shot: Shot, folder: Path, frames: list[int], percent: int, quick: bool = False
+    ) -> list[Path]:
+        """Makes a few pictures of a shot, to look at it before the whole preview.
+
+        `quick` is for one picture only: it does not work out the movements of all the others.
+        """
         made = folder / self.frames_folder(shot, percent).name  # other code, other pictures
         made.mkdir(parents=True, exist_ok=True)
         plan, log = made / "plan.json", made / "blender.txt"
@@ -136,6 +141,7 @@ class Blender:
             *(*self.try_command(shot, plan), "--shot", shot.name, "--out", str(made)),
             *("--percent", str(percent), "--samples", str(self._samples_for(percent))),
             *("--frames", *map(str, frames)),
+            *(["--quick"] if quick else []),
         ]
         with log.open("w", encoding="utf-8", errors="replace") as output, self._watch_memory():
             code = self._run(command, output, shot.name)
