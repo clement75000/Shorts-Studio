@@ -1,4 +1,7 @@
-// Tabs, and links that open a step. The address remembers the choice: #steps, or #step-voice.
+// Tabs. The address remembers the choice, such as #step-voice. Without a choice, the page of a video
+// shows the step where it is now, and goes on to the next one with it.
+const chosenIn = (list) => list.querySelector('[aria-selected="true"]');
+
 function arrange(root) {
   const wanted = location.hash.slice(1);
   for (const list of root.querySelectorAll('[role="tablist"]')) {
@@ -15,20 +18,29 @@ function arrange(root) {
   }
 }
 
+// Puts the chosen tab in the middle of a row that is too long for the screen.
+function center(list) {
+  const tab = chosenIn(list);
+  const before = tab.previousElementSibling; // the tab itself may stick to an edge, away from its place
+  const start = before ? before.offsetLeft + before.offsetWidth : 0;
+  list.scrollLeft = start - (list.clientWidth - tab.offsetWidth) / 2;
+}
+
 function follow() {
   arrange(document);
-  const step = location.hash.startsWith("#step-") && document.getElementById(location.hash.slice(1));
-  if (!step) return;
-  step.open = true;
-  step.scrollIntoView();
+  document.querySelectorAll('[role="tablist"]').forEach(center);
 }
 
 document.addEventListener("click", (event) => {
-  const link = event.target.closest?.('[role="tab"], .track a');
-  if (!link?.hash || event.ctrlKey || event.shiftKey) return;
+  const tab = event.target.closest?.('[role="tab"]');
+  if (!tab || event.ctrlKey || event.shiftKey || event.metaKey) return;
   event.preventDefault(); // the browser would scroll to the panel
-  if (link.hash !== location.hash) history.pushState(null, "", link.hash);
+  const hash = "follow" in tab.dataset ? "" : tab.hash;
+  if (hash !== location.hash) history.pushState(null, "", hash || location.pathname);
   follow();
+  // From far down one panel, the next one starts at its top.
+  const hidden = tab.parentElement.getBoundingClientRect().bottom - document.querySelector(tab.hash).getBoundingClientRect().top;
+  if (hidden > 1) scrollBy(0, -hidden);
 });
 
 document.addEventListener("keydown", (event) => {
@@ -41,7 +53,7 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   const chosen = tabs.at(next % tabs.length);
   chosen.click();
-  chosen.focus();
+  chosen.focus({ preventScroll: true });
 });
 
 addEventListener("popstate", follow);

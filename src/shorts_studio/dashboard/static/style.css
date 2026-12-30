@@ -22,7 +22,7 @@
 /* Elements */
 * { box-sizing: border-box; }
 html { --stuck: 4.5rem; scroll-padding-top: var(--stuck); } /* the bars that stay in view, and a small space */
-html:has(.track.named) { --stuck: 9.75rem; }
+html:has(.step-tabs) { --stuck: 9.75rem; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--wall); color: var(--ink); font: 1rem/1.5 var(--body); }
 h1, h2, h3, p, ul, ol, dl, dd, pre { margin: 0; }
@@ -89,7 +89,7 @@ button.quiet { border-color: transparent; padding: 0 0.6rem; min-height: 2.25rem
 .home { font: 700 1.375rem/1 var(--poster); font-stretch: 75%; }
 
 /* Tabs: the chosen one joins what is under it */
-.tabs { display: flex; gap: 2px; margin: 1.5rem 0 1rem; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.tabs { position: relative; display: flex; gap: 2px; margin: 1.5rem 0 1rem; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
 .tabs a { display: flex; flex: none; align-items: center; gap: 0.5rem; min-height: 3rem; padding: 0 1rem; border-bottom: 4px solid transparent; text-decoration: none; color: var(--soft); }
 .tabs a:hover { background: var(--sheet); color: var(--ink); }
 .tabs a:focus-visible { outline-offset: -3px; }
@@ -109,16 +109,25 @@ main { padding-bottom: 5rem; container-type: inline-size; }
 .track .outdated { background: repeating-linear-gradient(135deg, var(--ink) 0 2px, var(--line) 2px 6px); }
 .track .running { background: linear-gradient(90deg, var(--claude) 50%, var(--line) 50%) 100% 0 / 200% 100%; animation: play 1.5s linear infinite; }
 @keyframes play { to { background-position: 0 0; } }
-.track.named { position: sticky; top: 3.5rem; z-index: 1; gap: 3px; padding-top: 0.5rem; background: var(--wall); }
-.track.named li { height: auto; background: none; animation: none; }
-.track.named .icon { display: block; margin-bottom: 0.25rem; }
-.track.named a { display: block; height: 100%; padding: 0.4rem 0.25rem 0.4rem 0; border-top: 8px solid var(--line); color: var(--soft); font-size: 0.8125rem; line-height: 1.2; text-decoration: none; }
-.track.named a:hover { color: var(--ink); text-decoration: underline; }
-.track.named .done a { border-color: var(--ink); color: var(--ink); }
-.track.named .needs_approval a { border-color: var(--you); color: var(--ink); font-weight: 700; }
-.track.named :is(.failed, .refused, .unknown) a { border-color: var(--bad); color: var(--bad); font-weight: 700; }
-.track.named .running a { border-color: var(--claude); color: var(--claude); font-weight: 700; }
-.track.named .outdated a { border-top-style: dotted; border-color: var(--ink); }
+
+/* The steps of a video: the same clips, as tabs. The open one joins its panel. */
+.step-tabs { position: sticky; top: 3.5rem; z-index: 1; display: flex; gap: 3px; padding-top: 0.5rem; background: var(--wall); overflow-x: auto; scrollbar-width: none; }
+.step-tabs a { flex: 1 0 5rem; padding: 0.4rem 0.4rem 0.5rem; background: var(--wall); border-top: 8px solid var(--line); color: var(--soft); font-size: 0.8125rem; line-height: 1.2; text-decoration: none; }
+.step-tabs a:hover { color: var(--ink); text-decoration: underline; }
+.step-tabs a:focus-visible { outline-offset: -3px; }
+.step-tabs .done { border-color: var(--ink); color: var(--ink); }
+.step-tabs .needs_approval { border-color: var(--you); color: var(--ink); }
+.step-tabs :is(.failed, .refused, .unknown) { border-color: var(--bad); color: var(--bad); }
+.step-tabs .running { border-color: var(--claude); color: var(--claude); }
+.step-tabs .outdated { border-top-style: dotted; border-color: var(--ink); }
+.step-tabs .skills-tab { margin-left: 0.75rem; border-color: transparent; }
+.step-tabs .now { position: sticky; inset-inline: 0; z-index: 1; box-shadow: 0 0 0 3px var(--wall); font-weight: 650; } /* never out of view in a long row */
+.step-tabs [aria-selected="true"] { background: var(--sheet); font-weight: 650; }
+.step-tabs [aria-selected="true"]:not(.running, .failed, .refused, .unknown) { color: var(--ink); }
+.tab-icons { display: flex; align-items: center; gap: 0.25rem; margin-bottom: 0.25rem; }
+.tab-icons .icon + .icon { width: 0.875rem; height: 0.875rem; stroke-width: 3; }
+.tab-state { display: block; width: fit-content; white-space: nowrap; }
+.needs_approval > .tab-state { padding: 0 0.2rem; background: var(--you); color: #000; }
 
 /* Home: the wall of posters */
 .new-video, .new-lesson { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 15rem) auto; gap: 0.5rem; }
@@ -140,7 +149,7 @@ main { padding-bottom: 5rem; container-type: inline-size; }
 /* A video: what to do now */
 .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; padding: clamp(1rem, 2.5cqi, 2rem); background: var(--sheet); }
 .result, .notes { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1rem; }
-.result ul:not([class]), .notes ul:not([class]), article ul:not([class]) { padding-left: 1.25rem; max-width: 68ch; }
+.result ul:not([class]), .notes ul:not([class]) { padding-left: 1.25rem; max-width: 68ch; }
 .still { width: 14rem; height: auto; }
 .progress { font-size: 1.25rem; }
 .decision { display: grid; gap: 0.6rem; align-content: start; padding-top: 1.25rem; border-top: 8px solid var(--you); }
@@ -214,25 +223,20 @@ q { display: block; color: var(--soft); }
 .change.by-you { border-color: var(--you); }
 .change img, .storyboard .change img { float: left; width: 4rem; margin: 0.2rem 0.6rem 0.25rem 0; }
 
-/* The record: steps, and the skills that worked on them */
-.steps, .skills { list-style: none; padding: 0; }
-.steps > li + li, .records > .skills { border-top: 1px solid var(--line); }
-.records > .skills > li:first-child { border-top: 0; }
-.steps > li > details > summary { display: grid; grid-template-columns: 0.6rem auto minmax(0, 1fr) 6rem 8rem; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
-.steps > li > details > summary::before { content: ""; border: 5px solid transparent; border-left-color: currentColor; border-right-width: 0; justify-self: start; }
-.steps > li > details[open] > summary::before { transform: rotate(90deg); }
-.steps > li > details > summary:hover .name { text-decoration: underline; }
-.steps > li > details > :not(summary) { margin: 0.5rem 0 1.5rem 1.35rem; }
-.steps > li > details[open] .name { font-weight: 700; }
-article { padding: 0 1.25rem; background: var(--sheet); }
-article > details > summary { padding: 0.9rem 0; }
-article > details > summary h3 { display: inline; }
-.attempt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; padding-bottom: 1.25rem; }
-.again { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
-.skills { font-size: 0.9375rem; }
+/* What a step made, and its earlier attempts */
+[id^="step-"][role="tabpanel"], #skills { scroll-margin-top: 100vh; } /* a link to a tab still shows the title and the tabs */
+.record { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: clamp(1rem, 2.5cqi, 2rem); background: var(--sheet); }
+.panel + .record { padding-top: 0; }
+.record ul:not([class]) { padding-left: 1.25rem; max-width: 68ch; }
+.record-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; }
+.attempt { border-top: 1px solid var(--line); }
+.attempt > summary { padding: 0.7rem 0; }
+.attempt > summary h3 { display: inline; }
+.attempt > .result { padding-bottom: 1rem; }
+.again { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.skills { list-style: none; padding: 0; font-size: 0.9375rem; }
 .skills li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; padding: 0.6rem 0; border-top: 1px solid var(--line); }
 .skills .working { padding-left: 0.75rem; border-left: 6px solid var(--claude); }
-.records > .skills { margin-top: 0.75rem; }
 
 /* Lessons */
 .concept { display: grid; gap: 1.5rem; margin-top: 2.5rem; }
@@ -285,22 +289,13 @@ article > details > summary h3 { display: inline; }
   /* Beside the decision, there is no room for the video and its notes side by side. */
   .needs_approval .screening { grid-template-columns: minmax(0, 1fr); }
 }
-@container (max-width: 60rem) {
-  /* The names do not fit side by side, so the icons stand for them. */
-  .clip-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .track.named a { min-height: 2.75rem; padding: 0.5rem 0; }
-  .track.named .icon { width: min(1.25rem, 100%); margin: 0 auto; }
-}
 @container (max-width: 40rem) {
   .poster h3 { font-size: 1.5rem; }
   .poster.bare h3 { font-size: 2rem; }
   .new-video, .new-lesson { grid-template-columns: minmax(0, 1fr); }
   .screening video { height: auto; width: 100%; max-width: 20rem; }
-  .steps > li > details > summary { grid-template-columns: 0.6rem auto minmax(0, 1fr) auto; }
   .tabs a { flex: 1 0 auto; justify-content: center; padding: 0 0.2rem; gap: 0.3rem; font-size: 0.875rem; }
   .tabs .icon { display: none; }
-  .steps > li > details > :not(summary) { margin-left: 0; }
-  .steps .count { display: none; }
   .skills.with-step li > .when { grid-column: 1 / -1; }
   dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
   dd { margin-bottom: 0.5rem; }
@@ -315,5 +310,10 @@ article > details > summary h3 { display: inline; }
   .home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #chat-button { padding: 0 0.6rem; }
 }
+@media (max-height: 30rem) {
+  /* A phone on its side is too low for two bars that stay in view. */
+  .step-tabs { position: relative; top: 0; }
+  html:has(.step-tabs) { --stuck: 4.5rem; }
+}
 @media (min-width: 72rem) { .with-chat { padding-right: 28rem; } }
-@media (prefers-reduced-motion: reduce) { .track .running { background: var(--claude); animation: none; } .track.named .running { background: none; } }
+@media (prefers-reduced-motion: reduce) { .track .running { background: var(--claude); animation: none; } }

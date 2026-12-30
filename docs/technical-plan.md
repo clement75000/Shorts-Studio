@@ -56,13 +56,14 @@ VRAM is the graphics card's own memory. A scene that does not fit renders very s
 The owner judges pictures here, so the pages look like a grading room: neutral grey walls that do not change how colours are seen, in light and dark.
 
 - Colour is a pencil mark with one meaning. Yellow is the owner: what waits for them, and what they said. Blue is Claude: what it does, and what it corrected. Red is a problem. Nothing else has a colour.
-- The bar at the top stays in view, and on the page of a video so does the timeline of its steps, under it. Tabs separate the videos by who has to act, and a video into Now, Steps and Skills. `tabs.js` runs them, and the address remembers the choice, such as `#step-voice`. What waits for the owner is always in the first tab.
-- Long lists fold: the attempts of a step, the lessons, what Claude did. A decision or a warning never does.
+- The bar at the top stays in view, and on the page of a video so does the timeline of its steps, under it. The timeline is a row of tabs: each step has one, with what it made and its earlier attempts, and Skills is the last. The step where the video is now opens by itself, holds the decision, and the page goes on to the next step with the video. On a small screen the row slides sideways, and the tab of that step never leaves the screen. On the first page, tabs separate the videos by who has to act.
+- `tabs.js` runs all the tabs, and the address remembers the choice, such as `#step-voice`. An address without a choice shows what happens now.
+- Long lists fold: the earlier attempts of a step, the lessons, what Claude did. A decision or a warning never does.
 - `icons.html` holds the icons, drawn for this app. Every step has one under its own name, and a word always goes with an icon, on the screen or for screen readers.
 - The videos are posters. A poster shows the first shot in its newest version, or only the title until there is a picture.
 - On a video's page, the result is on the left and the decision stays in view beside it: one text field, then "Ask Claude to change it" or "Approve".
 - Words that the viewer hears are in a serif typeface (Sitka); everything else is not. All typefaces come with Windows 11, so nothing is downloaded.
-- `video.html` puts the page together: `approve.html` is the decision, `now.html` every other state, `steps.html` the history, and `result.html` picks how the result of each step is shown.
+- `video.html` puts the page together: `approve.html` is the decision, `now.html` every other state, `steps.html` the tabs of the steps, and `result.html` picks how the result of each step is shown.
 
 ## 3. The pipeline
 

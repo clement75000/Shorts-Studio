@@ -73,5 +73,6 @@ def test_the_page_shows_every_skill_of_the_workflow(tmp_path: Path) -> None:
         page = browser.get(f"/videos/{video}").text
     assert "5 &lt;ideas&gt;" in page
     assert "Judges the plan before any 3D work" in page
-    assert page.count("Planned") == 6
+    skills = page.split('<section id="skills"')[1]
+    assert skills.count("Planned") == 6
     assert "blender-character-rigging" in page

@@ -1,40 +1,66 @@
-{# Every step with all its attempts. #}
+{# The timeline is a row of tabs: each step has its own, with what it made. The step where the video
+   is now opens by itself, and holds what the owner must decide. A finished video opens its last one. #}
 {% from "result.html" import show_result with context %}
-<section id="steps" class="records" role="tabpanel" aria-labelledby="tab-steps">
-  <ol class="steps">
-    {% for step in video.steps %}
-    <li>
-      <details id="step-{{ step.name }}">
-        <summary>
-          {{ icon(step.name) }}
-          <span class="name">{{ step.label }}</span>
-          <span class="count">{% if step.attempts|length > 1 %}{{ step.attempts|length }} attempts{% endif %}</span>
-          <span class="status {{ step.look }}">{{ step.state }}</span>
-        </summary>
-        {% for attempt in step.attempts %}
-        <article>
-          <details id="attempt-{{ attempt.id }}"{% if loop.first %} open{% endif %}>
-          <summary><h3>Attempt {{ attempt.number }}: {{ attempt.state }}</h3></summary>
-          <div class="attempt">
-          <p class="when">Started {{ attempt.started_at|local_time }}{% if attempt.finished_at %}, ended {{ attempt.finished_at|local_time }}{% endif %}</p>
-          {% if attempt.error %}<p class="error">{{ attempt.error }}</p>{% endif %}
-          {% if skills_of[step.name].get(attempt.number) %}{{ show_skills(skills_of[step.name][attempt.number], false) }}{% endif %}
-          {{ show_result(step, attempt, address, loop.first) }}
-          </div>
-          </details>
-        </article>
-        {% else %}
-        <p class="when">This step has not run yet.</p>
-        {% endfor %}
-        {% if step.can_retry and step.look != "not_built" and not (step.is_current and step.look in ("failed", "refused")) %}
-        <form method="post" action="{{ address }}/{{ step.name }}/retry" class="again">
-          <input type="hidden" name="form_token" value="{{ form_token }}">
-          <button>{{ icon("again") }}Run again</button>
-          <p class="when">The steps after it will also run again, and need your approval again.</p>
-        </form>
-        {% endif %}
-      </details>
-    </li>
+{% set open_step = current or video.steps|last %}
+{% macro show_attempt(step, attempt, is_latest, with_result=true) %}
+<p class="when">Started {{ attempt.started_at|local_time }}{% if attempt.finished_at %}, ended {{ attempt.finished_at|local_time }}{% endif %}</p>
+{% if attempt.error %}<p class="error">{{ attempt.error }}</p>{% endif %}
+{% if with_result %}{{ show_result(step, attempt, address, is_latest) }}{% endif %}
+{% if skills_of[step.name].get(attempt.number) %}{{ show_skills(skills_of[step.name][attempt.number], false) }}{% endif %}
+{% endmacro %}
+<div class="step-tabs" role="tablist" aria-label="Steps of this video">
+  {% for step in video.steps %}
+  <a role="tab" id="tab-step-{{ step.name }}" class="{{ step.look }}{{ " now" if step.is_current }}" href="#step-{{ step.name }}" aria-controls="step-{{ step.name }}"{% if step == open_step %} data-first data-follow{% endif %}>
+    <span class="tab-icons">{{ icon(step.name) }}{% if step.look == "done" %}{{ icon("yes") }}{% endif %}</span>
+    {{ step.label }}<span class="{{ "tab-state" if step.is_current else "unseen" }}"><span class="unseen">: </span>{{ step.state }}</span>
+  </a>
+  {% endfor %}
+  {% if skills %}<a role="tab" id="tab-skills" class="skills-tab" href="#skills" aria-controls="skills"><span class="tab-icons">{{ icon("skills") }}</span>Skills</a>{% endif %}
+</div>
+{% for step in video.steps %}
+<section id="step-{{ step.name }}" role="tabpanel" aria-labelledby="tab-step-{{ step.name }}">
+  {% if step == open_step %}{% if to_approve %}{% include "approve.html" %}{% else %}{% include "now.html" %}{% endif %}{% endif %}
+  {% set latest = step.attempts|first %}
+  {# What is above already is not said twice. #}
+  {% set shown_above = step.is_current and step.look == "running" %}
+  {% set can_run_again = step.can_retry and step.look != "not_built" and not (step.is_current and step.look in ("failed", "refused")) %}
+  {% if not step.is_current or can_run_again or step.attempts|length > shown_above|int %}
+  <div class="record">
+    {% if not step.is_current %}
+    <div class="record-head"><h2>{{ step.label }}</h2><p class="status {{ step.look }}">{{ step.state }}</p></div>
+    {% if latest %}
+    {{ show_attempt(step, latest, true) }}
+    {% else %}
+    <p>This step has not run yet.</p>
+    {% set planned = skills|selectattr("label", "equalto", step.label)|list %}
+    {% if planned %}{{ show_skills(planned, false) }}{% endif %}
+    {% endif %}
+    {% endif %}
+    {% for attempt in (step.attempts[1:] if shown_above or not step.is_current else step.attempts) %}
+    <details class="attempt" id="attempt-{{ attempt.id }}">
+      <summary><h3>Attempt {{ attempt.number }}: {{ attempt.state }}</h3></summary>
+      <div class="result">
+        {{ show_attempt(step, attempt, attempt == latest, not to_approve or attempt.id != to_approve.id) }}
+      </div>
+    </details>
     {% endfor %}
-  </ol>
+    {% if can_run_again %}
+    <form method="post" action="{{ address }}/{{ step.name }}/retry" class="again">
+      <input type="hidden" name="form_token" value="{{ form_token }}">
+      <button>{{ icon("again") }}Run again</button>
+      <p class="when">The steps after it will also run again, and need your approval again.</p>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
 </section>
+{% endfor %}
+{% if skills %}
+<section id="skills" role="tabpanel" aria-labelledby="tab-skills">
+  <div class="record">
+    <h2>Skills at work</h2>
+    <p>Who does what in this video, and what they delivered. The guides are part of the question that Claude gets; in the 3D work, Claude also opens them itself.</p>
+    {{ show_skills(skills) }}
+  </div>
+</section>
+{% endif %}
