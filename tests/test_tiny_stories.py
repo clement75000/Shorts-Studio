@@ -161,6 +161,7 @@ def studio(tmp_path: Path) -> Iterator[tuple[Store, Worker, int]]:
 
 def test_no_fact_is_checked_so_none_is_stated() -> None:
     assert not CONCEPT.real_events
+    assert CONCEPT.claude_builds  # the owner's decision
     assert load_concept(CONCEPTS / "last_60_seconds").real_events
 
 
