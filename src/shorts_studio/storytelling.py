@@ -11,6 +11,7 @@ FOR_IDEAS = ("dramatic-construction",)
 FOR_SCRIPT = ("short-form-storytelling", "dramatic-construction")
 FOR_EDITOR = ("script-review", "short-form-storytelling")
 FOR_SHOTS = ("visual-storytelling",)
+FOR_DETAILS = ("short-form-storytelling",)
 
 LIMITS = """\
 This is general advice from a screenwriter. The rules, the style and the facts of this video win
@@ -37,6 +38,10 @@ def for_editor() -> str:
 
 def for_shots() -> str:
     return _guide("HOW PICTURES TELL A STORY", FOR_SHOTS)
+
+
+def for_details() -> str:
+    return _guide("HOW TO MAKE SOMEONE WANT TO WATCH", FOR_DETAILS)
 
 
 def _guide(title: str, names: tuple[str, ...]) -> str:

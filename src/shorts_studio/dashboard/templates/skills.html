@@ -1,0 +1,15 @@
+{% macro show_skills(tasks, with_step=true) %}
+<ul class="skills">
+  {% for task in tasks %}
+  <li class="{{ task.state }}">
+    <p class="when">{% if with_step %}{{ task.label }}{% endif %}</p>
+    <div>
+      <p><strong>{{ task.work }}</strong> <span class="status {{ "running" if task.state == "working" }}">{{ task.shown_state }}</span></p>
+      <p class="when">{% for skill in task.skills %}<span class="skill{{ " opened" if skill in task.opened }}">{{ skill }}</span> {% endfor %}{% for skill in task.opened if skill not in task.skills %}<span class="skill opened">{{ skill }}</span> {% endfor %}</p>
+      {% if task.delivered %}<p>{{ task.delivered }}</p>{% endif %}
+      {% if task.opened %}<p class="when">Claude opened: {{ task.opened|join(", ") }}.</p>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}

@@ -12,10 +12,12 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from shorts_studio import storytelling
 from shorts_studio.concepts import Concept
 from shorts_studio.lessons import for_prompt
 from shorts_studio.schemas import TEXT, fields, list_of
 from shorts_studio.script import line_problems, show_facts
+from shorts_studio.skill_log import at_work
 from shorts_studio.worker import Job
 
 TEXTS = Path(__file__).parent / "texts"
@@ -71,6 +73,13 @@ class BadDetails(Exception):
 
 
 def write_details(job: Job, concept: Concept) -> Any:
+    with at_work(job, "details", concept) as delivery:
+        details = _write(job, concept)
+        delivery.says(f"“{details['title']}”, with its description")
+    return details
+
+
+def _write(job: Job, concept: Concept) -> dict[str, Any]:
     script = job.results.get("script") or {"lines": [], "facts": {}, "source_note": ""}
     facts = {int(number): fact for number, fact in script["facts"].items()}
     base = _prompt(job, concept, script, facts)
@@ -111,7 +120,7 @@ def missing_notices(description: str, notices: Sequence[str]) -> list[str]:
 
 def _prompt(job: Job, concept: Concept, script: Mapping[str, Any], facts) -> str:
     story = job.results["idea"]["ideas"][job.choices["idea"]]
-    parts = [concept.prompt("details", title=story["title"]), RULES]
+    parts = [concept.prompt("details", title=story["title"]), RULES, storytelling.for_details()]
     if facts:
         parts += ["FACTS", show_facts(facts)]
     spoken = "\n".join(line["spoken"] for line in script["lines"])

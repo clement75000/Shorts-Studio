@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from shorts_studio import scene_work
+from shorts_studio import scene_work, skill_log
 from shorts_studio.blender_engine import EngineError
 from shorts_studio.concepts import load_concept
 from shorts_studio.database import open_database
@@ -38,8 +38,9 @@ class Artist(FakeClaude):
         super().__init__()
         self.versions, self.found = list(versions), []
 
-    def work(self, folder: Path, prompt: str, schema):
+    def work(self, folder: Path, prompt: str, schema, on_open=None):
         self.prompts.append(prompt)
+        on_open(r"F:\\app\.claude\skills\blender-animation\SKILL.md")
         self.found.append((folder / "scene.py").read_text(encoding="utf-8"))
         version = self.versions.pop(0)
         if isinstance(version, Exception):
@@ -69,8 +70,13 @@ class Engine(FakeEngine3D):
         code = shot.scene["code"]
         if not code and not self.own_scenes_work:
             raise EngineError("soldier.zip is not in the assets folder")
-        if code and "broken" in Path(code).read_text(encoding="utf-8"):
+        text = Path(code).read_text(encoding="utf-8") if code else ""
+        if "broken" in text:
             raise EngineError("Claude's 3D code, line 3: NameError")
+        if "crowded" in text:
+            folder.mkdir(parents=True, exist_ok=True)
+            said = json.dumps(["antony and trebonius stand in the same place"])
+            (folder / "mistakes.json").write_text(said, encoding="utf-8")
 
     def render(self, shot, folder: Path, percent: int = 100) -> list[Path]:
         code = shot.scene["code"]
@@ -165,6 +171,8 @@ def test_claude_knows_the_skills_and_the_rules(studio: Studio) -> None:
     assert "blender-camera-framing" in prompt
     assert "motion-video-design" in prompt
     assert "Never show wounds" in prompt
+    assert "Nobody is a statue" in prompt
+    assert "# Page animation-principles" in prompt  # it cannot be skipped
     assert CONCEPT.look in prompt
 
 
@@ -176,25 +184,60 @@ def test_code_that_does_not_run_is_repaired(studio: Studio) -> None:
 
 
 @pytest.mark.parametrize("versions", [["broken"] * 3, [RuntimeError("No answer")]])
-def test_the_video_goes_on_without_claude(studio: Studio, versions) -> None:
-    done = studio.run(Artist(*versions))
-    assert done.error is None
-    assert done.output["scene"]["code"] is None
-    assert done.output["scene"]["problem"]
-    assert studio.engine.used == ["", ""]
+def test_plain_scenes_are_never_made_instead(studio: Studio, versions) -> None:
+    failed = studio.run(Artist(*versions))
+    assert failed.state == "failed"
+    assert "no preview was made" in failed.error
+    assert studio.engine.used == []
+    [*_, last] = skill_log.read(studio.engine.attempt)
+    assert (last["task"], last["state"]) == ("build", "stopped")
 
 
-def test_work_that_stops_during_the_render_is_repaired_at_the_next_try(studio: Studio) -> None:
-    done = studio.run(Artist("stops later"))
-    assert "no memory left" in done.output["scene"]["problem"]
-    assert studio.engine.used == ["", ""]
-    studio.store.fail(studio.store.start(studio.video, "preview"), "stopped")
+def test_the_next_try_goes_on_from_the_saved_work(studio: Studio) -> None:
+    studio.run(Artist("broken", "broken", "broken"))
     studio.again()
-    claude = Artist("good = 3")
+    claude = Artist("good = 1")
+    assert studio.run(claude).error is None
+    assert claude.found == ["broken"]
+    assert "Read it first and go on from it" in claude.prompts[0]
+
+
+def test_measured_mistakes_are_corrected_before_the_preview(studio: Studio) -> None:
+    claude = Artist("crowded", "good = 1")
     done = studio.run(claude)
-    assert "no memory left" in claude.prompts[0]
-    assert claude.found == ["stops later"]
+    assert "shot-01: antony and trebonius stand in the same place" in claude.prompts[1]
+    assert Path(done.output["scene"]["code"]).read_text() == "good = 1"
+
+
+@pytest.mark.parametrize("second", ["broken", RuntimeError("No answer"), "crowded again"])
+def test_a_failed_correction_of_a_mistake_keeps_work_that_runs(studio: Studio, second) -> None:
+    versions = [second, "broken"] if second == "broken" else [second]
+    done = studio.run(Artist("crowded", *versions))
+    assert done.error is None
+    assert "crowded" in Path(done.output["scene"]["code"]).read_text()
+
+
+def test_work_that_stops_during_the_render_is_repaired_at_once(studio: Studio) -> None:
+    claude = Artist("stops later", "good = 3")
+    done = studio.run(claude)
+    assert done.error is None
+    assert "no memory left" in claude.prompts[1]
+    assert claude.found[1] == "stops later"
     assert studio.engine.used == ["good = 3", "good = 3"]
+
+
+def test_work_that_stops_twice_fails_the_step(studio: Studio) -> None:
+    failed = studio.run(Artist("stops later", "stops later"))
+    assert "no memory left" in failed.error
+    assert studio.engine.used == []
+
+
+def test_the_owner_sees_which_skills_worked(studio: Studio) -> None:
+    studio.run(Artist("good = 1"))
+    [entry] = skill_log.read(studio.engine.attempt)
+    assert (entry["task"], entry["state"]) == ("build", "delivered")
+    assert entry["delivered"] == "Added dust and warm light"
+    assert entry["opened"] == ["blender-animation"]
 
 
 def test_the_same_question_is_not_asked_twice(studio: Studio) -> None:
@@ -211,7 +254,7 @@ def test_claude_is_not_asked_when_the_apps_own_scenes_fail(studio: Studio) -> No
     claude = Artist("good = 1")
     done = studio.run(claude, Engine(own_scenes_work=False))
     assert claude.prompts == []
-    assert "soldier.zip" in done.output["scene"]["problem"]
+    assert "soldier.zip" in done.error
 
 
 @pytest.mark.parametrize("reason", [Paused("The app was closed"), PlanLimit("Limit reached")])
@@ -224,8 +267,7 @@ def test_the_work_goes_on_later(studio: Studio, reason) -> None:
 def test_the_page_says_what_is_going_on(studio: Studio) -> None:
     studio.run(Artist("good = 1"))
     assert studio.engine.said == [
-        "Checking shot 1 of 2 before Claude starts",
-        "Checking shot 2 of 2 before Claude starts",
+        "Checking the 3D parts of shot-01 before Claude starts",  # shot-02 has the same parts
         "Checking Claude's work: shot 1 of 2",
         "Checking Claude's work: shot 2 of 2",
     ]

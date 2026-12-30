@@ -1,13 +1,16 @@
 from contextlib import closing
 from copy import deepcopy
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from shorts_studio import skill_log
 from shorts_studio.concepts import Concept, load_concept
 from shorts_studio.database import open_database
 from shorts_studio.fakes import fake_modules
 from shorts_studio.kit import load_kit
+from shorts_studio.lessons import request
 from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.settings import ConceptError
@@ -110,6 +113,12 @@ def set_member(**values):
     return lambda plan: plan["shots"][0]["cast"][0].update(values)
 
 
+def add_neighbour(plan):
+    plan["cast"].append({"id": "guard", "model": "roman_soldier", "who": "A guard"})
+    guard = member("guard", "center", "walk", "camera", "curtain_rail")
+    plan["shots"][0]["cast"].append(guard)
+
+
 def set_cast(**values):
     return lambda plan: plan["cast"][0].update(values)
 
@@ -135,6 +144,10 @@ def set_cast(**values):
         (set_member(spot="far"), "which this place does not have"),
         (set_member(goes_to="far"), "which this place does not have"),
         (set_member(spot="curtain_rail"), "at the same spot"),
+        (
+            add_neighbour,
+            "people at curtain_rail and behind_curtain, which are too",
+        ),
         (set_member(faces="claudius"), 'face "claudius", which is not there'),
         (lambda plan: plan["shots"][0]["cast"][1].update(spot="center"), "only be at curtain_rail"),
         (lambda plan: plan["shots"][0]["cast"].append(CURTAIN), "same member of the cast twice"),
@@ -158,6 +171,7 @@ def test_broken_rules_are_found(change, problem):
         ('only_at = ["curtain_rail"]', 'only_at = ["roof"]', "no place has: roof"),
         ('lie = "Lies on the floor"', '"Lie Down" = "x"', "use only small letters"),
         ('daylight = "', 'daylight = ""\nother = "', "daylight is empty"),
+        ('"behind_curtain"]]', '"roof"]]', "too_close needs pairs"),
         ("[models.laurel_wreath.actions]", "[models.laurel_wreath.moves]", "actions is missing"),
         ('description = "A small oil lamp', 'size = 1\ndescription = "A small oil lamp', "size"),
     ],
@@ -235,7 +249,7 @@ def test_lessons_reach_claude(run):
 def test_mistakes_go_back_to_claude(run):
     bad = changed(set_shot(0, place="moon"))
     assert run(bad, PLAN).state == "done"
-    first, second = run.claude.prompts
+    first, second, _ = run.claude.prompts
     assert "He hid behind a curtain." in first
     assert "Model roman_soldier" in first
     assert "line-3, 6.6 to 9.9 s: 1:Caligula,(6.6)" in first
@@ -250,6 +264,36 @@ def test_after_three_bad_plans_the_step_fails(run):
 
 def test_an_incomplete_answer_is_explained(run):
     assert "incomplete" in run({"cast": [], "shots": [{}], "missing": []}).error
+
+
+NOTES = {"notes": [{"shot": 2, "problem": "Nobody moves.", "change": "Let him turn his head."}]}
+
+
+def test_the_art_director_corrects_the_plan_before_any_3d_work(run, tmp_path):
+    better = changed(set_shot(1, what="He turns his head."))
+    done = run(PLAN, NOTES, better)
+    assert done.output["shots"][1]["what"] == "He turns his head."
+    planner, director, again = run.claude.prompts
+    assert "# Scorecard" in director and "# Page cinematography" in director
+    assert "THE 3D ARTIST" in planner
+    assert "Shot 2: Nobody moves. Let him turn his head." in again
+    log = skill_log.read(tmp_path / "videos/1/shot_list/1")
+    assert [entry["task"] for entry in log] == ["shots", "plan_review", "shots"]
+    assert log[1]["delivered"].startswith("Asked for 1 change: Shot 2")
+
+
+@pytest.mark.parametrize("answers", [[{"notes": []}], [{"notes": 3}], [NOTES, {}]])
+def test_a_plan_that_works_is_kept(run, answers):
+    done = run(PLAN, *answers)
+    assert done.error is None
+    assert done.output["shots"][1]["what"] == "Something."
+
+
+def test_the_owners_request_reaches_the_planner(run):
+    run(PLAN)
+    assert "WHAT THE OWNER ASKED FOR" not in run.claude.prompts[0]  # this video has no theme
+    project = SimpleNamespace(theme="Caesar, in 2 shots")
+    assert "Caesar, in 2 shots" in request(SimpleNamespace(project=project))
 
 
 def test_the_universe_reaches_claude(run, monkeypatch) -> None:

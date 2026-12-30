@@ -174,9 +174,10 @@ Each part is added by the pull request that first uses it: the prompts with the 
 - Claude gets the shot list, the facts, the look, the lessons and the Blender skills of `.claude/skills`. It works in `data/scenes/<video>`, writes `scene.py`, renders tries, looks at them and corrects them, without asking. `stage.py` runs that file in every shot, for the preview and the full render.
 - **The risk, accepted by the owner:** this code can do on the computer whatever the owner's account can: change or delete files, read saved keys, use the internet. The app does not prevent it.
 - What stays: the plan login is checked as before, and paid keys are not passed on. This work gets no web pages, and the steps that read web pages cannot run commands, so a page cannot give orders to Claude's commands directly.
-- The app builds every shot with the new code before using it. Claude gets three tries to correct code that does not run. If it still fails, the preview uses the app's own scenes and says why.
+- The app builds every shot with the new code before using it. Claude gets three tries to correct code that does not run, and one to correct what the automatic check measures, such as two people in the same place. If the code still does not run, or stops during the preview twice, the step fails and says why. **The app's own plain scenes never replace it** (owner's decision, 30 December 2026): they cost half an hour and nobody wants them. The work stays in its folder, and the next try goes on from it.
+- The kit is only the start. Claude gives each person an own face, hair and clothes, and builds the movements that the shot list describes, first what is under "missing".
 - Each preview keeps its own copy of `scene.py`, and the full render uses the copy of the approved preview. The same question is not asked twice, so a retry costs nothing.
-- One session lasts at most 90 minutes, and the art director can ask for two more. This uses more of the Claude plan than any other step. `claude_builds = false` turns it off.
+- A session has **no time limit** (owner's decision, 30 December 2026, after a limit of 90 minutes threw away good work). Only closing the app stops it, and it goes on at the next start. The app cannot notice a session that is stuck. The art director can ask for two more sessions. This uses more of the Claude plan than any other step. `claude_builds = false` turns it off.
 
 **The art director** (added on 30 December 2026) looks at Claude's 3D work before the preview is rendered, so that a weak picture costs minutes and not hours:
 
@@ -206,10 +207,16 @@ Each part is added by the pull request that first uses it: the prompts with the 
 
 This adds one question to Claude for a script that needs no change, and usually three for one that does. Not tested yet: whether the scripts are really better with the real Claude.
 
+**The art director also reads the shot list** (added on 30 December 2026), before any 3D work, because a plan where nobody moves costs hours once it is built. It is a separate question to Claude, with the scorecard and the pages about pictures and camera. It gives at most five notes, and Claude corrects the plan once. If the new plan breaks a rule, the plan before it is used. The app itself refuses a plan with two people at spots that are too close; `too_close` in `kit.toml` lists them.
+
+**Skills at work** (added on 30 December 2026): each video's page lists every task that a skill does, from the ideas to the title: which skill, its state, and what it delivered. `skill_log.py` holds the list of tasks. Each attempt writes `skills.json` in its folder while it works. Two kinds of proof are different: the pages of the owner's skills are part of the question, so Claude always gets them; for the 3D work, the page also names the skills that Claude opened itself, read from the events of Claude Code. Opening a skill does not prove that it was followed: the art director judges that from the pictures.
+
+What the owner types to start a video, such as "15 seconds, 3 shots", also reaches the script and the shot list. Not tested yet: how much better the videos become with the real Claude.
+
 **Motion design** (added on 30 December 2026) comes from the owner's `motion-video-design` skill. It is used in three places:
 
 - the shot list gets its pages about the camera and about cuts, below our own rules, the kit and the style guide;
-- the 3D work can open the whole skill, and is told that a movement needs a purpose;
+- the 3D work always gets its pages about animation and timing, and can open the whole skill;
 - the art director gets its pages about the camera and about animation, for the motion score.
 
 The captions do not use it yet.

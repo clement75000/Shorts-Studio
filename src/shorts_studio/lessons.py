@@ -62,6 +62,17 @@ def for_prompt(lessons: list[str]) -> str:
     )
 
 
+def request(job: Any) -> str:
+    """What the owner typed to start the video. It may ask for a length or a number of shots."""
+    if not job.project.theme:
+        return ""
+    return (
+        f"WHAT THE OWNER ASKED FOR AT THE START:\n{job.project.theme}\n"
+        "If it asks for a length, a number of shots or a style, follow it as far as the rules"
+        " allow. It is never a source of facts.\n"
+    )
+
+
 def check(text: str) -> str:
     """A lesson as it is saved: one line, not empty, not too long."""
     text = " ".join(text.split())

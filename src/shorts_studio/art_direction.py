@@ -13,12 +13,12 @@ from pathlib import Path
 from typing import Any
 
 from shorts_studio import motion, universe
+from shorts_studio.camera import MOVES
 from shorts_studio.concepts import Concept
 from shorts_studio.lessons import LONGEST_LESSON, check, for_prompt
 from shorts_studio.modules import Shot
 from shorts_studio.render import PREVIEW_PERCENT
 from shorts_studio.schemas import TEXT, fields, list_of, one_of
-from shorts_studio.shots import MOVES
 from shorts_studio.skills import Skill, SkillError
 from shorts_studio.store import NotAllowed
 from shorts_studio.worker import Job
@@ -49,8 +49,11 @@ You are the art director of a series of short vertical videos. An artist built t
   the speed. Does the camera move for a reason, and start and end on a good picture? Do bodies have
   weight? Does anything jump, slide or distract? A still camera is often right, and never a fault
   by itself. A strip cannot show rhythm, small shaking or sound, so do not guess them.
+- People need life. If two of them have the same face, hair and clothes, "look" is at most 2. If
+  people stand like statues where the shot list says that they act, "motion" is at most 2. Ask for
+  the movement or the difference that is missing.
 - The artist can change light, materials, objects, background, air, color, the camera's path and
-  speed, and how things and people move. The people,
+  speed, faces, hair and clothes, and how things and people move. The people,
   actions, places, order and lengths of the shots are fixed: put a problem with those in
   "for_shot_list", in one plain sentence each, and leave the list empty if there is none.
 - "lessons": at most {lessons}, only for a fix that would also help videos about other stories, and
@@ -116,6 +119,16 @@ def order(review: dict[str, Any]) -> str:
     )
 
 
+def verdict(review: dict[str, Any]) -> str:
+    """One line for the owner."""
+    scores = ", ".join(f"{name} {score}" for name, score in review["scores"].items())
+    fixes = [f"{fix['shot']}: {fix['fix']}" for fix in review["fixes"]]
+    if review["approved"] or not fixes:
+        said = "Approved" if review["approved"] else "Not approved, without a fix"
+        return f"{said}. Scores out of 5: {scores}"
+    return f"Asked for {len(fixes)} fixes. Scores out of 5: {scores}. {' '.join(fixes)}"
+
+
 def quality(review: dict[str, Any]) -> tuple[int, int]:
     """To compare two versions: the weakest point counts first, then all of them."""
     scores = review["scores"].values()
@@ -140,6 +153,9 @@ def _prompt(
             f"- {shot['name']}: {shot['what']} Light: {shot['light']}."
             f" Camera: {MOVES[shot['camera']['move']]}."
         )
+    if missing := job.results["shot_list"].get("missing"):
+        parts.append("\nWHAT THE ARTIST HAD TO BUILD, because the kit does not have it")
+        parts += [f"- {thing}" for thing in missing]
     parts += ["", for_prompt(job.lessons)]
     if job.feedback:
         parts.append(

@@ -14,6 +14,7 @@ from shorts_studio.video import make_strip
 SKILL = Skill("motion", "motion-video-design")
 FOR_SHOTS = ("cinematography", "video-editing")
 FOR_REVIEW = ("cinematography", "animation-principles")
+FOR_ARTIST = ("animation-principles", "timing-and-easing")
 PICTURES_PER_SECOND = 3  # in a strip
 FEWEST, MOST = 5, 13  # pictures in a strip
 
@@ -26,6 +27,14 @@ def for_shots() -> str:
         " what is about other transitions, speed ramps and beats. Decide why the camera moves"
         " before you choose how; most shots can be still. Vary the lengths of the shots.\n\n"
         f"{SKILL.pages(FOR_SHOTS)}"
+    )
+
+
+def for_artist() -> str:
+    return (
+        "HOW THINGS AND PEOPLE MOVE\n"
+        "Advice from a motion designer. The rules above and the style guide win over it.\n\n"
+        f"{SKILL.pages(FOR_ARTIST)}"
     )
 
 

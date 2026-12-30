@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "track.html" import track %}
+{% from "skills.html" import show_skills %}
 {% from "facts.html" import show_facts %}
 {% from "script.html" import show_script %}
 {% from "voice.html" import show_voice %}
@@ -126,6 +127,12 @@
 </section>
 {% endif %}
 
+{% if skills %}
+<h2 class="list-title">Skills at work</h2>
+<p class="when">Who does what in this video, and what they delivered. The guides are part of the question that Claude gets; in the 3D work, Claude also opens them itself.</p>
+{{ show_skills(skills) }}
+{% endif %}
+
 <h2 class="list-title">Steps</h2>
 <ol class="steps">
   {% for step in video.steps %}
@@ -141,6 +148,7 @@
         <h3>Attempt {{ attempt.number }}: {{ attempt.state }}</h3>
         <p class="when">Started {{ attempt.started_at|local_time }}{% if attempt.finished_at %}, ended {{ attempt.finished_at|local_time }}{% endif %}</p>
         {% if attempt.error %}<p class="error">{{ attempt.error }}</p>{% endif %}
+        {% if skills_of[step.name].get(attempt.number) %}{{ show_skills(skills_of[step.name][attempt.number], false) }}{% endif %}
         {% if step.name == "fact_check" and attempt.output is not none %}
         {% set latest = loop.first and step.look == "done" and step.can_retry %}
         {{ show_facts(attempt.output, by_hand if loop.first else {}, {"address": address ~ "/fact_check/confirm", "token": form_token, "attempt": attempt.id} if latest else none) }}

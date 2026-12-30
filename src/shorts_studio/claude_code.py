@@ -6,6 +6,7 @@ environment and its own settings folder, and it is checked before and during eve
 
 import json
 import logging
+import math
 import os
 import queue
 import shutil
@@ -14,7 +15,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -51,7 +52,6 @@ SHELL = "PowerShell" if sys.platform == "win32" else "Bash"
 WORK_TOOLS = (SHELL, "Read", "Write", "Edit", "Glob", "Grep")
 LOOK_TOOLS = ("Read",)  # for the art director, who only looks at pictures
 WORK_SETTINGS = {"CLAUDE_CODE_USE_POWERSHELL_TOOL": "1"} if sys.platform == "win32" else {}
-WORK_MINUTES = 90
 WAIT_WITHOUT_TIME = timedelta(minutes=30)
 INSTALL = "irm https://claude.ai/install.ps1 | iex"
 LOGIN = r".\.venv\Scripts\shorts-studio.exe claude login"
@@ -106,13 +106,22 @@ class ClaudeCode:
         with tempfile.TemporaryDirectory(prefix="shorts-studio-claude-") as empty:
             return self.ask_in(Path(empty), prompt, schema, tools)
 
-    def work(self, folder: Path, prompt: str, schema: dict[str, Any]) -> Any:
+    def work(
+        self,
+        folder: Path,
+        prompt: str,
+        schema: dict[str, Any],
+        on_open: Callable[[str], None] | None = None,
+    ) -> Any:
         """Claude works in a folder, and runs any command it wants on this computer.
 
         The plan login is checked as for a question. The commands are not restricted: this is
-        the owner's decision, for the 3D scenes only.
+        the owner's decision, for the 3D scenes only. There is no time limit, also by their
+        decision: only closing the app stops it.
+
+        `on_open` gets each file path or command that Claude reads with.
         """
-        return self.ask_in(folder, prompt, schema, WORK_TOOLS, works=True)
+        return self.ask_in(folder, prompt, schema, WORK_TOOLS, works=True, on_open=on_open)
 
     def look(self, folder: Path, prompt: str, schema: dict[str, Any]) -> Any:
         """Claude looks at the pictures of a folder. It can read files, and change nothing."""
@@ -129,6 +138,7 @@ class ClaudeCode:
         schema: dict[str, Any],
         tools: Sequence[str] = (),
         works: bool = False,
+        on_open: Callable[[str], None] | None = None,
     ) -> Any:
         if self._pause and self._pause.until > datetime.now(UTC):
             raise self._pause
@@ -145,6 +155,9 @@ class ClaudeCode:
                     case "system", "init":
                         _check_isolation(event, tools)
                         started = True
+                    case "assistant", _ if on_open:
+                        for text in _opened(event):
+                            on_open(text)
                     case "rate_limit_event", _:
                         self._note_limit(event.get("rate_limit_info") or {})
                     case "result", _:
@@ -253,8 +266,7 @@ class ClaudeCode:
                     log.info("Claude Code said: %s", text[-2000:])
 
     def _events(self, lines: queue.Queue[bytes | None], works: bool) -> Iterator[dict]:
-        seconds = WORK_MINUTES * 60 if works else self._seconds
-        deadline = time.monotonic() + seconds
+        deadline = math.inf if works else time.monotonic() + self._seconds
         while True:
             if works and self._closing.is_set():
                 raise Paused("The app was closed. Claude's 3D work is kept")
@@ -263,7 +275,7 @@ class ClaudeCode:
             except queue.Empty:
                 if time.monotonic() < deadline:
                     continue
-                minutes = seconds / 60
+                minutes = self._seconds / 60
                 raise ClaudeError(f"Claude did not finish within {minutes:g} minutes") from None
             if line is None:
                 return
@@ -315,6 +327,19 @@ def _check_isolation(event: dict[str, Any], tools: Sequence[str]) -> None:
     extra = set(event.get("tools", [])) - set(tools) - OWN_TOOLS
     if extra:
         raise ClaudeError(f"Stopped: Claude Code has unexpected tools: {', '.join(sorted(extra))}")
+
+
+def _opened(event: dict[str, Any]) -> list[str]:
+    """What Claude reads in this event: file paths, and commands that may read files."""
+    message = event.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    found = []
+    for part in content if isinstance(content, list) else []:
+        if isinstance(part, dict) and part.get("name") in ("Read", SHELL):
+            given = part.get("input")
+            values = given.values() if isinstance(given, dict) else ()
+            found += [value for value in values if isinstance(value, str)]
+    return found
 
 
 def _time(seconds: Any) -> datetime:
