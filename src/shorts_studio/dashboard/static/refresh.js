@@ -36,7 +36,14 @@ async function refresh() {
     if (fresh.innerHTML === page.innerHTML) return;
     const focused = document.activeElement;
     const place = page.contains(focused) && (focused.id || focused.closest("details")?.id);
+    const rows = () => [...page.querySelectorAll('[role="tablist"]')];
+    const before = rows().map((row) => [chosenIn(row).id, row.scrollLeft]);
     page.innerHTML = fresh.innerHTML;
+    // A long row of tabs stays where it was, unless the video went on to its next step.
+    rows().forEach((row, i) => {
+      if (chosenIn(row).id === before[i]?.[0]) row.scrollLeft = before[i][1];
+      else center(row);
+    });
     // Keyboard users keep their place in the tabs and in the steps.
     if (place) page.querySelector(`#${CSS.escape(place)}:is(a, button), #${CSS.escape(place)} > summary`)?.focus();
   } catch {

@@ -288,6 +288,50 @@ def test_the_first_tab_with_videos_opens(store, browser) -> None:
     assert 'href="#production"' in tab
 
 
+def panels(page: str) -> dict[str, str]:
+    """What each tab of a video's page shows."""
+    parts = re.split(r'<section id="([^"]+)" role="tabpanel"', page)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+def first_tab(page: str) -> str:
+    [tab] = re.findall(r'<a role="tab" id="tab-([^"]+)"[^>]* data-first', page)
+    return tab
+
+
+def test_every_step_is_a_tab_and_the_current_one_opens(store, worker, browser) -> None:
+    video = add_demo_video(store)
+    run_until_needed(worker)
+    page = browser.get(f"/videos/{video}").text
+    shown = panels(page)
+    assert list(shown) == [*(f"step-{step.name}" for step in STEPS), "skills"]
+    assert re.findall(r'role="tab" id="tab-([^"]+)"', page) == list(shown)
+    assert first_tab(page) == "step-idea"
+    assert [name for name, text in shown.items() if 'id="decision"' in text] == ["step-idea"]
+    assert "This step has not run yet" in shown["step-script"]
+
+
+def test_a_finished_video_opens_its_last_step(store, worker, browser) -> None:
+    video = add_demo_video(store)
+    for step in ("idea", "script", "storyboard", "preview", "final_approval", "publish"):
+        run_until_needed(worker)
+        store.approve(video, step, store.attempt_to_approve(video, step).id)
+    run_until_needed(worker)
+    page = browser.get(f"/videos/{video}").text
+    assert first_tab(page) == "step-analytics"
+    assert "This video is finished" in panels(page)["step-analytics"]
+
+
+def test_only_earlier_attempts_of_a_step_are_folded(store, worker, browser) -> None:
+    video = add_demo_video(store)
+    run_until_needed(worker)
+    store.retry(video, "market_study")
+    run_until_needed(worker)
+    shown = panels(browser.get(f"/videos/{video}").text)["step-market_study"]
+    assert re.findall(r"<h3>(Attempt \d+)", shown) == ["Attempt 1"]
+    assert shown.count("Demo topic") == 2  # the newest is on the page, and the older one folded
+
+
 def test_every_step_and_lesson_has_an_icon(store, browser) -> None:
     video = add_demo_video(store)
     for step in LESSON_GROUPS:

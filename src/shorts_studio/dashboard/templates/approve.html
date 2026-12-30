@@ -64,7 +64,7 @@
     {% endif %}
     <button class="ask" formaction="{{ address }}/{{ current.name }}/{{ "ask" if board else "refuse" }}">{{ icon("ask") }}{{ "Ask for other stories" if current.name == "idea" else "Ask Claude to change it" }}</button>
     {% if board %}<p class="when">Notes that you wrote under the shots go with it. Only the shots that look different are drawn again.</p>
-    {% elif current.name == "final_approval" %}<p class="when">Claude writes the title and description again. To change the video itself, run an earlier step again from the Steps tab.</p>{% endif %}
+    {% elif current.name == "final_approval" %}<p class="when">Claude writes the title and description again. To change the video itself, run an earlier step again from its tab.</p>{% endif %}
     {% if current.name != "idea" %}
     <button class="yes" formnovalidate>{{ icon("yes") }}Approve</button>
     {% endif %}
