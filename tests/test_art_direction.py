@@ -14,7 +14,7 @@ from shorts_studio.art_direction import (
     SCORES,
     _read,
 )
-from shorts_studio.concepts import ConceptError, load_concept
+from shorts_studio.concepts import Concept, ConceptError, load_concept
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
 from shorts_studio.fakes import _plain_png
@@ -218,3 +218,11 @@ def test_an_empty_style_guide_is_a_mistake(tmp_path: Path) -> None:
     (folder / "art_direction" / "realistic.md").write_text(" ", encoding="utf-8")
     with pytest.raises(ConceptError, match="realistic.md: this file is empty"):
         load_concept(folder)
+
+
+def test_the_universe_reaches_the_artist_and_the_director(studio: Studio, monkeypatch) -> None:
+    monkeypatch.setattr(Concept, "world", lambda self, work: f"WORLD {work}")
+    team = Team(["one"], [answer()])
+    studio.run(team, Camera())
+    assert "WORLD video" in team.prompts[0]
+    assert "WORLD video" in team.judged[0]

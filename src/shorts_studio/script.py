@@ -13,7 +13,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from shorts_studio import storytelling
+from shorts_studio import storytelling, universe
 from shorts_studio.concepts import Concept
 from shorts_studio.facts import USABLE, words
 from shorts_studio.lessons import for_prompt
@@ -181,7 +181,7 @@ def _writing_prompt(job: Job, concept: Concept, story, facts, limits) -> str:
 
 def _brief(concept: Concept, story: Mapping[str, Any]) -> str:
     details = {name: story[name] for name in ("title", "story", "opening", "end_point")}
-    return concept.prompt("script", **details)
+    return f"{concept.prompt('script', **details)}\n{concept.world(universe.WRITING)}"
 
 
 def _edit(job: Job, concept: Concept, story, note: str, lines, facts) -> str:

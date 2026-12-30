@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import motion
+from shorts_studio import motion, universe
 from shorts_studio.concepts import Concept
 from shorts_studio.lessons import LONGEST_LESSON, check, for_prompt
 from shorts_studio.modules import Shot
@@ -129,7 +129,8 @@ def _prompt(
     folder: Path,
     earlier: Sequence[dict],
 ) -> str:
-    parts = [instructions(), concept.style_guide, "PICTURES, in the order of the video"]
+    parts = [instructions(), concept.style_guide, concept.world(universe.PICTURES)]
+    parts.append("PICTURES, in the order of the video")
     for shot in job.results["shot_list"]["shots"]:
         names = ", ".join(path.relative_to(folder).as_posix() for path in pictures[shot["name"]])
         parts.append(f"- {shot['name']}, {shot['seconds']:.1f} s: {names}")

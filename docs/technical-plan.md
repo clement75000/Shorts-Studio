@@ -233,6 +233,18 @@ When a concept loads, the app checks its settings and names the file and the mis
 - `voice` needs `script`.
 - Without `fact_check`, no script line and no publishing detail may state a fact about the real world.
 
+### Universes
+
+A **universe** is a world with its own rules: shapes, light, movement, sound and story. Several concepts can share one, and a concept can have none.
+
+- The owner's `universe-architect` skill writes it with Claude Code in `universes/<id>`, checks it and gives it a version. Only the owner approves it.
+- A concept uses it with `universe = "<id>"` in `concept.toml`. The `concepts` command and the dashboard show it.
+- The app reads three packages that the skill makes: `screenwriting` for the ideas, the script and its editor, `motion` for the shot list, and `video` for the 3D work and the art director. It never runs the skill's scripts.
+- A concept whose universe is missing, a draft or out of date is not loaded, and the app says why.
+- The rules of each step and the 3D kit win over the universe. In a concept with a fact check, it decides only how real events are shown and told, and never adds a person, an object, a place or an event.
+- A new version of a universe also counts for the videos in progress: their next steps use it.
+- Not built yet: what a video adds to its world does not go back into the universe by itself.
+
 ### Check on paper: a physics marble race
 
 This is a test of the design, not the chosen second concept.

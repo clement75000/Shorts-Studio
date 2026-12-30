@@ -1,13 +1,17 @@
 {
   "extraKnownMarketplaces": {
     "claude-skills": {
-      "source": { "source": "github", "repo": "clement75000/Claude-Skills" },
+      "source": {
+        "source": "github",
+        "repo": "clement75000/Claude-Skills"
+      },
       "autoUpdate": true
     }
   },
   "enabledPlugins": {
     "media@claude-skills": true,
     "motion@claude-skills": true,
-    "story@claude-skills": true
+    "story@claude-skills": true,
+    "universe@claude-skills": true
   }
 }

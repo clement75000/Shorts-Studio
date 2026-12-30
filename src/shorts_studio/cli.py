@@ -53,6 +53,8 @@ def show_concepts() -> int:
         print(f"  {concept.summary}")
         print(f"  {concept.shortest} to {concept.longest} seconds, ", end="")
         print(f"{concept.width} x {concept.height}, {len(concept.steps)} steps")
+        if concept.universe:
+            print(f"  Universe: {concept.universe.name}, version {concept.universe.version}")
         print("  Ideas are scored on: ", end="")
         print(", ".join(f"{c.name} (x{c.weight})" for c in concept.scoring))
     for problem in problems:

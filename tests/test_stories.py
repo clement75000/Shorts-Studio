@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from shorts_studio.concepts import ConceptError, load_concept
+from shorts_studio.concepts import Concept, ConceptError, load_concept
 from shorts_studio.database import MIGRATIONS, open_database
 from shorts_studio.fakes import fake_modules
 from shorts_studio.paths import CONCEPTS
@@ -192,3 +192,9 @@ def test_older_database_keeps_its_videos(tmp_path: Path, monkeypatch) -> None:
     with closing(open_database(path)) as connection:
         [project] = Store(connection).projects()
     assert (project.title, project.theme) == ("Old video", "")
+
+
+def test_the_universe_reaches_claude(studio: Studio, monkeypatch) -> None:
+    monkeypatch.setattr(Concept, "world", lambda self, work: f"WORLD {work}")
+    studio.suggest(studio.new("ancient Rome"), answer("Pompeii"))
+    assert "WORLD screenwriting" in studio.prompts[0]
