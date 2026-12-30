@@ -1,0 +1,12 @@
+[
+  {
+    "version": "1.0.0",
+    "date": "2026-12-30",
+    "summary": "First version, made for Last 60 Seconds",
+    "bump": "first",
+    "digest": "7aedef8328f18c5b",
+    "changes": [
+      "first release"
+    ]
+  }
+]

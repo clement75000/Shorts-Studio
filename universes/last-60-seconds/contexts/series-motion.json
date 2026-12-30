@@ -1,0 +1,308 @@
+{
+  "format": "universe-context/1",
+  "howToUse": [
+    "This package is the authority on the universe for this piece of work. Do not reinterpret or restyle it.",
+    "Keep every essential anchor and every forbidden rule, universe-wide and per entity, even when a brief suggests otherwise: report the conflict instead.",
+    "Supporting anchors are the default; leave one only for a reason you can state. `variables` and `guidance.variations` are free within their notes.",
+    "Do not invent canon. If a needed character, place or fact is missing, see `omitted`, or ask the universe's owner to add it.",
+    "Paths in `guidance.references` are relative to the universe folder (universes/<universe.id>/ by default). Look at the pictures: they outrank the words on what an entity looks like.",
+    "Before you deliver, answer `guidance.criteria` on the finished work, and quote `universe.id` and `universe.version`."
+  ],
+  "client": "motion",
+  "universe": {
+    "id": "last-60-seconds",
+    "name": "Last 60 Seconds",
+    "version": "1.0.0",
+    "released": true,
+    "digest": "7aedef8328f18c5b"
+  },
+  "request": {
+    "for": "motion",
+    "characters": [
+      "all"
+    ],
+    "locations": [
+      "all"
+    ],
+    "objects": [
+      "all"
+    ]
+  },
+  "global": {
+    "identity": {
+      "premise": "One minute before history happens, the room goes still, one thing after another, until a single thing is left moving.",
+      "concept": "Time is measured by what still moves: from picture to picture fewer things move, and in the last picture only one does.",
+      "vision": "The viewer feels like a silent witness who stands in the room and starts to hold their breath. It must never look like a toy, a cartoon, an advertisement, a frozen statue scene or an action trailer.",
+      "philosophy": "Stillness makes the tension, so nothing is added to create it. Framing, light, camera and voice all remove something as the end comes closer. Stillness comes from the choice of what to frame, never from changing what happened.",
+      "audience": "Curious teenagers and adults who watch on a phone, often without knowing the event, and who trust what they see.",
+      "genre": "Historical countdown, told as a tense close-up documentary in realistic 3D.",
+      "tone": "Calm, exact and close. Serious without being solemn.",
+      "emotion": "Held breath: from curiosity in the first two seconds to full attention in the last two.",
+      "distinctive": [
+        "The number of moving things falls until one is left",
+        "The main light rests on what still moves",
+        "A dark, soft edge close to the lens makes the viewer a witness in the room",
+        "Deep red is lit on one thing only",
+        "The camera comes to a complete stop, and the voice stops just before the end"
+      ],
+      "constraints": [
+        "No fast editing, no shaking camera and no big action: this buys a tension that is quick to render and easy to recognize",
+        "No wide view of the whole event: this buys large, readable subjects on a phone and small sets to build",
+        "No slow motion and no frozen time: this buys trust, because everything on screen could really have been seen"
+      ]
+    },
+    "anchors": {
+      "fewer-things-move": {
+        "level": "essential",
+        "domains": [
+          "motion",
+          "narrative"
+        ],
+        "rule": "Count the movers in each picture. A mover is a person, thing or group whose movement covers more than 22 pixels, measured against the place and without the camera's own movement. The first picture has 2 or 3 movers, the number never rises from one picture to the next, and the last picture has exactly 1. Breathing, blinking, flicker and dust under 22 pixels are not counted. A crowd that moves together, or the view through a window, counts as 1.",
+        "check": "Does the first picture have 2 or 3 movers, does the number never rise, and does the last picture have exactly 1?"
+      },
+      "light-on-the-mover": {
+        "level": "essential",
+        "domains": [
+          "visual"
+        ],
+        "rule": "Each picture has one main light with a visible or clearly understood source. It stands 70 to 160 degrees away from the camera direction, where 0 is directly behind the camera. It falls on the main mover. Any other light has at most one quarter of its strength.",
+        "check": "In each picture, does one main light from the side or from behind fall on the main thing that moves?"
+      },
+      "near-dark-edge": {
+        "level": "essential",
+        "domains": [
+          "visual",
+          "environment"
+        ],
+        "rule": "In the first picture, in the last picture and in at least one other, a dark, out-of-focus edge of something close to the lens fills one vertical side of the frame, on the side away from the main light. It covers 8 to 15 percent of the width in the first picture and 18 to 25 percent in the last. It is a plain part of the place or of a person: a wall, a post, a door, a sleeve or a shoulder.",
+        "check": "Do the first and last pictures both have one dark, soft edge on the side away from the light, wider in the last picture than in the first?"
+      },
+      "one-lit-red": {
+        "level": "essential",
+        "domains": [
+          "visual",
+          "object"
+        ],
+        "rule": "At most one deep red thing per picture is in the main light, and it is what matters in the story. If the facts give a second red thing, it stays in shadow or outside the frame. If the facts support no red thing, there is no deep red at all.",
+        "check": "In each picture, is lit deep red either absent or only on the one thing that matters?"
+      },
+      "camera-comes-to-rest": {
+        "level": "essential",
+        "domains": [
+          "motion"
+        ],
+        "rule": "The camera makes one slow, smooth move per picture, or none. The frame grows or slides by at most 3 percent of its width per second, and each move is no faster than the one before. In the last 2 seconds of the video the camera does not move at all.",
+        "check": "Are all camera moves slow and smooth, and is the camera completely still for the last 2 seconds?"
+      },
+      "voice-runs-short": {
+        "level": "essential",
+        "domains": [
+          "sound",
+          "narrative"
+        ],
+        "rule": "One narrator speaks in the present tense. Sentences have at most 14 words in the first half and at most 9 in the second half. The last sentence has at most 6 words. The last 1 second of the video has no voice.",
+        "check": "Is the narration in the present tense, within the limits of 14, 9 and 6 words, and silent for the last second?"
+      },
+      "closer-each-time": {
+        "level": "supporting",
+        "domains": [
+          "visual",
+          "motion"
+        ],
+        "rule": "After the opening detail, each picture is as close as the one before or closer. Only one picture per video may show more than half of the place.",
+        "check": "After the opening detail, does the framing stay as close or get closer, with at most one wide picture?"
+      },
+      "ends-before-the-event": {
+        "level": "supporting",
+        "domains": [
+          "narrative",
+          "motion"
+        ],
+        "rule": "The video ends at the last instant before the event. The last mover finishes its movement or settles during the last second. What follows is told by the narrator, not shown.",
+        "check": "Does the video end before the event itself is visible, on a movement that finishes or settles?"
+      }
+    },
+    "forbidden": {
+      "writing-in-picture": {
+        "rule": "No letters, numbers, signs, logos or readable dials in the picture.",
+        "why": "All texts are added later.",
+        "negative": "text, letters, numbers, signs, logo, watermark, readable clock face"
+      },
+      "frozen-time": {
+        "rule": "No slow motion, no things frozen in the air and no people stiff as statues.",
+        "why": "It would add something unreal to a real event.",
+        "negative": "slow motion, frozen in mid-air, bullet time, statue people"
+      },
+      "clock-as-shortcut": {
+        "rule": "No clock, hourglass or burning fuse as a sign of time. If the facts make such an object important, show it from the side or from behind.",
+        "why": "The falling number of movers already tells the time, and a clock is what every countdown uses.",
+        "negative": "clock, hourglass, stopwatch, burning fuse"
+      },
+      "violence-shown": {
+        "rule": "No wounds, blood, bodies or killing. Suggest them with an empty place or an object left behind.",
+        "why": "The style guide forbids them, and the series is about the minute before.",
+        "negative": "blood, wound, corpse, killing, gore"
+      },
+      "unsupported-detail": {
+        "rule": "No object, garment, building or person that the facts of the video do not support.",
+        "why": "Viewers believe what they see.",
+        "negative": "anachronism, fantasy object, invented emblem"
+      },
+      "raised-arm-salute": {
+        "rule": "Nobody makes a raised-arm salute.",
+        "why": "Ancient sources do not support it, and it has another meaning today.",
+        "negative": "raised-arm salute, stiff straight arm"
+      },
+      "flat-front-light": {
+        "rule": "No main light from the direction of the camera and no evenly lit picture.",
+        "why": "It removes depth and hides which thing still moves.",
+        "negative": "flat lighting, front flash, even studio light"
+      },
+      "new-and-glossy": {
+        "rule": "Nothing looks new, polished or like plastic.",
+        "why": "It would look like a toy or an advertisement.",
+        "negative": "plastic, glossy, toy, cartoon, product shot"
+      },
+      "restless-camera": {
+        "rule": "No shaking, circling, flying or fast zooming camera.",
+        "why": "The viewer is a witness who stands still, and camera noise hides the stillness.",
+        "negative": "handheld shake, orbit shot, drone shot, crash zoom, whip pan"
+      }
+    },
+    "variables": {
+      "last-mover": {
+        "domains": [
+          "motion",
+          "object"
+        ],
+        "rule": "What moves last is new in every video: a hand, a foot, cloth, a flame, a rope, a wheel, a face that turns. It is an ordinary movement or one that the facts support."
+      },
+      "order-of-stopping": {
+        "domains": [
+          "motion",
+          "narrative"
+        ],
+        "rule": "What stops first and why is free: people listen, a door closes, a tool is put down, or the framing leaves the movement outside."
+      },
+      "number-of-pictures": {
+        "domains": [
+          "motion"
+        ],
+        "rule": "4 to 7 pictures, each 2.5 to 6 seconds long, in any rhythm that respects the anchors."
+      }
+    },
+    "motifs": {
+      "last-thing-moving": {
+        "meaning": "The event is about to begin.",
+        "use": "Only in the last picture: one mover, in the main light, near the middle, sharp and large."
+      },
+      "lit-deep-red": {
+        "meaning": "This is what matters in the story.",
+        "use": "On one thing that the facts support as red. Never as decoration, as a light color or as a mood."
+      },
+      "thing-left-mid-use": {
+        "meaning": "Life was ordinary here a moment ago.",
+        "use": "A small everyday thing put down before its use was finished. In the background and out of focus, or alone in front when it replaces something that must not be shown."
+      }
+    },
+    "rules": {
+      "motion": {
+        "technique": "Realistic 3D animation built with code: simple body poses with small moves, cloth moved by shape or bone, and few simulations.",
+        "frameRate": "30 frames per second, with new positions on every frame for both things and camera.",
+        "movement": "Each movement has a physical cause: a hand, a step, air, weight. Bodies move in small arcs.",
+        "exaggeration": "None. Tension comes from fewer movements, not from bigger ones.",
+        "timing": "A small gesture lasts 0.6 to 1.5 seconds. Coming to rest takes 0.4 to 1.2 seconds. The last movement lasts 2 to 4 seconds and finishes or settles during the last second.",
+        "easing": "Things start gently and settle with weight. Exception: a startled eye or finger may move in 0.15 seconds.",
+        "squash": "No, except the natural pressure of skin and cloth.",
+        "secondary": "Cloth follows the body 0.1 to 0.3 seconds late and settles within 1 second.",
+        "environment": "Dust drifts slowly and never leads the eye. A flame flickers by less than 22 pixels unless it is a counted mover.",
+        "realism": "All physical laws hold, at real speed. Things come to rest or stay outside the frame. Nothing freezes in the air. If the facts say that something kept moving, never show it stopped: frame closer instead."
+      },
+      "camera": {
+        "position": "Eye level of a person standing, sitting or hiding in the place. Low, at 0.3 to 0.9 meters, for a threat or a detail near the floor.",
+        "movement": "One slow push forward, one slow slide with the main mover, or no move. Never shaking, circling, flying or zooming fast. Completely still for the last 2 seconds.",
+        "lens": "50 to 85 millimeters for people and details, 35 millimeters for the one wide picture. The whole subject is sharp and the background is soft.",
+        "transitions": "Straight cuts only. Cut when something stops moving, or on a look. No fades, wipes or flashes."
+      },
+      "visual": {
+        "composition": {
+          "framing": "Close views and details by default. One subject per picture, whole and sharp.",
+          "placement": "The center of the subject lies between 35 and 65 percent of the width and between 25 and 65 percent of the height.",
+          "balance": "Dark edge on one side, light from the other side, subject between them.",
+          "depth": "Three layers: a dark, soft edge in front, a sharp subject, a soft background.",
+          "background": "At most 3 readable things, all out of focus and calmer than the subject. Sky covers at most 15 percent of the frame, unless the subject is in the sky.",
+          "negativeSpace": "The top 15 percent, the bottom 25 percent and the outer 12 percent on each side hold nothing important, because texts are added later.",
+          "motifs": "The dark edge grows from the first picture to the last, as if the witness moved further behind cover."
+        },
+        "lighting": {
+          "philosophy": "Light is attention. It rests on what still moves, and what has stopped may fall into shade.",
+          "shadows": "Deep but readable: no important area is darker than 5 percent of screen brightness. The lit part of a face stays between 45 and 75 percent.",
+          "softness": "Sun gives clear shadow edges, and lamps and windows give softer ones. The source decides, not the mood.",
+          "temperature": "The main light uses day-key or lamp-key, and the fill uses cool-fill. If the facts give a cooler main source, keep it nearly neutral and keep the fill cooler still.",
+          "atmosphere": "Thin dust or haze only where the main light crosses it. It covers at most 30 percent of the frame and never a face. Where the facts allow no dust or air, leave it out.",
+          "dayNight": "Day: one sun, or one opening. Low sun: long shadows from one side. Night: one near lamp or fire leads, and other lights are at most one quarter as strong.",
+          "build": "One main light with shadows and at most two weak fills without shadows, so that EEVEE renders quickly in 6 GB."
+        }
+      }
+    }
+  },
+  "entities": {
+    "characters": {},
+    "locations": {},
+    "objects": {}
+  },
+  "production": {
+    "continuity": {}
+  },
+  "guidance": {
+    "positive": [
+      "Count the movers in each picture. A mover is a person, thing or group whose movement covers more than 22 pixels, measured against the place and without the camera's own movement. The first picture has 2 or 3 movers, the number never rises from one picture to the next, and the last picture has exactly 1. Breathing, blinking, flicker and dust under 22 pixels are not counted. A crowd that moves together, or the view through a window, counts as 1.",
+      "Each picture has one main light with a visible or clearly understood source. It stands 70 to 160 degrees away from the camera direction, where 0 is directly behind the camera. It falls on the main mover. Any other light has at most one quarter of its strength.",
+      "In the first picture, in the last picture and in at least one other, a dark, out-of-focus edge of something close to the lens fills one vertical side of the frame, on the side away from the main light. It covers 8 to 15 percent of the width in the first picture and 18 to 25 percent in the last. It is a plain part of the place or of a person: a wall, a post, a door, a sleeve or a shoulder.",
+      "At most one deep red thing per picture is in the main light, and it is what matters in the story. If the facts give a second red thing, it stays in shadow or outside the frame. If the facts support no red thing, there is no deep red at all.",
+      "The camera makes one slow, smooth move per picture, or none. The frame grows or slides by at most 3 percent of its width per second, and each move is no faster than the one before. In the last 2 seconds of the video the camera does not move at all.",
+      "One narrator speaks in the present tense. Sentences have at most 14 words in the first half and at most 9 in the second half. The last sentence has at most 6 words. The last 1 second of the video has no voice.",
+      "After the opening detail, each picture is as close as the one before or closer. Only one picture per video may show more than half of the place.",
+      "The video ends at the last instant before the event. The last mover finishes its movement or settles during the last second. What follows is told by the narrator, not shown."
+    ],
+    "negative": [
+      "No letters, numbers, signs, logos or readable dials in the picture.",
+      "No slow motion, no things frozen in the air and no people stiff as statues.",
+      "No clock, hourglass or burning fuse as a sign of time. If the facts make such an object important, show it from the side or from behind.",
+      "No wounds, blood, bodies or killing. Suggest them with an empty place or an object left behind.",
+      "No object, garment, building or person that the facts of the video do not support.",
+      "Nobody makes a raised-arm salute.",
+      "No main light from the direction of the camera and no evenly lit picture.",
+      "Nothing looks new, polished or like plastic.",
+      "No shaking, circling, flying or fast zooming camera."
+    ],
+    "references": [],
+    "variations": {},
+    "criteria": [
+      "Does the first picture have 2 or 3 movers, does the number never rise, and does the last picture have exactly 1?",
+      "In each picture, does one main light from the side or from behind fall on the main thing that moves?",
+      "Do the first and last pictures both have one dark, soft edge on the side away from the light, wider in the last picture than in the first?",
+      "In each picture, is lit deep red either absent or only on the one thing that matters?",
+      "Are all camera moves slow and smooth, and is the camera completely still for the last 2 seconds?",
+      "Is the narration in the present tense, within the limits of 14, 9 and 6 words, and silent for the last second?",
+      "After the opening detail, does the framing stay as close or get closer, with at most one wide picture?",
+      "Does the video end before the event itself is visible, on a movement that finishes or settles?",
+      "Is this respected: No letters, numbers, signs, logos or readable dials in the picture.",
+      "Is this respected: No slow motion, no things frozen in the air and no people stiff as statues.",
+      "Is this respected: No clock, hourglass or burning fuse as a sign of time. If the facts make such an object important, show it from the side or from behind.",
+      "Is this respected: No wounds, blood, bodies or killing. Suggest them with an empty place or an object left behind.",
+      "Is this respected: No object, garment, building or person that the facts of the video do not support.",
+      "Is this respected: Nobody makes a raised-arm salute.",
+      "Is this respected: No main light from the direction of the camera and no evenly lit picture.",
+      "Is this respected: Nothing looks new, polished or like plastic.",
+      "Is this respected: No shaking, circling, flying or fast zooming camera."
+    ]
+  },
+  "omitted": {
+    "characters": [],
+    "locations": [],
+    "objects": []
+  },
+  "warnings": []
+}
