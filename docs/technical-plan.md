@@ -63,7 +63,7 @@ These are all the steps the app knows. A concept declares which ones it uses (se
 | 4 | Script | Narration and on-screen text, line by line | Approve the script, with its facts and sources |
 | 5 | Voice | Audio and the time of each word | |
 | 6 | Shot list | Shots, camera, objects, and lengths taken from the voice | |
-| 7 | Storyboard | One quick picture per shot, from the app's own simple scenes | Approve the pictures, or change shots |
+| 7 | Storyboard | One quick picture per shot, from the app's own simple scenes | Approve the pictures, or ask Claude for changes |
 | 8 | Preview | Low-resolution video with voice and captions | Approve the preview |
 | 9 | Full render | Image frames per shot, at full size | |
 | 10 | Edit | Final video with voice and captions | |
@@ -226,11 +226,13 @@ The captions do not use it yet.
 
 - After the shot list, Blender makes one picture from the middle of each shot, from the app's own simple scenes. The owner approves them before Claude starts on the 3D. They show the story, the places, the light and the camera, never the finished look, and the page says so. These scenes still never replace Claude's work.
 - Each shot says why Claude chose it, and the page lists what the pictures do not show yet.
-- The owner can change shots by hand: what happens, the light, the camera, and what people do and where. The same rules check the change, and it becomes a new attempt of the shot list, without asking Claude. The place is not in the menus, because the people's spots belong to it: a note does that.
+- **Claude finds and corrects the mistakes first.** The art director looks at the pictures, in a separate conversation that can only read files, and gets what Blender measured, such as two people in the same place. It gives at most six notes. Claude corrects the shot list under the same rules, and only the changed shots are drawn again. There are at most two corrections; the version with the fewest notes is used, and what is not solved is shown.
+- A corrected shot list becomes a new attempt of its own step, marked `corrected_during`, so that everything after it uses it (`Corrected` in `worker.py`).
+- The page shows each change: the picture before, who asked for it and why. The owner approves, or says in words what to change, for one shot or the whole video. Claude does it, and the art director looks again. There are no menus to edit a shot (owner's decision, 30 December 2026).
 - Pictures are kept in `data/storyboards`, so only the shots that look different are made again.
 - A refusal goes back to the shot list. When the owner refuses a preview, they choose who gets the note: the shot list, or only the 3D work. `REDONE_BY` in `steps.py` holds these choices.
 - Videos made before this step do not have it.
-- Next: a look test of one finished shot before all the others, a sheet for the project's direction, and a page for the skills.
+- Next: a look test of one finished shot before all the others, which the art director approves by itself and which waits for the owner only if it is not satisfied, a sheet for the project's direction, and a page for the skills.
 
 **The preview** is the whole video at 40% of the size, with the voice, captions, a countdown and the source note. Pictures are kept in `data/frames`, in a folder named after everything that can change them: the shot, the kit's files, the look and the size. So a retry continues where it stopped, and a new shot list renders only the shots that changed. When the owner refuses a preview, their note goes to the step that they choose, which runs again by itself. FFmpeg comes with the `imageio-ffmpeg` package.
 

@@ -38,11 +38,20 @@ class Job:
     modules: Modules
 
 
+@dataclass(frozen=True)
+class Corrected:
+    """The result of a step that also corrected earlier ones."""
+
+    output: Any
+    earlier: Mapping[str, Any]  # by step
+
+
 # Does the work of one step. What it returns is saved as JSON, so files are given as text paths.
 StepFunction = Callable[[Job], Any]
 
 
 LEARNING = "lessons"
+LESSONS_FROM = {"storyboard": "shot_list"}  # it corrects the shot list, so it follows its lessons
 
 
 class Worker:
@@ -79,7 +88,8 @@ class Worker:
         if by_hand and step != "fact_check":
             input["facts_confirmed_by_owner"] = by_hand
         project = self._store.project(project_id)
-        lessons = [lesson.text for lesson in self._store.lessons(project.concept, step)]
+        taught = LESSONS_FROM.get(step, step)
+        lessons = [lesson.text for lesson in self._store.lessons(project.concept, taught)]
         if lessons:
             input["lessons"] = lessons
         if step == PUBLISH:
@@ -108,7 +118,10 @@ class Worker:
                 folder=folder,
                 modules=self._modules,
             )
-            self._store.finish(attempt_id, self._functions[step](job))
+            made = self._functions[step](job)
+            if not isinstance(made, Corrected):
+                made = Corrected(made, {})
+            self._store.finish(attempt_id, made.output, made.earlier)
         except Paused as pause:
             self._store.postpone(attempt_id, str(pause))
         except PlanLimit as limit:

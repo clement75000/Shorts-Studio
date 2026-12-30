@@ -1,59 +1,38 @@
 {% macro plain(name) %}{{ name|replace("_", " ") }}{% endmacro %}
-{% macro menu(field, label, value, names) %}
-<label>{{ label }}
-  <select name="{{ field }}">
-    {% for name, meaning in names.items() %}<option value="{{ name }}"{{ " selected" if name == value }}>{{ plain(name) ~ ": " if name }}{{ meaning }}</option>{% endfor %}
-  </select>
-</label>
+{% macro picture(address, board, name, text) %}
+<a href="{{ address }}/storyboard/{{ board.number }}/{{ name }}"><img src="{{ address }}/storyboard/{{ board.number }}/{{ name }}" alt="{{ text }}" width="432" height="768"></a>
 {% endmacro %}
-{% macro change_shot(plan, shot, kit, cameras, longest) %}
-{% set spots = kit.places[shot.place].spots %}
-<details id="change-{{ shot.name }}">
-  <summary>Change this shot</summary>
-  <div class="fields">
-    <label class="whole">What happens
-      <textarea name="{{ shot.name }}.what" rows="3" maxlength="{{ longest }}">{{ shot.what }}</textarea>
-    </label>
-    {{ menu(shot.name ~ ".light", "Light", shot.light, kit.lights) }}
-    {{ menu(shot.name ~ ".framing", "How close", shot.camera.framing, cameras.framing) }}
-    {{ menu(shot.name ~ ".height", "Camera height", shot.camera.height, cameras.height) }}
-    {{ menu(shot.name ~ ".move", "Camera movement", shot.camera.move, cameras.move) }}
-    <label>The camera looks at
-      <select name="{{ shot.name }}.target">
-        {% for member in shot.cast %}<option value="{{ member.id }}"{{ " selected" if member.id == shot.camera.target }}>{{ plain(member.id) }}</option>{% endfor %}
-        {% for name, meaning in spots.items() %}<option value="{{ name }}"{{ " selected" if name == shot.camera.target }}>{{ plain(name) }}: {{ meaning }}</option>{% endfor %}
-      </select>
-    </label>
-    {% for member in shot.cast %}
-    {% set model = (plan.cast|selectattr("id", "equalto", member.id)|first).model %}
-    {% set field = shot.name ~ ".cast." ~ loop.index0 %}
-    <fieldset>
-      <legend>{{ plain(member.id) }}</legend>
-      {{ menu(field ~ ".action", "Does", member.action, kit.models[model].actions) }}
-      {{ menu(field ~ ".spot", "Starts at", member.spot, spots) }}
-      {{ menu(field ~ ".goes_to", "Goes to", member.goes_to, dict({"": "Stays there"}, **spots)) }}
-    </fieldset>
-    {% endfor %}
-  </div>
-</details>
+{% macro show_change(change, address, board) %}
+<div class="change">
+  {% if change.picture and change.picture in board.pictures %}{{ picture(address, board, change.picture, "Before: " ~ change.what) }}{% endif %}
+  <p><strong>{{ "Changed after your note" if change.by == "you" else "Corrected by Claude" }}{% if change.picture %}. Before:{% endif %}</strong> {{ change.why }}</p>
+</div>
 {% endmacro %}
-{% macro show_storyboard(board, address, kit=none, cameras=none, longest=0) %}
+{% macro show_storyboard(board, address, wishes=0) %}
 {% set plan = board.plan %}
+{% if board.result.problem %}<p class="error">{{ board.result.problem }}. Judge them yourself.</p>{% endif %}
+{% for change in board.changes("") %}{{ show_change(change, address, board) }}{% endfor %}
+{% if board.result.unsolved %}
+<p><strong>The art director still sees:</strong></p>
+<ul>{% for note in board.result.unsolved %}<li>{{ note }}</li>{% endfor %}</ul>
+{% endif %}
 <ol class="storyboard">
   {% for shot in plan.shots %}
   <li>
-    {% if shot.name in board.pictures %}
-    <a href="{{ address }}/storyboard/{{ board.number }}/{{ shot.name }}"><img src="{{ address }}/storyboard/{{ board.number }}/{{ shot.name }}" alt="Shot {{ loop.index }}: {{ shot.what }}" width="432" height="768"></a>
+    {% if shot.name in board.pictures %}{{ picture(address, board, shot.name, "Shot %d: "|format(loop.index) ~ shot.what) }}
     {% else %}<div class="blank">Not drawn yet</div>{% endif %}
-    <div class="about">
-      <p class="when">Shot {{ loop.index }}, {{ "%.1f"|format(shot.seconds) }} s</p>
-      <p><strong>{{ shot.what }}</strong></p>
-      <p>“{{ shot.said }}”</p>
-      <p class="when">{{ plain(shot.place) }}, {{ plain(shot.light) }}. {{ shot.camera.framing|capitalize }} on {{ plain(shot.camera.target) }}, {{ shot.camera.height }} height, {{ plain(shot.camera.move) }}.</p>
-      {% if shot.why %}<p class="when">Why: {{ shot.why }}</p>{% endif %}
-      {% if shot.by_owner %}<p class="when">Changed by you: {{ shot.by_owner|map("replace", "_", " ")|join(", ") }}.</p>{% endif %}
-      {% if kit and shot.place in kit.places %}{{ change_shot(plan, shot, kit, cameras, longest) }}{% endif %}
-    </div>
+    <p class="when">Shot {{ loop.index }}, {{ "%.1f"|format(shot.seconds) }} s</p>
+    <p><strong>{{ shot.what }}</strong></p>
+    <p>“{{ shot.said }}”</p>
+    <p class="when">{{ plain(shot.place) }}, {{ plain(shot.light) }}. {{ shot.camera.framing|capitalize }} on {{ plain(shot.camera.target) }}, {{ shot.camera.height }} height, {{ plain(shot.camera.move) }}.</p>
+    {% if shot.why %}<p class="when">Why: {{ shot.why }}</p>{% endif %}
+    {% for change in board.changes(shot.name) %}{{ show_change(change, address, board) }}{% endfor %}
+    {% if wishes %}
+    <details id="ask-{{ shot.name }}">
+      <summary>Ask Claude to change it</summary>
+      <textarea name="note.{{ shot.name }}" rows="3" maxlength="{{ wishes }}" aria-label="What should change in shot {{ loop.index }}?" placeholder="Closer on the hands, and darker"></textarea>
+    </details>
+    {% endif %}
   </li>
   {% endfor %}
 </ol>

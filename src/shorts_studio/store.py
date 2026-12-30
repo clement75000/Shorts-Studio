@@ -6,7 +6,7 @@ this file, so the worker and the dashboard cannot skip an approval or publish tw
 
 import json
 import sqlite3
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -249,30 +249,6 @@ class Store:
             self._set_step(project_id, step, "waiting")
             self._outdate_later_steps(project_id, step)
 
-    def save_edit(
-        self, project_id: int, step: str, attempt_id: int, output: Any, changed: Sequence[str]
-    ) -> None:
-        """Saves a result that the owner corrected by hand. The later steps run again."""
-        data = json.dumps(output)
-        with transaction(self._db):
-            self._check_can_retry(project_id, step)
-            latest = self.attempts(project_id, step)[-1]
-            if latest.id != attempt_id or not self.step(project_id, step).finished:
-                raise NotAllowed("This is not the latest version. Reload the page and look again")
-            now = _now()
-            self._db.execute(
-                "INSERT INTO attempts"
-                " (project_id, step, number, state, input, output, started_at, finished_at)"
-                " VALUES (?, ?, ?, 'done', ?, ?, ?, ?)",
-                (
-                    *(project_id, step, latest.number + 1),
-                    *(json.dumps((latest.input or {}) | {"changed_by_owner": list(changed)}), data),
-                    *(now, now),
-                ),
-            )
-            self._step_done(project_id, step)
-            self._outdate_later_steps(project_id, step)
-
     def can_retry(self, project_id: int, step: str) -> bool:
         try:
             self._check_can_retry(project_id, step)
@@ -280,16 +256,39 @@ class Store:
             return False
         return True
 
-    def finish(self, attempt_id: int, output: Any = None) -> None:
-        """Saves the result. The step is done, or waits for the owner's approval."""
+    def finish(
+        self, attempt_id: int, output: Any = None, corrected: Mapping[str, Any] | None = None
+    ) -> None:
+        """Saves the result. The step is done, or waits for the owner's approval.
+
+        `corrected` holds new results of earlier steps, if this step found mistakes in them. Each
+        one becomes a new attempt of its own step, so that everything after it uses it.
+        """
         data = json.dumps(output)
         with transaction(self._db):
             attempt = self._running(attempt_id)
+            for step, result in (corrected or {}).items():
+                self._correct(attempt, step, json.dumps(result))
             self._close(attempt, "done", output=data)
             if STEP_BY_NAME[attempt.step].approval is Approval.AFTER:
                 self._set_step(attempt.project_id, attempt.step, "needs_approval")
             else:
                 self._step_done(attempt.project_id, attempt.step)
+
+    def _correct(self, by: Attempt, step: str, data: str) -> None:
+        names = [status.name for status in self.steps(by.project_id)]
+        if names.index(step) >= names.index(by.step) or STEP_BY_NAME[step].approval is not (
+            Approval.NONE
+        ):
+            raise NotAllowed(f"{by.step} may not correct {step}")
+        last = self.attempts(by.project_id, step)[-1]
+        given = json.dumps((last.input or {}) | {"corrected_during": by.step})
+        self._db.execute(
+            "INSERT INTO attempts"
+            " (project_id, step, number, state, input, output, started_at, finished_at)"
+            " VALUES (?, ?, ?, 'done', ?, ?, ?, ?)",
+            (by.project_id, step, last.number + 1, given, data, _now(), _now()),
+        )
 
     def fail(self, attempt_id: int, error: str) -> None:
         """Records an error. For publishing, use it only if nothing can have been uploaded."""

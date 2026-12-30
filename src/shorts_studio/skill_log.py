@@ -60,6 +60,14 @@ TASKS = {
         "Judges the plan before any 3D work, and asks for changes",
         (DIRECTOR, STORY, MOTION),
     ),
+    "storyboard_look": Task(
+        "storyboard",
+        "Looks at the quick pictures and finds what does not work",
+        (DIRECTOR, STORY, MOTION),
+    ),
+    "storyboard_fix": Task(
+        "storyboard", "Corrects the shots, then they are drawn again", (STORY, MOTION)
+    ),
     "build": Task(
         "preview",
         "Builds the people, their movements, the places and the light",

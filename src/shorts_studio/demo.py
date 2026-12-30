@@ -157,7 +157,7 @@ def _storyboard(job: Job) -> Any:
     one_picture = Shot(shot["name"], 1 / FRAMES_PER_SECOND, scene={})
     [picture] = job.modules.engine.render(one_picture, job.folder / shot["name"], 40)
     note_pictures(job.folder, {shot["name"]: picture})
-    return {"pictures": 1, "minutes": 0}
+    return {"pictures": 1, "minutes": 0, "plan": job.results["shot_list"], "changes": []}
 
 
 def _render(percent: int) -> StepFunction:

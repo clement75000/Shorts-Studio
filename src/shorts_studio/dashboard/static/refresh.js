@@ -41,11 +41,11 @@ async function refresh() {
   }
 }
 
-// Another button, such as Approve, would lose the shots that were changed and not saved.
+// Another button, such as Approve, would lose what was written for Claude and not sent.
 page.addEventListener("submit", (event) => {
   const shots = page.querySelector("form.shots");
   if (!shots || event.target === shots || !isChanged(shots)) return;
-  if (!confirm("You changed shots and did not save them. Go on, and lose these changes?")) event.preventDefault();
+  if (!confirm("You wrote changes for Claude and did not send them. Go on without them?")) event.preventDefault();
 });
 
 setInterval(refresh, 2000);

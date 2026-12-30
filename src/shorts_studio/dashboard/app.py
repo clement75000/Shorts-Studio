@@ -16,19 +16,18 @@ from starlette.exceptions import HTTPException
 
 from shorts_studio import skill_log
 from shorts_studio.azure_voice import AzureVoice
-from shorts_studio.camera import FRAMINGS, HEIGHTS, MOVES
 from shorts_studio.concepts import Concept
 from shorts_studio.dashboard.security import OnlyFromDashboard
 from shorts_studio.database import open_database
 from shorts_studio.lessons import APP, FOR, LONGEST_LESSON, check
 from shorts_studio.render import describe_progress
-from shorts_studio.shots import LONGEST_WHAT, change_by_hand
 from shorts_studio.steps import PUBLISH, REDONE_BY, STEP_BY_NAME, Approval
 from shorts_studio.store import Attempt, NotAllowed, Project, StepStatus, Store
 from shorts_studio.storyboard import pictures_of
 
 HERE = Path(__file__).parent
 LONGEST_THEME = 200
+LONGEST_WISH = 500  # characters, for one shot
 LONGEST_RESULT = 5000  # characters shown on the page
 
 LABELS = {
@@ -168,8 +167,12 @@ class Storyboard:
 
     number: int  # of the storyboard's attempt
     plan: dict[str, Any]
-    plan_id: int  # the attempt of the shot list
-    pictures: Collection[str]  # names of shots
+    pictures: Collection[str]  # names of shots, and "before-0" for the changes
+    result: Mapping[str, Any]  # empty while it is being made
+
+    def changes(self, shot: str) -> list[dict[str, Any]]:
+        """What was changed in a shot, or in the whole plan if the name is empty."""
+        return [change for change in self.result.get("changes", []) if change["shot"] == shot]
 
 
 def _storyboards(folder: Path, view: VideoView) -> dict[int, Storyboard]:
@@ -179,9 +182,10 @@ def _storyboards(folder: Path, view: VideoView) -> dict[int, Storyboard]:
     plans = {attempt.id: attempt.output for attempt in steps["shot_list"].attempts}
     found = {}
     for attempt in steps["storyboard"].attempts:
-        plan_id = attempt.input["uses_attempts"]["shot_list"]
+        result = attempt.output or {}
+        plan = result.get("plan") or plans[attempt.input["uses_attempts"]["shot_list"]]
         pictures = pictures_of(folder / "storyboard" / str(attempt.number))
-        found[attempt.number] = Storyboard(attempt.number, plans[plan_id], plan_id, pictures.keys())
+        found[attempt.number] = Storyboard(attempt.number, plan, pictures.keys(), result)
     return found
 
 
@@ -287,8 +291,7 @@ def create_app(
         "concepts": concepts,
         "problems": problems,
         "longest_theme": LONGEST_THEME,
-        "longest_what": LONGEST_WHAT,
-        "cameras": {"framing": FRAMINGS, "height": HEIGHTS, "move": MOVES},
+        "longest_wish": LONGEST_WISH,
         "redone_by": REDONE_BY,
         "redo_labels": REDO_LABELS,
     }
@@ -355,7 +358,6 @@ def create_app(
             skills=_overview(view, concepts.get(view.project.concept), made),
             skills_of=made,
             storyboards=storyboards,
-            kit=concepts[view.project.concept].kit if view.project.concept in concepts else None,
             voice_use=voice_use,
             voice_limits={AzureVoice.service: AzureVoice.monthly_limit},
             confirms=bool(view.current)
@@ -397,17 +399,26 @@ def create_app(
             raise LookupError("There is no such picture")
         return FileResponse(path, media_type="image/png")
 
-    @app.post("/videos/{video}/storyboard/change")
-    def change_shots(video: int, form: Annotated[dict[str, str], Depends(_form)]) -> Response:
-        """The owner corrects shots by hand. Only their pictures are made again."""
+    @app.post("/videos/{video}/storyboard/ask")
+    def ask_for_changes(video: int, form: Annotated[dict[str, str], Depends(_form)]) -> Response:
+        """The owner says in words what should change, and Claude plans the shots again."""
+        attempt = form.get("attempt", "")
         with open_store() as store:
-            concept = concepts.get(store.project(video).concept)
-            attempts = store.attempts(video, "shot_list")
-            shown = next((a for a in attempts if str(a.id) == form.get("attempt")), None)
-            if concept is None or shown is None or not shown.output:
-                raise NotAllowed("These shots cannot be changed. Reload the page and look again")
-            plan, changed = change_by_hand(shown.output, concept.kit, form)
-            store.save_edit(video, "shot_list", shown.id, plan, changed)
+            boards = store.attempts(video, "storyboard")
+            shown = next((a for a in boards if str(a.id) == attempt and a.output), None)
+            if shown is None:
+                raise NotAllowed("This is not the latest version. Reload the page and look again")
+            wishes = []
+            for number, shot in enumerate(shown.output["plan"]["shots"], 1):
+                if wish := " ".join(form.get(f"note.{shot['name']}", "").split()):
+                    wishes.append(f"Shot {number}: {wish[:LONGEST_WISH]}")
+            if wish := " ".join(form.get("note", "").split()):
+                wishes.append(f"Whole video: {wish[:2000]}")
+            if not wishes:
+                raise NotAllowed("Say what Claude should change, for a shot or the whole video")
+            [again] = REDONE_BY["storyboard"]
+            store.reject(video, "storyboard", shown.id, "\n".join(wishes), again)
+            store.retry(video, again)
         return to_video(video)
 
     @app.get("/videos/{video}/render/{number}/{shot}")

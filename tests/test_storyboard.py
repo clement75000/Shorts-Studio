@@ -4,6 +4,7 @@ import json
 import re
 from collections.abc import Iterator
 from contextlib import closing
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -12,17 +13,16 @@ from starlette.testclient import TestClient
 from shorts_studio.concepts import load_concept
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
-from shorts_studio.fakes import FakeEngine3D, fake_modules
-from shorts_studio.modules import Modules
+from shorts_studio.fakes import FakeClaude, FakeEngine3D, fake_modules
+from shorts_studio.modules import Modules, PlanLimit
 from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
-from shorts_studio.shots import change_by_hand
 from shorts_studio.store import NotAllowed, Store
 from shorts_studio.worker import Worker
 
 CONCEPT = load_concept(CONCEPTS / "last_60_seconds")
 ADDRESS = "127.0.0.1:8420"
-STEPS = ["shot_list", "storyboard", "preview"]
+STEPS = ["idea", "script", "voice", "shot_list", "storyboard", "preview"]
 
 
 def make_shot(number: int, target: str) -> dict:
@@ -33,7 +33,8 @@ def make_shot(number: int, target: str) -> dict:
     camera = {"framing": "medium", "height": "eye", "move": "still", "target": target}
     text = {"what": f"Shot {number} happens.", "said": "Words.", "why": "It surprises."}
     place = {"place": "palace_hall", "light": "daylight", "camera": camera, "cast": cast}
-    times = {"name": f"shot-{number:02}", "start": number - 1.0, "seconds": 1.0, "frames": 24}
+    times = {"line": "line-1", "word": number * 3 - 2}
+    times |= {"name": f"shot-{number:02}", "start": number - 1.0, "seconds": 1.0, "frames": 24}
     return times | text | place
 
 
@@ -49,11 +50,46 @@ PLAN = {
 }
 
 
+WORDS = [{"line": "line-1", "text": "word", "start": i / 3, "end": (i + 1) / 3} for i in range(9)]
+BEFORE = {
+    "idea": {"ideas": [{"title": "Hall", "end_point": "E"}]},
+    "script": {"facts": {}},
+    "voice": {"words": WORDS, "seconds": 3.0},
+}
+FINE = {"notes": []}
+DARK = {"notes": [{"shot": 2, "problem": "The man is lost in the light.", "change": "Use lamps."}]}
+
+
+def lit(name: str, light: str) -> dict:
+    """The plan with another light in one shot."""
+    plan = deepcopy(PLAN)
+    next(shot for shot in plan["shots"] if shot["name"] == name)["light"] = light
+    return plan
+
+
+class ArtDirector(FakeClaude):
+    """Looks at pictures. With no prepared look, everything is fine."""
+
+    def __init__(self):
+        super().__init__()
+        self.looks: list = []
+        self.asked: list[str] = []
+
+    def look(self, folder: Path, prompt: str, schema) -> dict:
+        self.asked.append(prompt)
+        for picture in re.findall(r"shot-\S+\.png", prompt):
+            assert (folder / picture).is_file()
+        answer = self.looks.pop(0) if self.looks else FINE
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
 class Engine(FakeEngine3D):
     def __init__(self):
         super().__init__()
         self.drawn: list[str] = []
-        self.broken = ""
+        self.broken = self.mistake = ""
 
     def frames_folder(self, shot, percent: int) -> Path:
         plan = next(x for x in shot.scene["plan"]["shots"] if x["name"] == shot.name)
@@ -65,6 +101,9 @@ class Engine(FakeEngine3D):
             raise RuntimeError("Blender stopped")
         self.drawn.append(shot.name)
         made = self.render(shot, folder / self.frames_folder(shot, percent).name, percent)
+        if self.mistake:
+            text = json.dumps([self.mistake])
+            made[0].with_name("mistakes.json").write_text(text, encoding="utf-8")
         return [made[frame - 1] for frame in frames]
 
 
@@ -72,12 +111,18 @@ class Studio:
     def __init__(self, connection, folder: Path):
         self.store, self.engine, self.folder = Store(connection), Engine(), folder
         fakes = fake_modules()
-        modules = Modules(fakes.claude, fakes.voice, self.engine, fakes.youtube, fakes.pages)
+        self.claude = ArtDirector()
+        modules = Modules(self.claude, fakes.voice, self.engine, fakes.youtube, fakes.pages)
         self.jobs = []
-        functions = real_functions({CONCEPT.id: CONCEPT})
+        self.functions = functions = real_functions({CONCEPT.id: CONCEPT})
         functions |= {"shot_list": self.note(PLAN), "preview": self.note({"video": None})}
         self.worker = Worker(self.store, functions, modules, folder)
         self.video = self.store.create_project(CONCEPT.id, "Hall", STEPS)
+        for step, output in BEFORE.items():
+            attempt = self.store.start(self.video, step)
+            self.store.finish(attempt, output)
+            if step != "voice":
+                self.store.approve(self.video, step, attempt, choice=0)
         self.page = f"/videos/{self.video}"
 
     def note(self, output):
@@ -99,16 +144,20 @@ class Studio:
 
 
 @pytest.fixture
-def studio(tmp_path: Path) -> Iterator[Studio]:
+def new(tmp_path: Path) -> Iterator[Studio]:
     with closing(open_database(tmp_path / "studio.db")) as connection:
-        made = Studio(connection, tmp_path)
-        made.run()
-        yield made
+        yield Studio(connection, tmp_path)
 
 
 @pytest.fixture
-def browser(studio: Studio) -> Iterator[TestClient]:
-    app = create_app(studio.folder / "studio.db", ADDRESS, {CONCEPT.id: CONCEPT}, lambda: True)
+def studio(new: Studio) -> Studio:
+    new.run()
+    return new
+
+
+@pytest.fixture
+def browser(new: Studio) -> Iterator[TestClient]:
+    app = create_app(new.folder / "studio.db", ADDRESS, {CONCEPT.id: CONCEPT}, lambda: True)
     with TestClient(app, base_url=f"http://{ADDRESS}") as client:
         yield client
 
@@ -117,17 +166,6 @@ def click(browser: TestClient, path: str, **form):
     page = browser.get(path.rsplit("/", 2)[0]).text
     form["form_token"] = re.search(r'name="form_token" value="([^"]+)"', page)[1]
     return browser.post(path, data=form, headers={"Origin": f"http://{ADDRESS}"})
-
-
-def fields_of(page: str) -> dict[str, str]:
-    """What the browser sends when the owner saves the storyboard's form."""
-    form = page.split("/storyboard/change")[1].split("</form>")[0]
-    assert 'class="shots"' in form  # refresh.js warns before unsaved changes are lost
-    fields = dict(re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)"', form))
-    fields |= dict(re.findall(r'<textarea name="([^"]+)"[^>]*>([^<]*)<', form))
-    for name, options in re.findall(r'<select name="([^"]+)">(.*?)</select>', form, re.DOTALL):
-        fields[name] = re.search(r'value="([^"]*)" selected', options)[1]
-    return fields
 
 
 # --- The pictures ---
@@ -165,60 +203,92 @@ def test_pictures_are_kept_after_a_failure(studio, browser) -> None:
     assert studio.engine.drawn == ["shot-02", "shot-03"]
 
 
-# --- The owner's changes ---
+# --- Claude finds and corrects the mistakes first ---
 
 
-def test_only_the_changed_shot_is_drawn_again(studio, browser) -> None:
-    studio.engine.drawn = []
-    fields = fields_of(browser.get(studio.page).text)
-    fields |= {"shot-02.light": "lamps", "shot-03.what": "He  looks\nup."}
-    assert click(browser, f"{studio.page}/storyboard/change", **fields).status_code == 200
-    plan = studio.last("shot_list")
-    assert plan.input["changed_by_owner"] == ["shot-02, light", "shot-03, what happens"]
-    assert plan.output["shots"][1]["light"] == "lamps"
-    assert plan.output["shots"][2]["what"] == "He looks up."
-    assert plan.output["shots"][0] == PLAN["shots"][0]
-    studio.run()
-    assert studio.engine.drawn == ["shot-02"]
-    assert len(studio.jobs) == 1  # Claude did not plan again
-    assert studio.state("storyboard") == "needs_approval"
-    assert "Changed by you: light." in browser.get(studio.page).text
+def test_claude_corrects_what_the_art_director_finds(new, browser) -> None:
+    new.claude.looks = [DARK, FINE]
+    new.claude.answers = [lit("shot-02", "lamps")]
+    new.run()
+    assert new.engine.drawn == ["shot-01", "shot-02", "shot-03", "shot-02"]
+    [question] = new.claude.prompts
+    assert "Shot 2: The man is lost in the light. Use lamps." in question
+    corrected = new.last("shot_list")  # everything after the storyboard uses it
+    assert corrected.output["shots"][1]["light"] == "lamps"
+    assert corrected.input["corrected_during"] == "storyboard"
+    assert new.state("storyboard") == "needs_approval"
+    page = browser.get(new.page).text
+    assert "Corrected by Claude. Before:" in page
+    assert "The man is lost in the light." in page
+    old = browser.get(f"{new.page}/storyboard/1/before-0")
+    assert old.headers["content-type"] == "image/png"
+    approve(new, "storyboard")
+    new.run()
+    assert new.jobs[-1].results["shot_list"] == corrected.output
 
 
-def test_a_save_without_a_change_is_refused(studio, browser) -> None:
-    fields = fields_of(browser.get(studio.page).text)
-    answer = click(browser, f"{studio.page}/storyboard/change", **fields)
-    assert answer.status_code == 409
-    assert "Nothing was changed" in answer.text
+def test_what_is_not_solved_is_shown(new, browser) -> None:
+    new.claude.looks = [DARK] * 3
+    new.claude.answers = [lit("shot-02", "lamps"), lit("shot-02", "golden")]
+    new.run()
+    assert len(new.claude.asked) == 3  # and then the owner decides
+    assert new.last("shot_list").output["shots"][1]["light"] == "golden"
+    assert "The art director still sees:" in browser.get(new.page).text
+
+
+def test_the_best_version_is_used(new) -> None:
+    worse = {"notes": DARK["notes"] * 2}
+    new.claude.looks = [DARK, worse, worse]
+    new.claude.answers = [lit("shot-02", "lamps"), lit("shot-02", "golden")]
+    new.run()
+    assert len(new.store.attempts(new.video, "shot_list")) == 1
+    assert new.last("storyboard").output["changes"] == []
 
 
 @pytest.mark.parametrize(
-    ("form", "problem"),
-    [
-        ({"shot-01.light": "laser"}, "laser"),
-        ({"shot-01.what": " "}, "does not say what"),
-        ({"shot-01.what": "x" * 501}, "at most 500"),
-        ({"shot-01.cast.0.spot": "column"}, "at the same spot"),
-        ({"shot-01.cast.1.action": "kneel"}, "cannot do"),
-        ({"shot-02.target": "guard"}, "same view"),
-        ({"shot-01.place": "moon"}, "Nothing was changed"),
-    ],
+    ("looks", "answers"), [([RuntimeError("No")], []), ([{}], []), ([DARK], [])]
 )
-def test_wrong_changes_are_explained(form, problem) -> None:
-    with pytest.raises(NotAllowed, match=problem):
-        change_by_hand(PLAN, CONCEPT.kit, form)
+def test_a_storyboard_that_cannot_be_judged_is_still_shown(new, browser, looks, answers) -> None:
+    new.claude.looks, new.claude.answers = looks, answers
+    new.run()
+    assert new.state("storyboard") == "needs_approval"
+    assert "Judge them yourself" in browser.get(new.page).text
 
 
-def test_an_old_page_cannot_change_newer_shots(studio, browser) -> None:
-    fields = fields_of(browser.get(studio.page).text) | {"shot-01.light": "lamps"}
-    path = f"{studio.page}/storyboard/change"
-    assert click(browser, path, **fields).status_code == 200
-    assert click(browser, path, **fields).status_code == 409
-    assert click(browser, path, **(fields | {"attempt": "x"})).status_code == 409
-    assert len(studio.store.attempts(studio.video, "shot_list")) == 2
+def test_the_plans_limit_makes_the_step_wait(new) -> None:
+    new.claude.looks = [PlanLimit("Full")]
+    new.run()
+    assert new.state("storyboard") == "waiting"
+    assert len(new.engine.drawn) == 3  # the pictures are kept
+
+
+def test_the_art_director_gets_what_blender_measured(new) -> None:
+    new.engine.mistake = "guard and man are in the same place"
+    new.run()
+    assert "Measured mistake: guard and man are in the same place" in new.claude.asked[0]
+
+
+def test_lessons_about_shots_reach_the_art_director(new) -> None:
+    new.store.add_lesson(CONCEPT.id, "shot_list", "Never film from behind")
+    new.run()
+    assert "Never film from behind" in new.claude.asked[0]
+
+
+def test_a_step_may_only_correct_an_earlier_one_without_approval(new) -> None:
+    attempt = new.store.start(new.video, "shot_list")
+    for step in ("script", "storyboard"):
+        with pytest.raises(NotAllowed):
+            new.store.finish(attempt, PLAN, {step: {}})
+    assert new.last("shot_list").state == "running"
 
 
 # --- The owner's notes ---
+
+
+def ask(studio: Studio, browser, **wishes):
+    attempt = studio.last("storyboard").id
+    form = {name.replace("shot_", "note.shot-"): text for name, text in wishes.items()}
+    return click(browser, f"{studio.page}/storyboard/ask", attempt=attempt, **form)
 
 
 def refuse(studio: Studio, browser, step: str, note: str, **form):
@@ -230,10 +300,26 @@ def approve(studio: Studio, step: str) -> None:
     studio.store.approve(studio.video, step, studio.last(step).id)
 
 
-def test_a_refused_storyboard_plans_the_shots_again(studio, browser) -> None:
-    refuse(studio, browser, "storyboard", "Start outside")
+def test_the_owner_asks_in_words_and_claude_plans_again(studio, browser) -> None:
+    studio.engine.drawn = []
+    studio.functions["shot_list"] = studio.note(lit("shot-02", "lamps"))
+    ask(studio, browser, shot_02=" Darker,\nplease ", note="Slower")
+    wish = "Shot 2: Darker, please\nWhole video: Slower"
+    assert studio.state("shot_list") == "waiting"
     studio.run()
-    assert [job.feedback for job in studio.jobs] == [None, "Start outside"]
+    assert studio.jobs[-1].feedback == wish
+    assert studio.engine.drawn == ["shot-02"]
+    assert wish in studio.claude.asked[-1]  # the art director checks that it was done
+    page = browser.get(studio.page).text
+    assert "Changed after your note" in page
+    assert browser.get(f"{studio.page}/storyboard/2/before-0").status_code == 200
+    assert studio.state("storyboard") == "needs_approval"
+
+
+def test_an_empty_or_old_request_is_refused(studio, browser) -> None:
+    assert ask(studio, browser, shot_01=" ").status_code == 409
+    path = f"{studio.page}/storyboard/ask"
+    assert click(browser, path, attempt="x", note="Darker").status_code == 409
     assert studio.state("storyboard") == "needs_approval"
 
 

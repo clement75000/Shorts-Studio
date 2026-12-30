@@ -62,16 +62,19 @@
   {{ show_script(to_approve.output, "approve") }}
   {% elif current.name == "storyboard" and storyboards.get(to_approve.number) %}
   {% set board = storyboards[to_approve.number] %}
-  <p>One quick picture per shot. Judge the story, the places, the light and what the camera shows. People and materials are still simple: Claude gives them their real look in the next step, which takes much longer.</p>
+  <p>{% if board.result.looked %}The art director looked at every picture, and Claude corrected what it found. {% endif %}Judge the story, the places, the light and what the camera shows. People and materials are still simple: Claude gives them their real look in the next step, which takes much longer.</p>
   {{ show_missing(board.plan) }}
-  <form method="post" action="{{ address }}/storyboard/change" class="shots">
+  <form method="post" action="{{ address }}/storyboard/ask" class="shots">
     <input type="hidden" name="form_token" value="{{ form_token }}">
-    <input type="hidden" name="attempt" value="{{ board.plan_id }}">
-    {{ show_storyboard(board, address, kit, cameras, longest_what) }}
-    {% if kit %}<div class="save"><button>Save my changes and draw again</button>
-    <p class="when">You can change several shots first. Only the shots that look different are drawn again, about 20 seconds each.</p></div>{% endif %}
+    <input type="hidden" name="attempt" value="{{ to_approve.id }}">
+    {{ show_storyboard(board, address, longest_wish) }}
+    <div class="save">
+      <label for="whole">Something else, for the whole video?</label>
+      <textarea id="whole" name="note" rows="2" maxlength="2000"></textarea>
+      <button>Send to Claude</button>
+      <p class="when">You can ask for several changes first. Claude changes the shots, the art director looks again, and only the shots that look different are drawn again.</p>
+    </div>
   </form>
-  <p>For another place, other people or another order of shots, refuse and say what you want: Claude plans the shots again.</p>
   {% elif current.name == "preview" and to_approve.output.video %}
   <p>This is a quick, small version. Check the story, the movements and the captions, not the sharpness.</p>
   {{ show_preview(to_approve.output, "%s/preview/%d/video"|format(address, to_approve.number)) }}
@@ -96,7 +99,7 @@
       <button class="main">{{ "Upload to YouTube" if confirms else "Approve" }}</button>
     </form>
     {% endif %}
-    {% if not confirms %}
+    {% if not confirms and current.name != "storyboard" %}
     <form method="post" action="{{ address }}/{{ current.name }}/refuse" class="refuse">
       <input type="hidden" name="form_token" value="{{ form_token }}">
       <input type="hidden" name="attempt" value="{{ to_approve.id }}">
@@ -178,7 +181,7 @@
         {% elif step.name == "final_approval" and attempt.output is not none and attempt.output.details.texts %}<p>The video of the Edit step, with the title “{{ attempt.output.details.title }}”.</p>
         {% elif step.name == "render" and attempt.output is not none and attempt.output.shots %}{{ show_render(attempt.output, "%s/render/%d"|format(address, attempt.number)) }}
         {% elif step.name == "storyboard" and storyboards.get(attempt.number) %}{{ show_storyboard(storyboards[attempt.number], address) }}
-        {% elif step.name == "shot_list" and attempt.output is not none %}{% if attempt.input.changed_by_owner %}<p>Changed by you: {{ attempt.input.changed_by_owner|join("; ")|replace("_", " ") }}.</p>{% endif %}{{ show_shots(attempt.output) }}
+        {% elif step.name == "shot_list" and attempt.output is not none %}{% if attempt.input.corrected_during %}<p>Corrected by Claude after the art director looked at the storyboard.</p>{% endif %}{{ show_shots(attempt.output) }}
         {% elif step.name == "voice" and attempt.output is not none %}{{ show_voice(attempt.output, "%s/voice/%d"|format(address, attempt.number), voice_use if loop.first else {}, voice_limits) }}
         {% elif step.name == "script" and attempt.output is not none %}{{ show_script(attempt.output, "attempt-%d"|format(attempt.number)) }}
         {% elif attempt.output is not none %}<pre tabindex="0">{{ attempt.output|pretty }}</pre>{% endif %}
