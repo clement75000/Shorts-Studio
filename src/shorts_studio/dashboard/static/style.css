@@ -138,6 +138,24 @@ audio { width: 100%; max-width: 40rem; }
 article .skills { margin: 0.25rem 0; }
 article .skills li { grid-template-columns: minmax(0, 1fr); }
 
+/* The conversations with Claude, beside the page */
+#chat-button { margin-left: auto; }
+#chat { position: fixed; inset: 0 0 0 auto; width: min(28rem, 100%); display: flex; flex-direction: column; background: var(--sheet); border-left: 1px solid var(--empty); }
+#chat[hidden] { display: none; }
+.chat-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--empty); }
+.chat-head :is(select, p) { grid-column: 1 / -1; min-width: 0; }
+#chat-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; list-style: none; margin: 0; padding: 0.5rem 1.25rem 1.5rem; font-size: 0.9rem; }
+#chat-list li { padding: 0.4rem 0; overflow-wrap: anywhere; }
+#chat-list .start { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-top: 1rem; padding-top: 0.75rem; border-top: 3px solid var(--done); }
+#chat-list time { color: var(--soft); }
+#chat-list p { white-space: pre-wrap; }
+#chat-list .text { border-left: 5px solid var(--done); padding-left: 0.75rem; }
+#chat-list .stopped { border-left: 5px solid var(--bad); padding-left: 0.75rem; }
+#chat-list code { display: block; max-height: 4.5em; overflow: auto; font: 0.8125rem/1.5 Consolas, monospace; white-space: pre-wrap; color: var(--soft); }
+#chat-list summary { display: list-item; min-height: 0; padding: 0.15rem 0; }
+#chat-list details > pre { margin: 0.35rem 0 0; font-size: 0.8125rem; }
+@media (min-width: 72rem) { .with-chat { padding-right: 28rem; } }
+
 /* Steps */
 .list-title { margin-bottom: 0.5rem; }
 .steps { list-style: none; margin: 0; padding: 0; background: var(--sheet); }

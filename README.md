@@ -68,6 +68,10 @@ This opens the dashboard, and installs the app first if needed. If Windows refus
 
 Type a theme, such as "ancient Rome", and click **Find stories**. After you choose a story, its facts are checked on the web: open **Fact check** in the list of steps to see each claim with its sources. The app then writes a script from the proven facts and waits for your approval. Each of these steps uses some of your Claude plan; the fact check uses the most. Videos are kept in the `data` folder.
 
+## Follow Claude's chat
+
+On a video's page, click **Claude's chat**. A panel opens at the side and shows the conversation between the app and Claude while it happens: the question, what Claude says and does, and its answer. Click a line such as "The app asks" to read it whole, and choose an older conversation in the menu. **Hide** closes the panel, and the app remembers your choice.
+
 ## Listen to the voice
 
 After you approve the script, a free draft voice reads it. Open **Voice** in the list of steps to listen. It is only for your ears: published videos use Azure's official voice.

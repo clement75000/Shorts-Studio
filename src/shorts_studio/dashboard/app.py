@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
-from shorts_studio import skill_log
+from shorts_studio import chat, skill_log
 from shorts_studio.azure_voice import AzureVoice
 from shorts_studio.concepts import Concept
 from shorts_studio.dashboard.security import OnlyFromDashboard
@@ -320,6 +320,41 @@ def create_app(
             confirms=bool(view.current)
             and STEP_BY_NAME[view.current.name].approval is Approval.BEFORE,
         )
+
+    @app.get("/videos/{video}/chat")
+    def conversation(
+        video: int, at: str = "", seen: str = "", after: int | None = None
+    ) -> dict[str, Any]:
+        """The messages between the app and Claude in one attempt, such as "script/2".
+
+        Without `at`, the newest attempt. `after` continues the attempt that the page has `seen`.
+        """
+        with open_store() as store:
+            tries = [a for step in store.steps(video) for a in store.attempts(video, step.name)]
+        folder = database.parent / "videos" / str(video)
+        tries.sort(key=lambda attempt: attempt.id, reverse=True)
+        chats = {
+            f"{attempt.step}/{attempt.number}": attempt
+            for attempt in tries
+            if (folder / attempt.step / str(attempt.number) / chat.FILE).is_file()
+        }
+        at = at or next(iter(chats), "")
+        if at and at not in chats:
+            raise LookupError("There is no such conversation")
+        messages, following, skipped = (
+            chat.read(folder / at, after if seen == at else None) if at else ([], 0, 0)
+        )
+        return {
+            "at": at,
+            "running": bool(at) and chats[at].state == "running",
+            "messages": messages,
+            "next": following,
+            "skipped": skipped,
+            "chats": [
+                {"at": name, "label": f"{LABELS[attempt.step]}, attempt {attempt.number}"}
+                for name, attempt in chats.items()
+            ],
+        }
 
     @app.get("/videos/{video}/voice/{number}")
     def hear(video: int, number: int) -> Response:

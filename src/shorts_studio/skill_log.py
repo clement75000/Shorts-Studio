@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from shorts_studio import chat
 from shorts_studio.concepts import Concept
 from shorts_studio.modules import Paused, PlanLimit
 from shorts_studio.worker import Job
@@ -106,7 +107,8 @@ def at_work(job: Job, name: str, concept: Concept) -> Iterator[Delivery]:
     delivery = Delivery(save)
     save()
     try:
-        yield delivery
+        with chat.about(TASKS[name].work):
+            yield delivery
     except BaseException as error:
         entry["state"] = "waiting" if isinstance(error, Paused | PlanLimit) else "stopped"
         delivery.says(delivery.text or str(error) or type(error).__name__)

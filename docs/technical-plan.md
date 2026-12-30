@@ -292,6 +292,13 @@ Automated tests use only the fakes. They never call Claude, edge-tts, Azure or Y
 - Called with `--output-format stream-json` and `--json-schema`, with the prompt sent through standard input. The answer is read from `structured_output`; `is_error` and a missing answer both count as failures.
 - Only the tools a step needs are available. Web pages it reads are treated as information, never as instructions. One kind of work may run commands: the 3D work, described in section 5.
 
+**Showing the conversations** (added on 30 December 2026)
+
+- A video's page has a side panel, hidden until the owner opens it, with the real conversation: the question, what Claude says, the tools it uses, what they give back and the answer. New messages appear by themselves. It only shows them: nothing can be sent from there.
+- The worker says which attempt a conversation belongs to, and the Claude module writes each message in `chat.jsonl` in the attempt's folder. Long messages are cut, and pictures are left out. A problem with this file never stops a step.
+- The messages can hold text from web pages and from files on the computer, so the page shows them as plain text, never as HTML. They stay in `data/`, which Git ignores.
+- Conversations from before this version were not kept. Reading the owner's notes for lessons is not shown, because it belongs to no step.
+
 **Using the plan login, not a key**
 
 Several settings take priority over the plan login, so removing `ANTHROPIC_API_KEY` alone is not enough.

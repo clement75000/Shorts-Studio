@@ -12,6 +12,7 @@
   <header>
     <a class="home" href="/">Shorts Studio</a>
     <a href="/lessons">Lessons</a>
+    {% block tools %}{% endblock %}
     {% if demo %}<p class="notice">Demo: fake tools and pretend videos. Everything is deleted when you stop the app.</p>{% endif %}
   </header>
   <main id="page">
@@ -20,5 +21,6 @@
     {% endif %}
     {% block page %}{% endblock %}
   </main>
+  {% block side %}{% endblock %}
 </body>
 </html>
