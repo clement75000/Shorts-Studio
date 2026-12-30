@@ -3,7 +3,7 @@
 {% block page %}
 <div class="heading">
   <h1>Lessons</h1>
-  <p>What the app learned from your notes. Claude gets them for every later video.</p>
+  <p>What the app learned from your notes, and from the art director's corrections in the previews you approved. Claude gets them for every later video.</p>
 </div>
 {% if waiting %}<p>{{ waiting }} of your notes {{ "is" if waiting == 1 else "are" }} still to be read. Claude does it before its next step.</p>{% endif %}
 {% for id, name in names.items() %}
@@ -26,7 +26,7 @@
         <input type="hidden" name="form_token" value="{{ form_token }}">
         <button>Delete</button>
       </form>
-      <p class="when">{% if lesson.note %}From your note on “{{ lesson.title }}”: {{ lesson.note }}{% else %}Added by you{% endif %}</p>
+      <p class="when">{% if lesson.by_director %}From the art director, on “{{ lesson.title }}”{% elif lesson.note %}From your note on “{{ lesson.title }}”: {{ lesson.note }}{% else %}Added by you{% endif %}</p>
     </li>
     {% endfor %}
   </ul>

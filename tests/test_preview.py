@@ -186,6 +186,16 @@ def test_a_shot_is_checked_with_claudes_code(blender, tmp_path):
         blender("print('SHOT STOPPED: line 3'); sys.exit(1)").check(wanted, tmp_path)
 
 
+def test_a_few_pictures_can_be_made_to_look_at(blender, tmp_path):
+    only = "assert order[order.index('--frames') + 1 :] == ['1', '5', '10']"
+    wanted = scene(make_plan(), 0)
+    made = blender(only).stills(wanted, tmp_path / "looks", [1, 5, 10], 40)
+    assert [picture.name for picture in made] == [f"frame_{n:04}.png" for n in (1, 5, 10)]
+    with pytest.raises(EngineError, match="line 3"):
+        engine = blender("print('SHOT STOPPED: line 3'); sys.exit(1)")
+        engine.stills(wanted, tmp_path / "looks", [1], 40)
+
+
 def test_new_code_makes_new_pictures(tmp_path):
     engine, wanted = Blender(tmp_path), scene(make_plan(), 0)
     without = engine.frames_folder(wanted, 40)

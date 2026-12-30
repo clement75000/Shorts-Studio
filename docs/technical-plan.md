@@ -134,7 +134,7 @@ After a video is published, the dashboard offers to delete its temporary frames 
 | `attempts` | Every try of every step, including the voice service or render settings used |
 | `checks_by_hand` | Unproven claims that the owner confirmed, and where they checked |
 | `approvals` | What was approved, when, which attempts, and which item if there were several |
-| `lessons` | What the owner's notes teach for later videos, with the note each one comes from |
+| `lessons` | What the owner's notes and the art director teach for later videos, with where each one comes from |
 | `voice_usage` | Characters sent per service, voice and month |
 | `publications` | Unique code, YouTube ID, schedule, publishing details, status |
 | `metrics` | Results per video per day |
@@ -150,6 +150,7 @@ Large files go in a `data/` folder that Git ignores, and the database stores the
 concepts/last_60_seconds/
   concept.toml     name, summary, look, steps, length limits, format
   prompts/         one file per Claude step
+  art_direction/   the style guide of each look, such as realistic.md
   scoring.toml     scoring criteria and weights
   kit.toml         what the shots may show: places, models, actions, lights
   kit/             the same in 3D: places.py, models.py, and moves.py for the actions
@@ -175,7 +176,26 @@ Each part is added by the pull request that first uses it: the prompts with the 
 - What stays: the plan login is checked as before, and paid keys are not passed on. This work gets no web pages, and the steps that read web pages cannot run commands, so a page cannot give orders to Claude's commands directly.
 - The app builds every shot with the new code before using it. Claude gets three tries to correct code that does not run. If it still fails, the preview uses the app's own scenes and says why.
 - Each preview keeps its own copy of `scene.py`, and the full render uses the copy of the approved preview. The same question is not asked twice, so a retry costs nothing.
-- One session lasts at most 90 minutes. It uses more of the Claude plan than any other step. `claude_builds = false` turns it off.
+- One session lasts at most 90 minutes, and the art director can ask for two more. This uses more of the Claude plan than any other step. `claude_builds = false` turns it off.
+
+**The art director** (added on 30 December 2026) looks at Claude's 3D work before the preview is rendered, so that a weak picture costs minutes and not hours:
+
+- Blender makes 5 to 13 small pictures of every shot, at equal distances in time. The art director opens the first, the middle and the last, and a strip with all of them to see the movement. A separate Claude conversation, which can only read files, does this. It does not see what the artist says about the work.
+- It gets the concept's style guide, `art_direction/<style>.md`, and the scorecard of the owner's `art-director` skill, copied in `.claude/skills`. The shot list and the 3D work get the style guide too.
+- It scores seven things from 1 to 5: hook, composition, light, look, readability, continuity and motion. The app decides: every score must be at least 4. Otherwise the artist gets the fixes.
+- It looks at most three times, so there are at most two corrections. Then the version with the best scores is used, and the preview page shows the scores and what is not solved.
+- If it cannot answer, the 3D work is used anyway and the page says so. Each round is saved, so a pause at the plan's limit loses nothing.
+- What a fix teaches for other videos becomes a lesson for the 3D work, but only when the owner approves that preview. The Lessons page shows where it comes from.
+- It cannot judge rhythm, small shaking or sound, and it does not check facts. The owner still watches the preview.
+- **Not tested yet:** how good its judgement is on real videos. Compare its scores with the owner's opinion on the first ones, then correct the scorecard.
+
+**Motion design** (added on 30 December 2026) comes from the owner's `motion-video-design` skill, copied in `.claude/skills`. It is used in three places:
+
+- the shot list gets its pages about the camera and about cuts, below our own rules, the kit and the style guide;
+- the 3D work can open the whole skill, and is told that a movement needs a purpose;
+- the art director gets its pages about the camera and about animation, for the motion score.
+
+The captions do not use it yet.
 
 **The preview** is the whole video at 40% of the size, with the voice, captions, a countdown and the source note. Pictures are kept in `data/frames`, in a folder named after everything that can change them: the shot, the kit's files, the look and the size. So a retry continues where it stopped, and a new shot list renders only the shots that changed. When the owner refuses a preview, their note goes to the shot list step, which runs again by itself. FFmpeg comes with the `imageio-ffmpeg` package.
 

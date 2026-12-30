@@ -49,6 +49,7 @@ OWN_TOOLS = {"StructuredOutput", "EndConversation"}
 # reads web pages.
 SHELL = "PowerShell" if sys.platform == "win32" else "Bash"
 WORK_TOOLS = (SHELL, "Read", "Write", "Edit", "Glob", "Grep")
+LOOK_TOOLS = ("Read",)  # for the art director, who only looks at pictures
 WORK_SETTINGS = {"CLAUDE_CODE_USE_POWERSHELL_TOOL": "1"} if sys.platform == "win32" else {}
 WORK_MINUTES = 90
 WAIT_WITHOUT_TIME = timedelta(minutes=30)
@@ -112,6 +113,10 @@ class ClaudeCode:
         the owner's decision, for the 3D scenes only.
         """
         return self.ask_in(folder, prompt, schema, WORK_TOOLS, works=True)
+
+    def look(self, folder: Path, prompt: str, schema: dict[str, Any]) -> Any:
+        """Claude looks at the pictures of a folder. It can read files, and change nothing."""
+        return self.ask_in(folder, prompt, schema, LOOK_TOOLS)
 
     def stop(self) -> None:
         """The app is closing: stops the 3D work. A question is short, so it is finished."""

@@ -102,6 +102,10 @@ MIGRATIONS = (
         created_at TEXT NOT NULL
     ) STRICT;
     """,
+    # Some lessons come from the art director, and not from the owner's note.
+    """
+    ALTER TABLE lessons ADD COLUMN by_director INTEGER NOT NULL DEFAULT 0;
+    """,
 )
 
 

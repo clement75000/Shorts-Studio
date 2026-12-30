@@ -162,6 +162,7 @@ def test_claude_knows_the_skills_and_the_rules(studio: Studio) -> None:
     studio.run(claude)
     [prompt] = claude.prompts
     assert "blender-camera-framing" in prompt
+    assert "motion-video-design" in prompt
     assert "Never show wounds" in prompt
     assert CONCEPT.look in prompt
 

@@ -1,8 +1,12 @@
-# Blender skills
+# Copied skills
 
-These folders teach Claude to write and check Blender scripts. They are exact copies from [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills), version 2.1.3, commit `d26a1324ab74b5e1b952b1f7d5e776231d3aae8e`. Their license is MIT: see `LICENSE-blender-skills.txt`.
+The `blender-*` folders teach Claude to write and check Blender scripts. They are exact copies from [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills), version 2.1.3, commit `d26a1324ab74b5e1b952b1f7d5e776231d3aae8e`. Their license is MIT: see `LICENSE-blender-skills.txt`.
 
 Claude Code can use them when it works on this project. The app uses them too: when Claude works on the 3D scenes of a video, `scene_work.py` lists them in the prompt, and Claude opens the ones it needs.
+
+`art-director` is the owner's own skill. It is an exact copy of `plugins/media/skills/art-director` in [Claude-Skills](https://github.com/clement75000/Claude-Skills), commit `5c8488a95ece50f32ba1d7e30fc78b6dbc6d69f0`. The app reads this copy because its Claude loads no plugins: `art_direction.py` sends the scorecard with the pictures of each preview. Change the skill there first, then copy it here with the new commit.
+
+`motion-video-design` is also the owner's, from `plugins/motion/skills/motion-video-design` in the same repository, commit `b424a42131ecfcc56978b1ad7b17006db1cbe708`. `motion.py` sends some of its pages to the shot list and to the art director, and the 3D work opens it by itself.
 
 ## Rules
 

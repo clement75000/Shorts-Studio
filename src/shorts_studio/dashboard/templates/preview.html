@@ -3,6 +3,22 @@
 <p>{{ "%.1f"|format(preview.seconds) }} seconds, {{ preview.frames }} pictures, made in {{ preview.minutes }} minutes.{% if preview.vram_peak %} The graphics card used at most {{ "{:,}".format(preview.vram_peak) }} MiB.{% endif %}</p>
 {% if preview.scene and preview.scene.code %}
 <p>Claude worked on the 3D scenes: {{ preview.scene.summary }}</p>
+{% set review = preview.scene.review %}
+{% if review and review.problem %}
+<p>The art director could not finish looking at the pictures, so judge the look yourself: {{ review.problem }}</p>
+{% endif %}
+{% if review and review.scores %}
+<p>{% if review.approved %}The art director approved the pictures{% else %}The art director still sees weak points{% endif %} after {{ review.looks }} look{{ "" if review.looks == 1 else "s" }}. Scores out of 5: {% for name, score in review.scores.items() %}{{ name }} {{ score }}{{ "" if loop.last else ", " }}{% endfor %}.</p>
+{% if review.fixes and not review.approved %}
+<p>Not solved:</p>
+<ul>{% for fix in review.fixes %}<li>{{ fix.shot }}: {{ fix.problem }}</li>{% endfor %}</ul>
+{% endif %}
+{% if review.for_shot_list %}
+<p>Only another shot list can change this. If you agree, refuse the preview and say so:</p>
+<ul>{% for point in review.for_shot_list %}<li>{{ point }}</li>{% endfor %}</ul>
+{% endif %}
+<p>It sees pictures, not the video. You judge how the movements feel, the rhythm and the sound.</p>
+{% endif %}
 {% elif preview.scene %}
 <p>These are the app's own scenes, because Claude's 3D work could not be used: {{ preview.scene.problem }}</p>
 {% endif %}

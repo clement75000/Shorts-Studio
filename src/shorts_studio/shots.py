@@ -9,6 +9,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from shorts_studio import motion
 from shorts_studio.concepts import Concept
 from shorts_studio.kit import Kit
 from shorts_studio.lessons import for_prompt
@@ -140,6 +141,8 @@ def _prompt(job: Job, concept: Concept, lines) -> str:
             "shot_list", title=story["title"], end_point=story["end_point"], look=concept.look
         ),
         RULES,
+        concept.style_guide,
+        motion.for_shots(),
         "KIT",
         _show_kit(concept.kit),
         "FACTS",
