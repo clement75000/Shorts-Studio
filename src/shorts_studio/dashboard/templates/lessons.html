@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% from "tabs.html" import tab %}
+{% from "icons.html" import icon %}
 {% block title %}Lessons – Shorts Studio{% endblock %}
 {% block page %}
 <div class="heading">
@@ -6,9 +8,15 @@
   <p>What the app learned from your notes, and from the art director's corrections in the previews you approved. Claude gets them for every later video.</p>
 </div>
 {% if waiting %}<p>{{ waiting }} of your notes {{ "is" if waiting == 1 else "are" }} still to be read. Claude does it before its next step.</p>{% endif %}
+{% set many = names|length > 1 %}
+{% if many %}
+<div class="tabs" role="tablist" aria-label="Concepts">
+  {% for id, name in names.items() %}{{ tab("concept-" ~ id, name, note=lessons|selectattr("concept", "equalto", id)|list|length) }}{% endfor %}
+</div>
+{% endif %}
 {% for id, name in names.items() %}
-<section class="concept">
-  <h2>{{ name }}</h2>
+<section class="concept"{% if many %} id="concept-{{ id }}" role="tabpanel" aria-labelledby="tab-concept-{{ id }}"{% endif %}>
+  {% if not many %}<h2>{{ name }}</h2>{% endif %}
   {% if id in concepts %}
   <form method="post" action="/lessons" class="new-lesson">
     <input type="hidden" name="form_token" value="{{ form_token }}">
@@ -18,17 +26,15 @@
     <select name="step" aria-label="What the lesson is for">
       {% for step, title in groups.items() if step != "app" %}<option value="{{ step }}">{{ title }}</option>{% endfor %}
     </select>
-    <button class="main">Add lesson</button>
+    <button class="main">{{ icon("add") }}Add lesson</button>
   </form>
   {% endif %}
   {% for step, title in groups.items() %}
   {% set mine = lessons|selectattr("concept", "equalto", id)|selectattr("step", "equalto", step)|list %}
   {% if mine %}
-  <div class="lesson-group">
-    <div>
-      <h3>{{ title }}</h3>
-      {% if step == "app" %}<p class="when">Claude cannot fix these. They wait for a new version of the app.</p>{% endif %}
-    </div>
+  <details class="lesson-group" id="lessons-{{ id }}-{{ step }}"{% if step != "app" %} open{% endif %}>
+    <summary>{{ icon(step) }}<h3>{{ title }}</h3><span class="count">{{ mine|length }}</span></summary>
+    {% if step == "app" %}<p class="when">Claude cannot fix these. They wait for a new version of the app.</p>{% endif %}
     <ul class="lessons">
       {% for lesson in mine %}
       <li class="{{ "by-claude" if lesson.by_director else "by-you" }}">
@@ -38,16 +44,16 @@
         </form>
         <p class="when">{% if lesson.by_director %}From the art director, on “{{ lesson.title }}”{% elif lesson.note %}From your note on “{{ lesson.title }}”: {{ lesson.note }}{% else %}Added by you{% endif %}</p>
         <div class="lesson-actions">
-          <button class="quiet" form="change-{{ lesson.id }}">Save</button>
+          <button class="quiet" form="change-{{ lesson.id }}">{{ icon("yes") }}Save</button>
           <form method="post" action="/lessons/{{ lesson.id }}/delete">
             <input type="hidden" name="form_token" value="{{ form_token }}">
-            <button class="quiet">Delete</button>
+            <button class="quiet">{{ icon("delete") }}Delete</button>
           </form>
         </div>
       </li>
       {% endfor %}
     </ul>
-  </div>
+  </details>
   {% endif %}
   {% endfor %}
   {% if not lessons|selectattr("concept", "equalto", id)|list %}

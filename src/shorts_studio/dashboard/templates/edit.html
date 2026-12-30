@@ -1,3 +1,4 @@
+{% from "icons.html" import icon %}
 {% macro show_edit(edit, address) %}
 <div class="screening">
 <video controls playsinline preload="metadata" src="{{ address }}"></video>
@@ -9,7 +10,7 @@
 <p>The automatic check found the right size, length and sound volume, and no black moment.</p>
 {% endif %}
 <p class="when">{{ "%.1f"|format(edit.seconds) }} seconds, 1080 × 1920, {{ edit.megabytes }} MB.</p>
-<p><a href="{{ address }}" download="video.mp4">Download the video</a></p>
+<p><a class="button" href="{{ address }}" download="video.mp4">{{ icon("download") }}Download the video</a></p>
 </div>
 </div>
 {% endmacro %}
