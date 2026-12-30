@@ -22,6 +22,21 @@ build/
 dist/
 # Videos, audio, frames and the database made by the app
 /data/
+# The same kinds of files, if a tool or Blender saves one outside data/.
+# Pictures are not listed: a universe or the documentation may need to share some
+*.mp4
+*.mov
+*.webm
+*.wav
+*.mp3
+*.exr
+*.blend
+*.blend[0-9]*
+*.db
+*.db-shm
+*.db-wal
+*.sqlite3
+*.log
 
 # Downloaded 3D models stay on the computer; only the page that lists them is shared
 /assets/*
