@@ -93,7 +93,7 @@ Then choose one with `voice use azure`, `voice use azure-omni` or `voice use dra
 
 ## Approve the storyboard
 
-After the shot list, the app draws one quick picture of every shot. The art director looks at them and Claude corrects the shots, twice at most. Then the app waits for you: nothing long starts before you approve. The pictures show the story, the places, the light and the camera; people and materials are still simple.
+After the shot list, the app draws one quick picture of every shot. If the story needs places, people or objects that the 3D kit does not have, Claude first builds simple versions of them. This takes longer and uses more of your Claude plan. The art director looks at them and Claude corrects the shots, twice at most. Then the app waits for you: nothing long starts before you approve. The pictures show the story, the places, the light and the camera; people and materials are still simple.
 
 - Under each shot, you see what Claude corrected and why, with the picture before.
 - To change something, click **Ask Claude to change it** under a shot, or write under the pictures for the whole video. Then click **Send to Claude**.

@@ -27,7 +27,7 @@
     {{ show_script(output, "approve") }}
     {% elif board %}
     <p>{% if board.result.looked %}The art director looked at every picture, and Claude corrected what it found. {% endif %}Judge the story, the places, the light and what the camera shows. People and materials are still simple: Claude gives them their real look in the next step, which takes much longer.</p>
-    {{ show_missing(board.plan) }}
+    {{ show_missing(board) }}
     {{ show_storyboard(board, address, longest_wish) }}
     {% elif current.name == "preview" and output.video %}
     <p>This is a quick, small version. Check the story, the movements and the captions, not the sharpness.</p>

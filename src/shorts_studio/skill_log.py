@@ -37,6 +37,9 @@ FOR_THE_ARTIST = (
     "blender-camera-framing",
     "blender-asset-qa",
 )
+# For the simple scenes of the storyboard, which must be quick.
+FOR_ROUGH_SCENES = ("blender-core", "blender-camera-framing")
+BY_THE_ARTIST = ("rough", "build", "look")  # only if Claude builds the scenes of the concept
 
 
 @dataclass(frozen=True)
@@ -61,6 +64,11 @@ TASKS = {
         "shot_list",
         "Judges the plan before any 3D work, and asks for changes",
         (DIRECTOR, STORY, MOTION),
+    ),
+    "rough": Task(
+        "storyboard",
+        "Builds simple versions of what the 3D kit does not have, if the story needs them",
+        FOR_ROUGH_SCENES,
     ),
     "storyboard_look": Task(
         "storyboard",
@@ -151,7 +159,7 @@ def planned(steps: Sequence[str], concept: Concept | None) -> list[tuple[str, Ta
     return [
         (name, task)
         for name, task in TASKS.items()
-        if task.step in steps and (task.step != "preview" or builds)
+        if task.step in steps and (name not in BY_THE_ARTIST or builds)
     ]
 
 

@@ -35,6 +35,10 @@ Rules:
 
 - Use only the names of the kit below. If the story really needs something else, use the closest
   thing in the kit, and describe what you missed in "missing". Leave it empty if nothing is.
+- "stand_ins" names what would show another story: each id of the cast and each place that uses a
+  part of the kit of the wrong time, country or kind, such as an oil lamp in place of a microphone.
+  "instead" says in one sentence what it really is, with its shape, size and colors. Do not list
+  something that only needs another face, age or finish. Leave it empty if the kit fits the story.
 - "cast" gives each person or thing a short id, such as "claudius", used in all shots. Two people
   may use the same model.
 - A shot starts at a word of the narration and lasts until the next shot starts. Give the line and
@@ -104,6 +108,7 @@ def correct_shots(
         "cast": plan["cast"],
         "shots": [{name: shot[name] for name in PLANNED} for shot in plan["shots"]],
         "missing": plan["missing"],
+        "stand_ins": plan.get("stand_ins", []),
     }
     question = _again(_prompt(job, concept, lines), mine, notes)
     better = _good_plan(job, concept, question, lines, length, DRAFTS_AFTER_REVIEW)
@@ -265,7 +270,15 @@ def _schema(kit: Kit, lines: Sequence[str]) -> dict[str, Any]:
         "cast": list_of(fields(member)),
     }
     cast = fields({"id": TEXT, "model": one_of(kit.models), "who": TEXT})
-    return fields({"cast": list_of(cast), "shots": list_of(fields(shot)), "missing": list_of(TEXT)})
+    stand_in = fields({"name": TEXT, "instead": TEXT})
+    return fields(
+        {
+            "cast": list_of(cast),
+            "shots": list_of(fields(shot)),
+            "missing": list_of(TEXT),
+            "stand_ins": list_of(stand_in),
+        }
+    )
 
 
 # --- The rules that the code checks -----------------------------------------------------------
@@ -301,6 +314,10 @@ def _read(answer: Any) -> dict[str, Any]:
                 for shot in answer["shots"]
             ],
             "missing": [str(text).strip() for text in answer["missing"] if str(text).strip()],
+            "stand_ins": [
+                {name: str(item[name]).strip() for name in ("name", "instead")}
+                for item in answer.get("stand_ins", [])
+            ],
         }
     except (KeyError, TypeError, ValueError) as error:
         raise BadShots("Claude's shot list is incomplete. Try again") from error
@@ -316,6 +333,12 @@ def find_problems(plan: Mapping[str, Any], kit: Kit, lines, length: float) -> li
     for number, shot in enumerate(shots, 1):
         problems += [f"Shot {number} {text}" for text in _shot_problems(shot, models, kit)]
     problems += _missing_fixtures(shots, models, kit)
+    known = {*models, *(shot["place"] for shot in shots)}
+    problems += [
+        f'"stand_ins" names "{item["name"]}", which is not in the cast and not a place of a shot.'
+        for item in plan.get("stand_ins", [])
+        if item["name"] not in known
+    ]
     for number, (one, two) in enumerate(zip(shots, shots[1:], strict=False), 2):
         if _view(one) == _view(two):
             problems.append(f"Shot {number} shows the same view as the shot before it.")
@@ -473,4 +496,5 @@ def _result(plan: Mapping[str, Any], lines, length: float) -> dict[str, Any]:
         "cast": [member for member in plan["cast"] if member["id"] in used],
         "shots": shots,
         "missing": plan["missing"],
+        "stand_ins": plan.get("stand_ins", []),
     }

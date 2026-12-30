@@ -69,6 +69,7 @@ PLAN = {
         shot(4, 5, "wide", "claudius", CLAUDIUS, CURTAIN),
     ],
     "missing": [],
+    "stand_ins": [],
 }
 
 
@@ -300,3 +301,9 @@ def test_the_universe_reaches_claude(run, monkeypatch) -> None:
     monkeypatch.setattr(Concept, "world", lambda self, work: f"WORLD {work}")
     run(PLAN)
     assert "WORLD motion" in run.claude.prompts[0]
+
+
+def test_a_stand_in_must_be_in_the_plan() -> None:
+    plan = {"cast": [], "shots": [], "stand_ins": [{"name": "moon", "instead": "A roof"}]}
+    problems = find_problems(plan, CONCEPT.kit, {}, 1.0)
+    assert any('"moon", which is not in the cast' in problem for problem in problems)

@@ -74,7 +74,7 @@ These are all the steps the app knows. A concept declares which ones it uses (se
 | 5 | Script | Narration and on-screen text, line by line | Approve the script, with its facts and sources |
 | 6 | Voice | Audio and the time of each word | |
 | 7 | Shot list | Shots, camera, objects, and lengths taken from the voice | |
-| 8 | Storyboard | One quick picture per shot, from the app's own simple scenes | Approve the pictures, or ask Claude for changes |
+| 8 | Storyboard | One quick picture per shot, with simple versions of what the kit does not have | Approve the pictures, or ask Claude for changes |
 | 9 | Preview | Low-resolution video with voice and captions | Approve the preview |
 | 10 | Full render | Image frames per shot, at full size | |
 | 11 | Edit | Final video with voice and captions | |
@@ -235,7 +235,9 @@ The captions do not use it yet.
 
 **The storyboard** (added on 30 December 2026): the owner must see the pictures before the long work. Two previews took more than two hours each, and about 100 minutes of that was Claude's 3D work, which the owner only saw at the end.
 
-- After the shot list, Blender makes one picture from the middle of each shot, from the app's own simple scenes. The owner approves them before Claude starts on the 3D. They show the story, the places, the light and the camera, never the finished look, and the page says so. These scenes still never replace Claude's work.
+- After the shot list, Blender makes one picture from the middle of each shot, from simple scenes. The owner approves them before Claude starts on the 3D. They show the story, the places, the light and the camera, never the finished look, and the page says so. These scenes still never replace Claude's work.
+- **Claude first builds what the kit does not have** (owner's decision, 30 December 2026). The first storyboard of a story about London showed a man in a toga, an oil lamp in place of a microphone and a Roman corridor in place of a roof, so the owner could not judge it, and the art director spent its notes on the wrong objects. The shot list now names these parts under `stand_ins`. If there are any, `rough_scenes.py` lets Claude write simple versions in `data/scenes/<video>/rough`, with the same permissions as the 3D work, before the pictures and again after each correction of the shots. Code that stops Blender is repaired, three tries in all; then the step fails and says why, because pictures of another story help nobody. The preview starts from this code. A story that fits the kit is drawn as before. **Not measured yet:** how long this takes and how much of the Claude plan it uses.
+- The words under a picture always come from the shot list that it was drawn from, also while Claude corrects the shots.
 - Each shot says why Claude chose it, and the page lists what the pictures do not show yet.
 - **Claude finds and corrects the mistakes first.** The art director looks at the pictures, in a separate conversation that can only read files, and gets what Blender measured, such as two people in the same place. It gives at most six notes. Claude corrects the shot list under the same rules, and only the changed shots are drawn again. There are at most two corrections; the version with the fewest notes is used, and what is not solved is shown.
 - A corrected shot list becomes a new attempt of its own step, marked `corrected_during`, so that everything after it uses it (`Corrected` in `worker.py`).
