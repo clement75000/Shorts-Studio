@@ -1,0 +1,70 @@
+# Only for tests: a kit that is not neutral, with every kind of rule that a kit can have.
+
+[lights]
+daylight = "Daytime. Indoors, a dim room with shafts of light from high openings"
+golden = "Low warm sun, long shadows"
+lamps = "Night. Dark, lit by a few small warm oil lamps"
+
+[places.room]
+description = "A stage with a doorway and a curtain rail"
+too_close = [["rail", "behind"]] # 33 cm: two people would stand in each other
+[places.room.spots]
+rail = "In the doorway, where a curtain hangs"
+behind = "Just behind the curtain rail"
+before = "One step in front of the curtain rail"
+center = "The middle of the hall"
+column = "Beside a column, halfway to the far end"
+far_end = "The far end of the hall, about ten steps from the curtain"
+
+[places.corridor]
+description = "A long, narrow corridor"
+[places.corridor.spots]
+near = "Close to the viewer"
+middle = "Halfway along"
+far = "The far end, small in the distance"
+
+[models.man]
+description = "A man"
+person = true
+[models.man.actions]
+stand = "Stands and breathes"
+hide = "Stands stiff against a wall or curtain; behind a curtain, only the feet show below it"
+tremble = "Stands or crouches, shaking"
+look_around = "Turns the head from side to side"
+walk = "Walks from one spot to another"
+dragged_out = "Is pulled out of a hiding place to the next spot, stumbling"
+fall_to_knees = "Drops to the knees, hands raised"
+
+[models.guard]
+description = "A guard"
+person = true
+[models.guard.credits]
+realistic = "\"Guard\" by Some Author (https://example.org/guard), CC BY 4.0, modified"
+[models.guard.actions]
+stand = "Stands and breathes"
+walk = "Walks from one spot to another"
+notice = "Stops, and lowers the head to look at something"
+lean_in = "Leans forward to look closer"
+grab = "Reaches out and takes hold"
+pull = "Pulls backward with both hands"
+kneel = "Bows the head and goes down on one knee, to honor someone"
+
+[models.curtain]
+description = "A heavy red curtain that stops a hand's width above the floor"
+only_at = ["rail"]
+[models.curtain.actions]
+still = "Hangs without moving"
+sway = "Moves slightly, as if someone breathed behind it"
+pulled_open = "Is pulled aside"
+
+[models.lamp]
+description = "A small lamp on a stand"
+[models.lamp.actions]
+burn = "Burns with a small flame"
+flicker = "The flame almost goes out"
+
+[models.wreath]
+description = "A golden wreath"
+[models.wreath.actions]
+lie = "Lies on the floor"
+roll = "Rolls slowly and comes to rest"

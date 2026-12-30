@@ -104,9 +104,12 @@ and smoke, small objects, background life, camera, color. Work until you would b
 {how}
 BRING IT TO LIFE. This matters more than dust and polish, so do it first.
 
-- Build what "missing" in `plan.json` asks for. The app's kit does not have it.
-- The kit has one body for all men. Give each person of the cast an own face, age, hair, build and
-  clothes, so that a viewer tells them apart at once. "who" in the plan describes them.
+- The kit is neutral on purpose: plain people, plain blocks and empty places. "sets" in `plan.json`
+  says what each place really is, "who" what each person or thing is, and "missing" what else to
+  build. Nothing plain may be left in the finished pictures.
+- The kit has one body for all men, and one for all women. Give each person of the cast an own
+  face, age, hair, build and clothes, so that a viewer tells them apart at once. "who" in the
+  plan describes them.
 - "what" of a shot wins over the kit's plain action. If someone sits, speaks or takes hold, make
   the movement. Hands really touch what they hold.
 - Nobody is a statue. Weight shifts, eyes and heads turn, a hand speaks, cloth follows the body.
@@ -458,7 +461,7 @@ def how_to_work(job: Job, concept: Concept, command: list[str]) -> str:
         python=sys.executable,
         blender=command[0],
         stage=job.modules.engine.scripts,
-        kit=concept.folder / "kit",
+        kit=concept.kit.folder,
     )
 
 

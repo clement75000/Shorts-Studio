@@ -1,8 +1,12 @@
 {% macro plain(name) %}{{ name|replace("_", " ") }}{% endmacro %}
 {% macro show_shots(plan) %}
 <p>{{ plan.shots|length }} shot{{ "s" if plan.shots|length != 1 }}, {{ "%.1f"|format(plan.seconds) }} seconds, {{ plan.frames }} pictures to render.</p>
+{% if plan.sets %}
+<p><strong>The places of this story:</strong></p>
+<ul>{% for item in plan.sets %}<li>{{ plain(item.id)|capitalize }}: {{ item.what }}</li>{% endfor %}</ul>
+{% endif %}
 {% if plan.missing %}
-<p><strong>Missing from the 3D kit:</strong></p>
+<p><strong>Also to build:</strong></p>
 <ul>{% for thing in plan.missing %}<li>{{ thing }}</li>{% endfor %}</ul>
 {% endif %}
 <ol class="times">
@@ -13,7 +17,7 @@
       <strong>{{ shot.what }}</strong>
       <p class="spoken">“{{ shot.said }}”</p>
       {% if shot.why %}<p class="when">Why: {{ shot.why }}</p>{% endif %}
-      <p class="when">{{ plain(shot.place) }}, {{ plain(shot.light) }}. Camera: {{ shot.camera.framing }} on {{ plain(shot.camera.target) }}, {{ shot.camera.height }} height, {{ plain(shot.camera.move) }}.</p>
+      <p class="when">{{ plain(shot.set or shot.place) }}, {{ plain(shot.light) }}. Camera: {{ shot.camera.framing }} on {{ plain(shot.camera.target) }}, {{ shot.camera.height }} height, {{ plain(shot.camera.move) }}.</p>
       {% if shot.cast %}<p class="when">{% for member in shot.cast %}{{ plain(member.id) }}: {{ plain(member.action) }}{% if member.goes_to %}, to {{ plain(member.goes_to) }}{% endif %}{{ "; " if not loop.last }}{% endfor %}.</p>{% endif %}
     </div>
   </li>

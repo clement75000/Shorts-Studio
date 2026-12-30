@@ -8,10 +8,12 @@ import json
 import shutil
 import struct
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from shorts_studio.concepts import Concept
+from shorts_studio.kit import Kit
 from shorts_studio.modules import Shot
 from shorts_studio.video import HEIGHT, WIDTH
 from shorts_studio.worker import Job
@@ -90,10 +92,30 @@ def render_shots(
 def shots_of(job: Job, concept: Concept, code: str | Path | None = None) -> list[Shot]:
     """The shots, with Claude's 3D code: the one given, or the one of the approved preview."""
     plan = job.results["shot_list"]
+    if not fits(plan, concept.kit):
+        raise RenderError(
+            "The 3D kit changed after these shots were planned. Run the Shot list step again: your"
+            " script and voice are kept"
+        )
     code = code or (job.results.get("preview", {}).get("scene") or {}).get("code")
-    scene = {"plan": plan, "kit": str(concept.folder / "kit"), "style": concept.style}
+    scene = {"plan": plan, "kit": str(concept.kit.folder), "style": concept.style}
     scene["code"] = str(code) if code else None
     return [Shot(shot["name"], shot["seconds"], scene) for shot in plan["shots"]]
+
+
+def fits(plan: Mapping[str, Any], kit: Kit) -> bool:
+    """Whether the kit still has every part of a shot list, which may be older than the kit."""
+    models = {member["id"]: kit.models.get(member["model"]) for member in plan["cast"]}
+    return all(models.values()) and all(
+        shot["light"] in kit.lights
+        and shot["place"] in kit.places
+        and all(
+            member["spot"] in kit.places[shot["place"]].spots
+            and member["action"] in models[member["id"]].actions
+            for member in shot["cast"]
+        )
+        for shot in plan["shots"]
+    )
 
 
 def count_pictures(folder: Path) -> int:

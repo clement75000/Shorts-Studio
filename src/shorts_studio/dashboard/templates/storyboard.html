@@ -25,7 +25,7 @@
     {% for change in board.changes(shot.name) %}{{ show_change(change, address, board) }}{% endfor %}
     <p class="spoken">“{{ shot.said }}”</p>
     <p>{{ shot.what }}</p>
-    <p class="when">{{ plain(shot.place) }}, {{ plain(shot.light) }}. {{ shot.camera.framing|capitalize }} on {{ plain(shot.camera.target) }}, {{ shot.camera.height }} height, {{ plain(shot.camera.move) }}.</p>
+    <p class="when">{{ plain(shot.set or shot.place) }}, {{ plain(shot.light) }}. {{ shot.camera.framing|capitalize }} on {{ plain(shot.camera.target) }}, {{ shot.camera.height }} height, {{ plain(shot.camera.move) }}.</p>
     {% if shot.why %}<p class="when">Why: {{ shot.why }}</p>{% endif %}
     {% if wishes %}
     <details id="ask-{{ shot.name }}">
@@ -40,7 +40,7 @@
 {% macro show_missing(board) %}
 {% set plan = board.plan %}
 {% if plan.missing %}
-{% if board.result.scene %}<p><strong>Not finished in these pictures.</strong> Claude built simple versions of what the 3D kit does not have. It finishes this next:</p>
+{% if board.result.scene %}<p><strong>Not finished in these pictures.</strong> Claude built simple versions of the places, clothes and things. It finishes them next, with:</p>
 {% else %}<p><strong>Not in these pictures yet.</strong> Claude builds this next:</p>{% endif %}
 <ul>{% for thing in plan.missing %}<li>{{ thing }}</li>{% endfor %}</ul>
 {% endif %}

@@ -1,7 +1,7 @@
 """The storyboard: one quick picture of every shot, before the long 3D work.
 
-The pictures come from the app's own simple scenes. If the story needs something that the 3D kit
-does not have, Claude first builds a simple version of it. They show the places, the light and what
+The 3D kit is neutral, so Claude first builds simple versions of the places, clothes and things of
+this story. They show the places, the light and what
 the camera sees, not the finished look. The art director looks at them, Claude corrects the shots,
 and only the shots that changed are drawn again. Then the owner sees the result, with what was
 changed and why.
@@ -33,7 +33,7 @@ log = logging.getLogger(__name__)
 FILE = "pictures.json"
 LOOKS = 3  # so Claude corrects the shots twice at most
 MOST_NOTES = 6
-SHOWN = ("what", "place", "light", "camera", "cast")  # what the owner sees of a shot
+SHOWN = ("what", "set", "place", "light", "camera", "cast")  # what the owner sees of a shot
 
 PROMPT = f"""
 You are the art director of a series of short vertical videos. These are quick pictures of a plan,
@@ -326,7 +326,7 @@ def _different(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:
     return [
         two["name"]
         for one, two in zip(old["shots"], new["shots"], strict=True)
-        if any(one[name] != two[name] for name in SHOWN)
+        if any(one.get(name, "") != two.get(name, "") for name in SHOWN)
     ]
 
 

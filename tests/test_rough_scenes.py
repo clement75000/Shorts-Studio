@@ -1,8 +1,8 @@
 """Simple versions of what the kit does not have, before the storyboard. Blender is always fake."""
 
 from contextlib import closing
-from copy import deepcopy
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from starlette.testclient import TestClient
@@ -24,13 +24,8 @@ from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
 from shorts_studio.modules import Modules, Paused, PlanLimit
 from shorts_studio.preview import make_preview
+from shorts_studio.rough_scenes import is_needed
 from shorts_studio.worker import Worker
-
-STAND_IN = {"name": "guard", "instead": "A BBC engineer of 1923 in a dark wool coat"}
-
-
-def with_stand_in(plan: dict) -> dict:
-    return deepcopy(plan) | {"stand_ins": [STAND_IN]}
 
 
 class Builder(ArtDirector):
@@ -86,7 +81,7 @@ def new(tmp_path: Path):
     with closing(open_database(tmp_path / "studio.db")) as connection:
         studio = Studio(connection, tmp_path)
         studio.claude, studio.engine = Builder(), Blender()
-        studio.functions["shot_list"] = studio.note(with_stand_in(PLAN))
+        studio.functions["shot_list"] = studio.note(PLAN)
         tools = vars(studio.worker._modules) | {"claude": studio.claude, "engine": studio.engine}
         studio.worker = Worker(studio.store, studio.functions, Modules(**tools), tmp_path)
         yield studio
@@ -96,7 +91,7 @@ def test_the_pictures_show_what_claude_built(new) -> None:
     new.run()
     assert new.engine.used == ["roof = 1"] * 3
     [order] = new.claude.orders
-    assert "stand_ins" in order
+    assert '"sets" says what each place really is' in order
     assert "shot-02 --frames 12" in order
     assert "Never show wounds" in order
     assert CONCEPT.look in order
@@ -106,19 +101,19 @@ def test_the_pictures_show_what_claude_built(new) -> None:
     assert [entry["task"] for entry in entries] == ["rough", "storyboard_look"]
 
 
-@pytest.mark.parametrize("fits", [{"stand_ins": []}, {"missing": []}])
-def test_a_story_that_fits_the_kit_is_drawn_at_once(new, fits) -> None:
-    new.functions["shot_list"] = new.note(deepcopy(PLAN) | fits)
+def test_a_kit_of_its_own_that_has_everything_is_drawn_at_once(new) -> None:
+    new.functions["shot_list"] = new.note(PLAN | {"missing": []})
     new.run()
     assert new.claude.orders == []
     assert new.engine.used == [""] * 3
     assert new.last("storyboard").output["scene"] is None
 
 
-def test_an_older_shot_list_only_says_what_is_missing(new) -> None:
-    new.functions["shot_list"] = new.note(PLAN)
-    new.run()
-    assert len(new.claude.orders) == 1
+def test_a_neutral_kit_is_never_shown_alone() -> None:
+    kit = SimpleNamespace(neutral=True)
+    concept = SimpleNamespace(claude_builds=True, kit=kit)
+    job = SimpleNamespace(modules=SimpleNamespace(claude=Builder(), engine=Blender()))
+    assert is_needed(job, concept, PLAN | {"missing": []})
 
 
 def test_lessons_reach_the_one_who_builds(new) -> None:
@@ -174,7 +169,7 @@ def test_a_retry_does_not_build_again(new) -> None:
 def test_the_scenes_follow_a_corrected_plan(new) -> None:
     new.claude.versions = ["roof = 1", "roof = 22"]
     new.claude.looks = [DARK, FINE]
-    new.claude.answers = [with_stand_in(lit("shot-02", "lamps"))]
+    new.claude.answers = [lit("shot-02", "lamps")]
     new.run()
     assert "The man is lost in the light. Use lamps." in new.claude.orders[1]
     assert new.claude.found[1] == "roof = 1"
@@ -185,7 +180,7 @@ def test_the_scenes_follow_a_corrected_plan(new) -> None:
 def test_a_failed_correction_keeps_the_pictures_before(new) -> None:
     new.claude.versions = ["roof = 1", RuntimeError("No answer")]
     new.claude.looks = [DARK]
-    new.claude.answers = [with_stand_in(lit("shot-02", "lamps"))]
+    new.claude.answers = [lit("shot-02", "lamps")]
     new.run()
     board = new.last("storyboard").output
     assert "No answer" in board["problem"]
@@ -195,7 +190,7 @@ def test_a_failed_correction_keeps_the_pictures_before(new) -> None:
 
 def test_the_page_never_mixes_the_words_and_pictures_of_two_plans(new) -> None:
     app = create_app(new.folder / "studio.db", ADDRESS, {CONCEPT.id: CONCEPT}, lambda: True)
-    better = with_stand_in(lit("shot-02", "lamps"))
+    better = lit("shot-02", "lamps")
     better["shots"][1]["what"] = "The new words."
     pages = []
     stills = new.engine.stills

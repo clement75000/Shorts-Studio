@@ -7,7 +7,7 @@
 <form method="post" action="/videos" class="new-video">
   <input type="hidden" name="form_token" value="{{ form_token }}">
   <label for="theme">What should the next video be about?</label>
-  <input id="theme" name="theme" required maxlength="{{ longest_theme }}" autocomplete="off" placeholder="ancient Rome">
+  <input id="theme" name="theme" required maxlength="{{ longest_theme }}" autocomplete="off" placeholder="great inventions">
   <select id="concept" name="concept" aria-label="Concept">
     {% for concept in concepts.values() %}<option value="{{ concept.id }}">{{ concept.name }}{% if concept.universe %} (universe: {{ concept.universe.name }}){% endif %}</option>{% endfor %}
   </select>

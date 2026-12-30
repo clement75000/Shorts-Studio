@@ -24,7 +24,7 @@ from shorts_studio.voices import (
     save_settings,
 )
 
-CHECK_TEXT = "Rome is quiet tonight."
+CHECK_TEXT = "It is a quiet evening."
 
 
 def use_voice(action: str, choice: str | None = None, data: Path = DATA) -> int:

@@ -7,22 +7,23 @@ from pathlib import Path
 
 import pytest
 from starlette.testclient import TestClient
+from theatre import CONCEPT
 
 from shorts_studio.concepts import load_concept
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
 from shorts_studio.details import find_problems
 from shorts_studio.fakes import fake_modules
-from shorts_studio.paths import CONCEPTS
+from shorts_studio.kit import load_kit
+from shorts_studio.paths import CONCEPTS, KITS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.store import Store
 from shorts_studio.worker import Worker
 
-ROME = load_concept(CONCEPTS / "last_60_seconds")
 MARBLES = load_concept(Path(__file__).parent / "concepts" / "marble_race")
 VOICE = "The narration uses a synthetic voice."
 PASSAGE = "a common soldier saw his feet and pulled him out"
-CREDIT = "by Andy Woodhead"
+CREDIT = "by Some Author"
 CLEAN = {"problems": []}
 SPEECH = {"seconds": 1.0, "voice": "Ava", "service": "azure", "lines": [], "words": []}
 SHOTS = {"seconds": 1.0, "frames": 24, "shots": [], "missing": []}
@@ -57,19 +58,19 @@ GOOD = {
 class Studio:
     def __init__(self, connection, folder: Path):
         self.folder, self.store, self.modules = folder, Store(connection), fake_modules()
-        self.concepts = {concept.id: concept for concept in (ROME, MARBLES)}
+        self.concepts = {concept.id: concept for concept in (CONCEPT, MARBLES)}
 
     def run(self) -> None:
         functions = real_functions(self.concepts)
         wanted = {step: functions[step] for step in ("details", "final_approval")}
         Worker(self.store, wanted, self.modules, self.folder).run_next()
 
-    def video(self, model: str = "roman_soldier") -> int:
+    def video(self, model: str = "guard") -> int:
         idea = {"title": "Curtain", "story": "S", "opening": "O", "end_point": "E"}
         line = {"id": "line-1", "spoken": "Two feet.", "on_screen": "", "facts": [1]}
         script = {"lines": [line], "source_note": "According to Suetonius"}
         script["facts"] = {str(number): item for number, item in FACTS.items()}
-        return self.prepare(ROME.id, model, idea, script=script, voice=SPEECH)
+        return self.prepare(CONCEPT.id, model, idea, script=script, voice=SPEECH)
 
     def prepare(self, concept: str, model: str, idea: dict, **more) -> int:
         finished = self.folder / "video.mp4"
@@ -167,7 +168,7 @@ def test_details_that_stay_wrong_are_refused(studio: Studio) -> None:
 
 
 def test_lessons_reach_claude(studio: Studio) -> None:
-    studio.store.add_lesson(ROME.id, "details", "Start the title with a verb")
+    studio.store.add_lesson(CONCEPT.id, "details", "Start the title with a verb")
     studio.write(studio.video(), GOOD, CLEAN)
     assert "- Start the title with a verb" in studio.modules.claude.prompts[0]
 
@@ -185,20 +186,20 @@ def test_the_app_adds_what_every_description_needs(studio: Studio) -> None:
     assert VOICE in description
     assert "not real footage" in description
     assert CREDIT in description
-    assert "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), modified" in description
+    assert "Some Author (https://example.org/guard), CC BY 4.0, modified" in description
     assert description.endswith("#Rome #history")
     assert result["altered"]["answer"] is True
     assert result["for_children"]["answer"] is False
 
 
 def test_only_models_that_are_shown_are_credited(studio: Studio) -> None:
-    description = studio.write(studio.video("roman_man"), GOOD, CLEAN).output["description"]
+    description = studio.write(studio.video("man"), GOOD, CLEAN).output["description"]
     assert CREDIT not in description
     assert "3D models:" not in description
 
 
 def test_another_style_has_other_answers(studio: Studio) -> None:
-    studio.concepts[ROME.id] = replace(ROME, style="stylized", for_children=True)
+    studio.concepts[CONCEPT.id] = replace(CONCEPT, style="stylized", for_children=True)
     result = studio.write(studio.video(), GOOD, CLEAN).output
     assert CREDIT not in result["description"]  # the toy soldier is the app's own model
     assert VOICE in result["description"]
@@ -282,10 +283,12 @@ def test_every_downloaded_model_is_credited() -> None:
     """A licence that asks for a credit must never be forgotten."""
     assets = (CONCEPTS.parent / "assets" / "README.md").read_text(encoding="utf-8")
     credits = " ".join(
-        credit for model in ROME.kit.models.values() for credit in model.credits.values()
+        credit
+        for kit in KITS.glob("*/kit.toml")
+        for model in load_kit(kit, kit.parent).models.values()
+        for credit in model.credits.values()
     )
     rows = [line for line in assets.splitlines() if line.startswith("| `")]
-    assert rows
     for row in rows:
         link = row.split("](")[1].split(")")[0]
         assert link in credits

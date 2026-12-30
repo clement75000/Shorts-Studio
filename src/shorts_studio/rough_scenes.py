@@ -1,8 +1,8 @@
-"""Simple versions of what the 3D kit does not have, for the pictures of the storyboard.
+"""Simple versions of the real places, clothes and things of a story, for its storyboard.
 
-The planner may only use the kit, so a story about London would be drawn with Roman parts, and the
-owner would approve pictures of another story. Here Claude first builds simple stand-ins with its
-own Blender code. The 3D work of the preview goes on from them.
+The kit is neutral: it has plain people, plain blocks and empty places. Pictures of those would tell
+the owner nothing, so Claude first builds this story with its own Blender code. The 3D work of the
+preview goes on from it.
 """
 
 import hashlib
@@ -40,16 +40,18 @@ type Pictures = dict[str, Path]
 PROMPT = """
 You prepare the storyboard of a short video: one quick picture of each shot, which the owner looks
 at before the long 3D work. The app has already built every shot in Blender {version}, but only
-from its own kit. The kit does not have everything that this story needs, so it used the closest
-thing, such as an oil lamp in place of a microphone. Replace what is wrong with simple versions of
-the right things, so that the pictures show this story and no other.
+from its own neutral kit: plain people, gray blocks and empty places, which give the positions, the
+sizes, the movements and the light. Build simple versions of the real places, clothes and things, so
+that the pictures show this story and no other.
 
 {how}
 WHAT TO BUILD
 
-- First what is under "stand_ins" in `plan.json`, if it is there, then what is under "missing".
-  Remove or hide the wrong things, also the walls, floor, objects and clothes of a wrong place or
-  time. A viewer must not see any of them.
+- In `plan.json`, "sets" says what each place really is, "who" what each person or thing is, and
+  "missing" what else to build. Several shots may use the same place of the kit for different sets:
+  look at "set" of the shot.
+- Replace every gray block and empty place, and the plain clothes. A viewer must not see any of
+  them. Everything belongs to the time and the country of the story.
 - Simple but right: the true shape and size, plain materials in the right colors, clothes of the
   right time. A viewer names the place and each main thing at once, on a phone.
 - "what" of each shot says what the picture shows. Put people and things there, in the pose of
@@ -75,10 +77,9 @@ RULES
 
 
 def is_needed(job: Job, concept: Concept, plan: Mapping[str, Any]) -> bool:
-    """Whether the kit would show something else than the story, and Claude can build it."""
+    """Whether the kit alone cannot show the story, and Claude can build it."""
     can = hasattr(job.modules.claude, "work") and hasattr(job.modules.engine, "try_command")
-    # A shot list of an older version only says what is missing.
-    return concept.claude_builds and can and bool(plan.get("stand_ins", plan["missing"]))
+    return concept.claude_builds and can and (concept.kit.neutral or bool(plan["missing"]))
 
 
 def draw(
@@ -104,8 +105,8 @@ def draw(
         raise  # the step waits, then goes on with what is in the folder
     except Exception as error:
         raise SceneError(
-            "The kit does not have everything for this story, and Claude could not build it for"
-            f" the storyboard: {error or type(error).__name__}. Run this step again: Claude goes"
+            "Claude could not build the places and things of this story for the storyboard:"
+            f" {error or type(error).__name__}. Run this step again: Claude goes"
             " on from its saved work"
         ) from error
 
@@ -155,7 +156,7 @@ def _build(job: Job, concept: Concept, folder: Path, prompt: str) -> None:
             f"\nYour earlier work on this video is in `{CODE}`. Read it first, keep what is still"
             " right, and change only what the plan now needs.\n"
         )
-    say(job, "Claude is building simple versions of what the 3D kit does not have")
+    say(job, "Claude is building simple versions of the places, clothes and things of this story")
     with awake(), at_work(job, "rough", concept) as delivery:
         session(job, folder, prompt, delivery)
     broken.unlink(missing_ok=True)

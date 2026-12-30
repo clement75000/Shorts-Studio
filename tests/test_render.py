@@ -13,26 +13,24 @@ from types import SimpleNamespace
 
 import pytest
 from starlette.testclient import TestClient
+from theatre import CONCEPT
 
 from shorts_studio import render
-from shorts_studio.concepts import load_concept
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.dashboard.run import worker_thread
 from shorts_studio.database import open_database
 from shorts_studio.fakes import _plain_png, fake_modules
 from shorts_studio.modules import Modules, Paused
-from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.render import describe_progress
 from shorts_studio.store import Store
 from shorts_studio.worker import Worker
 
-CONCEPT = load_concept(CONCEPTS / "last_60_seconds")
 PICTURE = _plain_png(1080, 1920, b"\x40\x20\x10")
 SMALL = _plain_png(432, 768, b"\x40\x20\x10")
 CAMERA = {"framing": "wide", "height": "eye", "move": "still", "target": "center"}
 SHOT = {"start": 0, "seconds": 0.125, "frames": 3, "what": "A hall", "said": "", "cast": []}
-SHOT |= {"place": "palace_hall", "light": "daylight", "camera": CAMERA}
+SHOT |= {"place": "room", "light": "daylight", "camera": CAMERA}
 PLAN = {
     "seconds": 0.25,
     "frames": 6,

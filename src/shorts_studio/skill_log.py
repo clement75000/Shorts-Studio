@@ -67,7 +67,7 @@ TASKS = {
     ),
     "rough": Task(
         "storyboard",
-        "Builds simple versions of what the 3D kit does not have, if the story needs them",
+        "Builds simple versions of the places, clothes and things of the story",
         FOR_ROUGH_SCENES,
     ),
     "storyboard_look": Task(

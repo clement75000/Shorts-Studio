@@ -54,8 +54,8 @@ RESEARCH = f"""
 Your task now: list the factual claims and find sources for them.
 
 - Write 4 to {MOST_CLAIMS} claims, the most important first. Each claim is one short sentence that
-  can be true or false on its own. Never join two facts in one claim: "Caesar was killed, and
-  Antony fled, on 15 March" must be two claims, each with its own date.
+  can be true or false on its own. Never join two facts in one claim: "The king was killed, and
+  his son fled, on 15 March" must be two claims, each with its own date.
 - For each claim, search the web and give 3 or 4 pages that speak about it. They must come from
   different publishers, and not copy one another.
 - Use reliable pages: universities, museums, academic publishers, established encyclopedias, and

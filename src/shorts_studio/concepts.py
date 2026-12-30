@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from shorts_studio.kit import Kit, load_kit
-from shorts_studio.paths import UNIVERSES
+from shorts_studio.paths import KITS, UNIVERSES
 from shorts_studio.settings import ConceptError, Settings
 from shorts_studio.steps import check_steps
 from shorts_studio.universe import Universe, load_universe
@@ -121,7 +121,7 @@ def load_concept(folder: Path, universes: Path = UNIVERSES) -> Concept:
         width=size.number("width"),
         height=size.number("height"),
         scoring=_scoring(folder / "scoring.toml"),
-        kit=load_kit(folder / "kit.toml"),
+        kit=_kit(folder),
     )
     for part in (length, size, settings):
         part.refuse_unknown()
@@ -158,6 +158,13 @@ def load_concepts(folder: Path) -> tuple[dict[str, Concept], list[str]]:
             except ConceptError as error:
                 problems.append(str(error))
     return concepts, problems
+
+
+def _kit(folder: Path) -> Kit:
+    """The concept's own kit if it has one, as for a game with marbles, or else the neutral one."""
+    if (folder / "kit.toml").is_file():
+        return load_kit(folder / "kit.toml", folder / "kit")
+    return load_kit(KITS / "neutral" / "kit.toml", KITS / "neutral")
 
 
 def _steps(settings: Settings) -> tuple[str, ...]:
