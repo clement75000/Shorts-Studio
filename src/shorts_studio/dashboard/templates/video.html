@@ -93,6 +93,7 @@
     </form>
     {% endif %}
   </div>
+  {% if current.name in ("idea", "script") %}<p>If you refuse, Claude tries again at once from your note.</p>{% endif %}
   {% if not confirms %}<p class="when">Your notes also become <a href="/lessons">lessons</a> for later videos.</p>{% endif %}
 </section>
 {% elif current.look == "not_built" %}
@@ -123,6 +124,7 @@
   <h2>{{ current.label }}: {{ current.state|lower }}</h2>
   {% if progress %}<p>{{ progress }}.</p>{% endif %}
   {% if current.name == "render" and current.look == "running" %}<p>This can take hours. Leave the app and the computer on; the app keeps Windows awake. You can stop it with Ctrl+C at any time: it goes on where it stopped at the next start.</p>{% endif %}
+  {% if current.look == "queued" and current.refusal %}<p>You asked for: {{ current.refusal }}</p>{% endif %}
   {% if current.look == "queued" and current.attempts and current.attempts[0].error %}<p>Last try: {{ current.attempts[0].error }}</p>{% endif %}
 </section>
 {% endif %}
