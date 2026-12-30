@@ -1,6 +1,7 @@
 """The pages and buttons of the dashboard."""
 
 import json
+import textwrap
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
@@ -26,6 +27,7 @@ from shorts_studio.store import Attempt, NotAllowed, Project, StepStatus, Store
 
 HERE = Path(__file__).parent
 LONGEST_THEME = 200
+LONGEST_TITLE = 60  # until a story is chosen; the page shows the whole theme below it
 LONGEST_RESULT = 5000  # characters shown on the page
 
 LABELS = {
@@ -63,7 +65,8 @@ SKILL_STATES = {
     "stopped": "Stopped",
     "none": "No record",
 }
-# These steps only show the work of an earlier one, so that one is done again after a refusal.
+# A refused result is made again at once. These steps only show the work of an earlier one, so that
+# one is done again.
 REMADE_BY = {"preview": "shot_list", "final_approval": "details"}
 LESSON_GROUPS = {
     "idea": "Story ideas",
@@ -383,8 +386,7 @@ def create_app(
             raise NotAllowed("Say what should change, so the next try can be better")
         with open_store() as store:
             store.reject(video, step, attempt, note.strip())
-            if step in REMADE_BY:
-                store.retry(video, REMADE_BY[step])
+            store.retry(video, REMADE_BY.get(step, step))
         return to_video(video)
 
     @app.post("/videos/{video}/fact_check/confirm")
@@ -411,8 +413,11 @@ def create_app(
             raise NotAllowed("This concept does not exist")
         if not theme or len(theme) > LONGEST_THEME:
             raise NotAllowed(f"Type a theme of 1 to {LONGEST_THEME} characters")
+        title = textwrap.shorten(theme, LONGEST_TITLE, placeholder="…")
+        if title == "…":  # one very long word
+            title = f"{theme[: LONGEST_TITLE - 1]}…"
         with open_store() as store:
-            video = store.create_project(concept, theme, concepts[concept].steps, theme=theme)
+            video = store.create_project(concept, title, concepts[concept].steps, theme=theme)
         return to_video(video)
 
     @app.get("/lessons")

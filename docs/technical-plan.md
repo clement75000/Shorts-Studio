@@ -81,7 +81,7 @@ The voice comes before the shot list because the narration decides how long each
 
 - A step is `waiting`, `running`, `needs_approval`, `done`, `failed` or, for publishing only, `unknown`.
 - Each try is a new **attempt** with its input, output, error and timing. Old attempts are kept.
-- `waiting` means that the worker will run the step as soon as the earlier ones are finished. A step that failed, or whose result the owner refused, stays `failed` until the owner asks for a retry.
+- `waiting` means that the worker will run the step as soon as the earlier ones are finished. A step that failed stays `failed` until the owner asks for a retry. When the owner refuses a result in the dashboard, that retry is part of the refusal: the step that makes the result runs again at once with their note.
 - Retrying a step marks the later steps as out of date. They are not deleted, and the worker runs them again in order, stopping at each approval.
 - A worker runs one job at a time, and a lock stops a second copy of the app from working on the same videos, so there is never more than one job on the graphics card.
 - If the app stops mid-step, that attempt becomes `failed` at the next start and can be retried. There are two exceptions: the preview, the full render and the edit go on by themselves, and publishing becomes `unknown`.

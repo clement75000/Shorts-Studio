@@ -150,6 +150,24 @@ def test_theme_starts_a_video(store, browser) -> None:
 
 
 @pytest.mark.parametrize(
+    ("theme", "title"),
+    [
+        (
+            "Ancient Rome: a very short video of 15 to 18 seconds, 3 or 4 shots",
+            "Ancient Rome: a very short video of 15 to 18 seconds, 3 or…",
+        ),
+        ("x" * 200, "x" * 59 + "…"),
+    ],
+)
+def test_a_long_theme_gets_a_short_title(store, browser, theme, title) -> None:
+    page = click(browser, "/videos", concept="last_60_seconds", theme=theme).text
+    [project] = store.projects()
+    assert (project.title, project.theme) == (title, theme)
+    assert f"<h1>{title}</h1>" in page
+    assert f"Theme: {theme}." in page  # nothing is lost
+
+
+@pytest.mark.parametrize(
     ("concept", "theme"),
     [("last_60_seconds", " "), ("last_60_seconds", "x" * 201), ("nothing", "Rome")],
 )
@@ -198,16 +216,22 @@ def test_whole_video_can_be_approved_and_published(store, worker, browser) -> No
     assert "This video is finished" in browser.get(f"/videos/{video}").text
 
 
-def test_refusal_needs_a_reason_and_waits_for_a_retry(store, worker, browser) -> None:
+@pytest.mark.parametrize("step", ["idea", "script"])
+def test_a_refusal_needs_a_reason_and_starts_again_at_once(store, worker, browser, step) -> None:
     video = add_demo_video(store)
     run_until_needed(worker)
     attempt = store.attempt_to_approve(video, "idea").id
-    path = f"/videos/{video}/idea"
+    if step == "script":
+        store.approve(video, "idea", attempt, choice=0)
+        run_until_needed(worker)
+        attempt = store.attempt_to_approve(video, step).id
+    path = f"/videos/{video}/{step}"
     assert click(browser, f"{path}/refuse", attempt=attempt, note=" ").status_code == 409
     page = click(browser, f"{path}/refuse", attempt=attempt, note="Shorter <please>").text
-    assert "Idea: refused" in page
-    assert "Shorter &lt;please&gt;" in page
-    assert "next in line" in click(browser, f"{path}/retry").text
+    assert f"{step.capitalize()}: next in line" in page
+    assert "You asked for: Shorter &lt;please&gt;" in page
+    run_until_needed(worker)
+    assert store.attempt_to_approve(video, step).number == 2
 
 
 def test_old_page_cannot_approve_a_newer_result(store, worker, browser) -> None:
