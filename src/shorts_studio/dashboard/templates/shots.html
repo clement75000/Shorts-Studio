@@ -1,6 +1,7 @@
 {% macro plain(name) %}{{ name|replace("_", " ") }}{% endmacro %}
 {% macro show_shots(plan) %}
 <p>{{ plan.shots|length }} shot{{ "s" if plan.shots|length != 1 }}, {{ "%.1f"|format(plan.seconds) }} seconds, {{ plan.frames }} pictures to render.</p>
+{% if plan.setting %}<p>{{ plan.setting|where_and_when }}</p>{% endif %}
 {% if plan.sets %}
 <p><strong>The places of this story:</strong></p>
 <ul>{% for item in plan.sets %}<li>{{ plain(item.id)|capitalize }}: {{ item.what }}</li>{% endfor %}</ul>

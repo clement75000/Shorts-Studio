@@ -39,7 +39,9 @@ FOR_THE_ARTIST = (
 )
 # For the simple scenes of the storyboard, which must be quick.
 FOR_ROUGH_SCENES = ("blender-core", "blender-camera-framing")
-BY_THE_ARTIST = ("rough", "build", "look")  # only if Claude builds the scenes of the concept
+FOR_PARTS = ("blender-core", "blender-asset-qa")
+# Only if Claude builds the scenes of the concept.
+BY_THE_ARTIST = ("rough", "build", "look", "parts")
 
 
 @dataclass(frozen=True)
@@ -85,6 +87,12 @@ TASKS = {
     ),
     "look": Task("preview", "Looks at the pictures and asks for fixes", (DIRECTOR, MOTION)),
     "details": Task("details", "Writes the title and the description", (STORY,), universe=False),
+    "parts": Task(
+        "final_approval",
+        "Keeps 3D parts for later videos of the same country and time",
+        FOR_PARTS,
+        universe=False,
+    ),
 }
 
 

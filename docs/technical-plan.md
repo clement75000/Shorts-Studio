@@ -189,6 +189,15 @@ Each part is added by the pull request that first uses it: the prompts with the 
 - Claude builds these before the storyboard (`rough_scenes.py`), then finishes them for the preview.
 - A shot list that was planned with an older kit is not drawn: the app asks to run the Shot list step again.
 
+**Parts of earlier videos** (owner's decision, 30 December 2026). The neutral kit alone would make Claude build London in 1923 again for each story. So the universe keeps good parts, in `universes/<id>/parts/<part>`: the code, a picture and a label.
+
+- The label has a country, a town (empty if the part was common in the whole country) and the first and last year, at most 100 years apart. The shot list gives the same for the story, as its `setting`. `parts.py` compares the two, not Claude. A part that does not match is never named in a prompt, so the Roman mistake cannot come back.
+- Before the final approval, `part_work.py` lets Claude take at most six parts out of the finished code, with the same permissions as the 3D work. The country and the town come from the shot list, never from Claude. Blender builds each part alone and makes a picture; what does not work after two repairs is left out.
+- The owner sees the pictures with the finished video. Approving the video saves the parts; one that exists is never replaced. If this work fails, the video goes on without it and the page says why.
+- Claude copies the code of a matching part into its own `scene.py`, for the storyboard and for the preview. So an old video never changes when a part does.
+- To forget a part, delete its folder. A concept without a universe keeps none.
+- **Not measured yet:** how good the parts are, and how much of the Claude plan this uses.
+
 **The kit** is mostly code, not Blender files: places and things are built from simple shapes when a shot is rendered, so they stay small and can be reviewed in a pull request. `moves.py` holds the movements as plain numbers and is tested without Blender. `src/shorts_studio/blender/shapes.py` has the modelling tools that all kits share, and `stage.py` builds one shot: it places the cast, then tries camera positions from the front to the back and keeps the best view that nothing hides. Someone who is hidden from the front turns a little toward the camera. Movements carry on from shot to shot: who knelt stays down.
 
 **Claude's 3D work** (owner's decision, 29 December 2026: Claude runs Blender with no restriction). If a concept says `claude_builds = true`, Claude improves the scenes before the preview:

@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import art_direction, motion, universe
+from shorts_studio import art_direction, motion, parts, universe
 from shorts_studio.concepts import Concept
 from shorts_studio.lessons import for_prompt
 from shorts_studio.modules import Paused, PlanLimit, Shot
@@ -166,9 +166,9 @@ def work_on_scenes(job: Job, concept: Concept) -> SceneWork | None:
     try:
         prompt = _prompt(job, concept, folder)
         # The same question about the same 3D parts is not asked twice.
-        parts = [engine.frames_folder(shot, 100).name for shot in shots_of(job, concept)]
+        drawn = [engine.frames_folder(shot, 100).name for shot in shots_of(job, concept)]
         key = hashlib.sha256(
-            "\n".join([prompt, plan, *parts, *_judged_with(job), *rough]).encode()
+            "\n".join([prompt, plan, *drawn, *_judged_with(job), *rough]).encode()
         ).hexdigest()[:20]
         done = folder / "finished" / key
         used_again = done.with_suffix(".json").is_file()
@@ -377,15 +377,21 @@ class _DoesNotRun(Exception):
 
 
 def session(job: Job, folder: Path, question: str, delivery: Delivery) -> str:
+    answer = ask_artist(job, folder, question, ANSWER, delivery)
+    summary = " ".join(str(answer["summary"]).split())
+    delivery.says(summary)
+    return summary
+
+
+def ask_artist(job: Job, folder: Path, question: str, schema: dict[str, Any], delivery) -> Any:
+    """One session of Claude in a folder, which notes the skills that it opens."""
+
     def note(text: str) -> None:
         for skill in re.findall(r"skills[\\/]+([\w-]+)[\\/]", text):
             if skill.startswith("blender-") or skill == motion.SKILL.name:
                 delivery.opens(skill)
 
-    answer = job.modules.claude.work(folder, question, ANSWER, note)
-    summary = " ".join(str(answer["summary"]).split())
-    delivery.says(summary)
-    return summary
+    return job.modules.claude.work(folder, question, schema, note)
 
 
 def _check(job: Job, concept: Concept, folder: Path) -> list[str]:
@@ -416,7 +422,7 @@ def say(job: Job, text: str) -> None:
 def _prompt(job: Job, concept: Concept, folder: Path) -> str:
     command = write_helper(job, concept, folder)
     facts = job.results.get("script", {}).get("facts", {}).values()
-    parts = [
+    asks = [
         PROMPT.format(
             code=CODE,
             version=job.modules.engine.version,
@@ -431,19 +437,20 @@ def _prompt(job: Job, concept: Concept, folder: Path) -> str:
         *show_skills(FOR_THE_ARTIST),
         for_prompt(job.lessons),
     ]
+    asks.append(parts.for_prompt(job, concept, CODE))
     if (folder / ROUGH).is_file():
-        parts.append(
+        asks.append(
             f"`{ROUGH}` made the pictures of the storyboard, which the owner approved. It has"
             " simple versions of what the kit does not have. Keep what those pictures show, and"
             " turn each simple version into a finished one. Never bring back the parts of the kit"
             " that it replaced.\n"
         )
     if job.feedback:
-        parts.append(
+        asks.append(
             "The owner refused the last preview. Your earlier work is still in the folder. Change"
             f" what they ask for, if it concerns the 3D scenes:\n{job.feedback}\n"
         )
-    return "\n".join(parts)
+    return "\n".join(asks)
 
 
 def write_helper(job: Job, concept: Concept, folder: Path) -> list[str]:

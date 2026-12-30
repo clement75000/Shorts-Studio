@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
-from shorts_studio import chat, skill_log
+from shorts_studio import chat, parts, skill_log
 from shorts_studio.azure_voice import AzureVoice
 from shorts_studio.concepts import Concept
 from shorts_studio.dashboard.security import OnlyFromDashboard
@@ -85,6 +85,7 @@ LESSON_GROUPS = {
 }
 FOR_THE_OWNER = ("needs_approval", "failed", "refused", "unknown")
 STEPS_WITH_PICTURES = ("storyboard", "preview", "render")
+SHOWS_PROGRESS = (*STEPS_WITH_PICTURES, "final_approval")
 
 
 @dataclass(frozen=True)
@@ -194,9 +195,9 @@ def _groups(views: Sequence[VideoView]) -> list[tuple[str, list[VideoView]]]:
 
 
 def _progress(data: Path, view: VideoView) -> str:
-    """How far the step that runs now has come, when it makes pictures."""
+    """How far the step that runs now has come, when it can take long."""
     step = view.current
-    if not step or step.name not in ("storyboard", "preview", "render") or step.look != "running":
+    if not step or step.name not in SHOWS_PROGRESS or step.look != "running":
         return ""
     number = step.attempts[0].number
     return describe_progress(data / "videos" / str(view.project.id) / step.name / str(number))
@@ -338,6 +339,7 @@ def create_app(
         "pretty": _pretty,
         "local_time": _local_time,
         "shot_name": _shot_name,
+        "where_and_when": parts.where_and_when,
     }
     pages.env.globals |= {
         "demo": demo,
@@ -496,6 +498,30 @@ def create_app(
             raise LookupError("There is no such picture")
         return FileResponse(path, media_type="image/png")
 
+    @app.get("/videos/{video}/final_approval/{number}/part/{name}")
+    def part(video: int, number: int, name: str) -> Response:
+        """The picture of a 3D part. The address names the part, and the app knows the file."""
+        with open_store() as store:
+            attempts = store.attempts(video, "final_approval")
+        output = attempts[number - 1].output if 1 <= number <= len(attempts) else None
+        kept = ((output or {}).get("kept") or {}).get("parts", [])
+        folder = next((Path(item["folder"]) for item in kept if item["id"] == name), None)
+        if folder is None or not (folder / parts.PICTURE).is_file():
+            raise LookupError("There is no such picture")
+        return FileResponse(folder / parts.PICTURE, media_type="image/png")
+
+    def _keep_parts(store: Store, video: int, attempt: int) -> None:
+        """Saves the 3D parts that the owner is approving with the video."""
+        shown = store.attempt_to_approve(video, "final_approval")
+        waits = store.step(video, "final_approval").state == "needs_approval"
+        if shown is None or shown.id != attempt or not waits:
+            return  # an old page, which the store refuses
+        try:
+            concept = concepts.get(store.project(video).concept)
+            parts.install((shown.output or {}).get("kept"), concept)
+        except OSError as error:
+            raise NotAllowed(f"The 3D parts could not be saved, so try again: {error}") from error
+
     @app.post("/videos/{video}/storyboard/ask")
     def ask_for_changes(video: int, form: Annotated[dict[str, str], Depends(_form)]) -> Response:
         """The owner says in words what should change, and Claude plans the shots again."""
@@ -544,6 +570,8 @@ def create_app(
             title = None
             if step == "idea":
                 title = _chosen_title(store.attempt_to_approve(video, step), choice)
+            if step == "final_approval":
+                _keep_parts(store, video, attempt)
             store.approve(video, step, attempt, note.strip(), choice=choice, new_title=title)
         return to_video(video)
 

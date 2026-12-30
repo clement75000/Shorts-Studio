@@ -13,7 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import universe
+from shorts_studio import parts, universe
 from shorts_studio.concepts import Concept
 from shorts_studio.lessons import for_prompt
 from shorts_studio.modules import Paused, PlanLimit
@@ -115,8 +115,8 @@ def _draw(job, concept, folder: Path, asked, make) -> tuple[Pictures, Path]:
     text = json.dumps(job.results["shot_list"], ensure_ascii=False, indent=1)
     prompt = _prompt(job, concept, folder, asked)
     # The same question about the same 3D parts is not asked twice.
-    parts = [job.modules.engine.frames_folder(shot, 100).name for shot in shots_of(job, concept)]
-    key = hashlib.sha256("\n".join([prompt, text, *parts]).encode()).hexdigest()[:20]
+    drawn = [job.modules.engine.frames_folder(shot, 100).name for shot in shots_of(job, concept)]
+    key = hashlib.sha256("\n".join([prompt, text, *drawn]).encode()).hexdigest()[:20]
     done = folder / "finished" / f"{key}.py"
     kept = job.folder / f"rough-{key}.py"  # each attempt has its own copy
     code = folder / CODE
@@ -169,7 +169,7 @@ def _prompt(job: Job, concept: Concept, folder: Path, asked: Sequence[str]) -> s
         f"  {shot['name']} --frames {(shot['frames'] + 1) // 2}"
         for shot in job.results["shot_list"]["shots"]
     ]
-    parts = [
+    asks = [
         PROMPT.format(
             version=job.modules.engine.version,
             how=how_to_work(job, concept, command),
@@ -183,13 +183,14 @@ def _prompt(job: Job, concept: Concept, folder: Path, asked: Sequence[str]) -> s
         "",
         *show_skills(FOR_ROUGH_SCENES),
         for_prompt(job.lessons),
+        parts.for_prompt(job, concept, CODE),
     ]
     if asked:
-        parts += [
+        asks += [
             "The art director looked at the last pictures, and the plan was corrected. Make sure"
             " that the new pictures solve this:",
             *(f"- {note}" for note in asked),
         ]
     if job.feedback:
-        parts.append(f"The owner refused the last pictures, and this wins:\n{job.feedback}")
-    return "\n".join(parts)
+        asks.append(f"The owner refused the last pictures, and this wins:\n{job.feedback}")
+    return "\n".join(asks)
