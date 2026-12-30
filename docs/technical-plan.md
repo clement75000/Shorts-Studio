@@ -262,7 +262,7 @@ When a concept loads, the app checks its settings and names the file and the mis
 - Steps run in the order of section 3. A concept can leave steps out, not reorder them.
 - `idea`, `shot_list`, `preview`, `render`, `edit`, `details`, `final_approval` and `publish` are always required, so no concept can skip an approval of the video.
 - `voice` needs `script`.
-- Without `fact_check`, no script line and no publishing detail may state a fact about the real world.
+- Without `fact_check`, no script line and no publishing detail may state a fact about the real world. The stories are then invented: `Concept.real_events` is false, Claude writes and reviews with other rules, and no line can point to a proof.
 
 ### Universes
 
@@ -281,9 +281,19 @@ A **universe** is a world with its own rules: shapes, light, movement, sound and
 - Not tested yet: how good the proposals of the real Claude are.
 - Not built yet: what a video adds to its world does not go back into the universe by itself.
 
+### The second concept: Tiny Stories
+
+Added on 30 December 2026, at the owner's request, to test the whole pipeline with a very short video. It comes earlier than phase 5, without a market study.
+
+- A small cartoon creature has one problem and a surprising end, in 8 to 10 seconds. The stories are invented, so there is no fact check, no source note and no countdown.
+- Its kit is in the `stylized` look only: one creature with ten actions, a flower, a little cloud, a star, and one garden with three lights. Everything is made with code, so nothing is downloaded.
+- `claude_builds` is off, to keep the test short: the videos use the scenes of the kit as they are. With `claude_builds = true`, Claude improves them before the preview, which can take hours.
+- It needed one change to the pipeline: the script step always asked for checked facts. Nothing in this change is about Tiny Stories.
+- Not tested yet: a whole video with the real Claude.
+
 ### Check on paper: a physics marble race
 
-This is a test of the design, not the chosen second concept.
+This is a test of the design, not a real concept.
 
 ```toml
 steps = ["market_study", "idea", "shot_list", "preview", "render", "edit",
@@ -298,7 +308,7 @@ steps = ["market_study", "idea", "shot_list", "preview", "render", "edit",
 | Is there on-screen text? | Yes, such as marble names, from the concept's template and the text file |
 | Does the pipeline need special code? | No. The race lives in the concept's kit |
 
-The automated tests send this race through the pipeline, from `tests/concepts/marble_race`. Adding the real second concept in phase 5 without editing the pipeline is the final test.
+The automated tests send this race through the pipeline, from `tests/concepts/marble_race`. The first concept without facts, Tiny Stories, still needed one change to the script step.
 
 Starting scoring criteria for Last 60 Seconds: clear countdown, strong first two seconds, quality of sources, can be built from the kit, distance from existing videos, can be told without showing violence.
 

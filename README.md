@@ -4,7 +4,7 @@ An app that manages 3D YouTube Shorts from idea to publication:
 
 market study → universe (once per concept) → idea → fact check → script → voice → shot list → storyboard → preview → 3D render → edit → publishing details → approval → publish → analytics
 
-The first concept is **Last 60 Seconds**: the final minute before a famous historical event, starting with ancient Rome.
+The first concept is **Last 60 Seconds**: the final minute before a famous historical event, starting with ancient Rome. The second one is **Tiny Stories**: invented cartoon stories of 8 to 10 seconds.
 
 ## Status
 

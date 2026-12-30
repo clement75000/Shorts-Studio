@@ -48,7 +48,7 @@ def judge(job: Job, concept: Concept, plan: Mapping[str, Any], brief: str) -> li
     parts = [
         PROMPT,
         art_direction.SKILL.page(art_direction.SCORECARD),
-        storytelling.for_shots(),
+        storytelling.for_shots(concept.real_events),
         motion.for_shots(),
         concept.style_guide,
         concept.world(universe.PICTURES),

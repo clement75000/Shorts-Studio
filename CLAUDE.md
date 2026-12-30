@@ -4,6 +4,8 @@ App that manages 3D YouTube Shorts end to end: market study → universe (once p
 
 First concept: **Last 60 Seconds**, the final minute before a famous historical event. It starts with ancient Rome and a Pompeii episode. Videos are 15 to 35 seconds, 9:16, with realistic, cinematic 3D people, in English first. The look is a setting of each concept.
 
+Second concept: **Tiny Stories**, invented cartoon stories of 8 to 10 seconds. It has no fact check, so nothing in it may state a fact about the real world.
+
 Read `docs/technical-plan.md` before designing or building anything. It holds the design, the build order and the open questions. If a change departs from it, update it in the same pull request.
 
 ## Status

@@ -20,12 +20,22 @@ TEXTS = {
     "end_point": "The precise moment at which the countdown reaches zero",
     "caution": "What is uncertain, disputed or legend, and must be checked. Say so if unsure",
 }
+# For invented stories, which have no fact to check and may have no countdown.
+STORY_TEXTS = TEXTS | {
+    "end_point": "The precise last moment of the video, as the viewer sees it",
+    "caution": "What could be hard to understand without explanation, or hard to build in 3D",
+}
+NEVER_INVENT = """\
+- Never invent facts, quotes, names or dates. If you are not sure, say so under "caution"."""
+INVENTED = """\
+- Every story is invented. Use no real person, brand or event, and no character that already
+  exists somewhere else."""
 # The same for every concept, whatever its own prompt says.
 RULES = f"""
 Rules:
 
 - Suggest exactly {IDEAS} ideas, each with a distinct story.
-- Never invent facts, quotes, names or dates. If you are not sure, say so under "caution".
+{{truth}}
 - Do not suggest an idea that is close to one from the lists below.
 - Mark each idea from 0 to {HIGHEST_MARK} on every question, with a short reason. Be strict and use
   the whole scale: these marks help the owner choose.
@@ -44,7 +54,7 @@ def use_theme(job: Job) -> Any:
 
 def find_stories(job: Job, concept: Concept) -> Any:
     with at_work(job, "ideas", concept) as delivery:
-        answer = job.modules.claude.ask(build_prompt(job, concept), schema(concept.scoring))
+        answer = job.modules.claude.ask(build_prompt(job, concept), schema(concept))
         ideas = score(answer, concept.scoring)
         best = ideas[0]
         delivery.says(f"{len(ideas)} ideas. The best: “{best['title']}”, {best['score']} of 100")
@@ -56,9 +66,9 @@ def build_prompt(job: Job, concept: Concept) -> str:
         concept.prompt(
             "idea", theme=job.project.theme, shortest=concept.shortest, longest=concept.longest
         ),
-        RULES,
+        RULES.format(truth=NEVER_INVENT if concept.real_events else INVENTED),
         concept.world(universe.WRITING),
-        storytelling.for_ideas(),
+        storytelling.for_ideas(concept.real_events),
         "Questions to mark:\n" + _list(f"{c.name}: {c.question}" for c in concept.scoring),
     ]
     if job.other_titles:
@@ -72,15 +82,16 @@ def build_prompt(job: Job, concept: Concept) -> str:
     return "\n".join(parts)
 
 
-def schema(scoring: Sequence[Criterion]) -> dict[str, Any]:
+def schema(concept: Concept) -> dict[str, Any]:
     mark = fields(
         {
             "mark": {"type": "integer", "minimum": 0, "maximum": HIGHEST_MARK},
             "reason": {"type": "string"},
         }
     )
-    texts = {name: {"type": "string", "description": text} for name, text in TEXTS.items()}
-    marks = {"marks": fields({criterion.name: mark for criterion in scoring})}
+    wanted = TEXTS if concept.real_events else STORY_TEXTS
+    texts = {name: {"type": "string", "description": text} for name, text in wanted.items()}
+    marks = {"marks": fields({criterion.name: mark for criterion in concept.scoring})}
     return fields({"ideas": list_of(fields(texts | marks))})
 
 

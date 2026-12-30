@@ -94,7 +94,7 @@ def _propose(job: Job, concept: Concept) -> dict[str, Any]:
     for draft in range(1, DRAFTS + 1):
         answer = job.modules.claude.ask(prompt, _schema())
         folder = job.folder / f"draft-{draft}" / universe_id(concept.id)
-        problems = _write(folder, answer, real_events="fact_check" in concept.steps)
+        problems = _write(folder, answer, real_events=concept.real_events)
         advice: list[str] = []
         if not problems:
             problems, advice = universe_tool.check(folder)
@@ -185,7 +185,7 @@ def install(output: Mapping[str, Any], concept: Concept, universes: Path) -> Non
 
 
 def _prompt(job: Job, concept: Concept) -> str:
-    real_events = "fact_check" in concept.steps
+    real_events = concept.real_events
     kit = concept.kit
     parts = [
         PROMPT,

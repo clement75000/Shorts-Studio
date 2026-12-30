@@ -1,0 +1,60 @@
+# What the shots of "Tiny Stories" can show. Claude chooses only from this list.
+#
+# Everything here is built in the `kit` folder, and a test checks it. Add both together.
+
+[lights]
+morning = "A bright, fresh morning with a blue sky"
+sunset = "Low warm sun, long shadows, a peach-colored sky"
+night = "A blue night with a big moon and stars. Things that glow stand out"
+
+[places.garden]
+description = "A soft green garden with grass, pebbles and giant mushrooms, and round hills behind"
+[places.garden.spots]
+center = "The middle of the garden"
+near_left = "Half a step to the left of the middle"
+near_right = "Half a step to the right of the middle"
+far_left = "The left side, about two steps from the middle"
+far_right = "The right side, about two steps from the middle"
+back = "Behind the middle, closer to the hills"
+over_center = "In the air, just above the middle"
+over_near_left = "In the air, just above near_left"
+over_near_right = "In the air, just above near_right"
+over_far_left = "In the air, just above far_left"
+over_far_right = "In the air, just above far_right"
+
+[models.sprout]
+description = "A small round creature with big dark eyes, short arms and legs, and a leaf on its head"
+person = true
+[models.sprout.actions]
+stand = "Stands, breathes, blinks and looks curious"
+walk = "Waddles from one spot to another"
+look_up = "Looks up in wonder, and leans back"
+jump = "Jumps for joy again and again, arms in the air"
+surprised = "Jumps back a little, with round eyes and an open mouth"
+sad = "Lets its head, its leaf and its arms hang, and sighs"
+laugh = "Laughs with closed eyes, and its whole body shakes gently"
+wave = "Waves one hand and smiles"
+reach = "Stretches both arms forward and up, on tiptoe"
+sleep = "Sleeps on its feet, breathing slowly, its head nodding"
+
+[models.flower]
+description = "A flower almost as tall as the creature, with a thick stem and two leaves"
+[models.flower.actions]
+closed = "A closed bud that sways a little"
+bloom = "Opens its petals wide"
+open = "Stays open, and sways a little"
+droop = "Hangs its head, thirsty"
+
+[models.little_cloud]
+description = "A small puffy cloud with a sleepy face that floats above the creature's head, at the \"over\" spots"
+[models.little_cloud.actions]
+float = "Floats up and down"
+drift = "Floats from one spot to another"
+rain = "Rains big round drops on what is below it"
+
+[models.star]
+description = "A small fallen star with rounded points that glows warmly"
+[models.star.actions]
+lie = "Lies on the grass, and its light pulses softly"
+hover = "Floats in the air at the height of the creature's face, and turns"
+fly_up = "Rises into the sky and out of the picture"

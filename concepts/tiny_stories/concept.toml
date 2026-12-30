@@ -1,0 +1,32 @@
+# Tiny Stories: a small cartoon creature, one problem, one funny or tender ending.
+
+name = "Tiny Stories"
+summary = "Very short invented stories about a small cartoon creature with one problem and a surprising end."
+look = "Bright cartoon 3D: soft round clay-like shapes, big eyes, clear colors, warm light, simple backgrounds."
+style = "stylized" # the kit has no realistic look
+
+# Without "fact_check", every story is invented and states nothing about the real world.
+steps = [
+  "market_study",
+  "universe", # only in the first video, until the owner approves one
+  "idea",
+  "script",
+  "voice",
+  "shot_list",
+  "storyboard",
+  "preview",
+  "render",
+  "edit",
+  "details",
+  "final_approval",
+  "publish",
+  "analytics",
+]
+
+[length] # seconds
+shortest = 8
+longest = 10
+
+[format] # pixels
+width = 1080
+height = 1920
