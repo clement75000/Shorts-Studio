@@ -365,11 +365,15 @@ class Store:
         return [Lesson(**(dict(row) | {"by_director": bool(row["by_director"])})) for row in rows]
 
     def notes_to_learn(self) -> list[Note]:
-        """The owner's notes that did not become lessons yet, oldest first."""
+        """The owner's notes that did not become lessons yet, oldest first.
+
+        A note on the universe is about the style of the whole series. It changes the universe, and
+        would contradict it later as a lesson.
+        """
         rows = self._db.execute(
             "SELECT a.id AS approval_id, a.project_id, p.concept, p.title, a.step, a.approved,"
             " a.note AS text FROM approvals a JOIN projects p ON p.id = a.project_id"
-            " WHERE NOT a.learned AND trim(a.note) != '' ORDER BY a.id"
+            " WHERE NOT a.learned AND trim(a.note) != '' AND a.step != 'universe' ORDER BY a.id"
         )
         return [Note(**(dict(row) | {"approved": bool(row["approved"])})) for row in rows]
 

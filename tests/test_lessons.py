@@ -27,7 +27,7 @@ class Studio:
             self.jobs.append(job)
             return {"lines": [f"{job.project.title} {job.step}"]}
 
-        functions = {"script": work, "shot_list": work, "preview": work}
+        functions = dict.fromkeys(("universe", "script", "shot_list", "preview"), work)
         self.worker = Worker(self.store, functions, self.modules, folder, learns=True)
 
     def video(self, concept: str = "rome", steps=("script",)) -> int:
@@ -94,6 +94,24 @@ def test_a_note_about_one_video_only_teaches_nothing(refused: Studio) -> None:
     refused.worker.run_next()
     assert refused.texts == []
     assert refused.store.notes_to_learn() == []
+
+
+def test_a_refused_style_teaches_nothing(studio: Studio) -> None:
+    video = studio.video(steps=("universe",))
+    studio.worker.run_next()
+    studio.refuse(video, "universe", "Use a cartoon style")
+    studio.store.retry(video, "universe")
+    studio.answer({"lessons": [{"for": "preview", "lesson": "Use a cartoon style"}]})
+    studio.worker.run_next()
+    assert studio.jobs[-1].feedback == "Use a cartoon style"  # the new proposal still gets it
+    assert studio.modules.claude.prompts == []
+    assert studio.texts == []
+
+
+def test_claude_is_told_that_a_style_is_not_a_lesson(refused: Studio) -> None:
+    refused.answer({"lessons": []})
+    refused.worker.run_next()
+    assert "The style of the series is never a lesson" in refused.modules.claude.prompts[0]
 
 
 def test_known_lessons_are_not_learned_twice(refused: Studio) -> None:
