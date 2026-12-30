@@ -96,7 +96,10 @@ class Engine(FakeEngine3D):
         seen = json.dumps([plan["light"], plan["camera"], plan["cast"]])
         return Path(re.sub(r"\W", "", seen)[-60:] + plan["light"] + plan["camera"]["framing"])
 
-    def stills(self, shot, folder: Path, frames: list[int], percent: int) -> list[Path]:
+    def stills(
+        self, shot, folder: Path, frames: list[int], percent: int, quick=False
+    ) -> list[Path]:
+        assert quick and len(frames) == 1
         if shot.name == self.broken:
             raise RuntimeError("Blender stopped")
         self.drawn.append(shot.name)

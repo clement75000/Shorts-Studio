@@ -133,7 +133,7 @@ def _draw(job: Job, concept: Concept, plan: dict[str, Any], folder: Path) -> dic
                 continue
             _say(job, f"Drawing shot {number} of {len(shots)}")
             [ready[shot.name]] = job.modules.engine.stills(
-                shot, folder / shot.name, [_middle(shot)], PREVIEW_PERCENT
+                shot, folder / shot.name, [_middle(shot)], PREVIEW_PERCENT, quick=True
             )
             note_pictures(job.folder, ready)  # the page shows each picture at once
     return {shot.name: ready[shot.name] for shot in shots}
