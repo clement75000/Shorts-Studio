@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from theatre import CONCEPT, THEATRE
 
 from shorts_studio import skill_log
 from shorts_studio.concepts import Concept, load_concept
@@ -13,12 +14,12 @@ from shorts_studio.kit import load_kit
 from shorts_studio.lessons import request
 from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
+from shorts_studio.render import fits
 from shorts_studio.settings import ConceptError
 from shorts_studio.shots import cut_frames, find_problems, words_by_line
 from shorts_studio.store import Store
 from shorts_studio.worker import Worker
 
-CONCEPT = load_concept(CONCEPTS / "last_60_seconds")
 KIT = CONCEPT.kit
 SPOKEN = [  # a real narration, with the times of its lines
     (0.1, 2.8, "Two feet are sticking out from under a palace curtain."),
@@ -49,17 +50,17 @@ def member(id: str, spot: str, action: str, faces: str = "camera", goes_to: str 
 
 def shot(line: int, word: int, framing: str, target: str, *cast: dict, **changes) -> dict:
     camera = {"framing": framing, "height": "eye", "move": "still", "target": target}
-    view = {"what": "Something.", "place": "palace_hall", "light": "daylight", "camera": camera}
+    view = {"what": "Something.", "place": "room", "light": "daylight", "camera": camera}
     return {"line": f"line-{line}", "word": word, "cast": list(cast)} | view | changes
 
 
-CURTAIN = member("curtain", "curtain_rail", "sway")
-CLAUDIUS = member("claudius", "behind_curtain", "hide", "curtain")
+CURTAIN = member("curtain", "rail", "sway")
+CLAUDIUS = member("claudius", "behind", "hide", "curtain")
 PLAN = {
     "cast": [
-        {"id": "claudius", "model": "roman_man", "who": "Claudius"},
+        {"id": "claudius", "model": "man", "who": "Claudius"},
         {"id": "curtain", "model": "curtain", "who": "The curtain"},
-        {"id": "wreath", "model": "laurel_wreath", "who": "Caligula's wreath"},
+        {"id": "wreath", "model": "wreath", "who": "Caligula's wreath"},
     ],
     "shots": [
         shot(1, 1, "detail", "claudius", CLAUDIUS, CURTAIN),
@@ -69,6 +70,7 @@ PLAN = {
         shot(4, 5, "wide", "claudius", CLAUDIUS, CURTAIN),
     ],
     "missing": [],
+    "sets": [],
 }
 
 
@@ -114,8 +116,8 @@ def set_member(**values):
 
 
 def add_neighbour(plan):
-    plan["cast"].append({"id": "guard", "model": "roman_soldier", "who": "A guard"})
-    guard = member("guard", "center", "walk", "camera", "curtain_rail")
+    plan["cast"].append({"id": "guard", "model": "guard", "who": "A guard"})
+    guard = member("guard", "center", "walk", "camera", "rail")
     plan["shots"][0]["cast"].append(guard)
 
 
@@ -143,15 +145,15 @@ def set_cast(**values):
         (set_member(action="kneel"), "which its model cannot do"),
         (set_member(spot="far"), "which this place does not have"),
         (set_member(goes_to="far"), "which this place does not have"),
-        (set_member(spot="curtain_rail"), "at the same spot"),
+        (set_member(spot="rail"), "at the same spot"),
         (
             add_neighbour,
-            "people at curtain_rail and behind_curtain, which are too",
+            "people at rail and behind, which are too",
         ),
         (set_member(faces="claudius"), 'face "claudius", which is not there'),
-        (lambda plan: plan["shots"][0]["cast"][1].update(spot="center"), "only be at curtain_rail"),
+        (lambda plan: plan["shots"][0]["cast"][1].update(spot="center"), "only be at rail"),
         (lambda plan: plan["shots"][0]["cast"].append(CURTAIN), "same member of the cast twice"),
-        (lambda plan: plan["shots"][3]["cast"].pop(), "Shot 4 is in palace_hall, so curtain must"),
+        (lambda plan: plan["shots"][3]["cast"].pop(), "Shot 4 is in room, so curtain must"),
         (set_cast(id="Claudius I"), "may only have small letters"),
         (set_cast(id="center"), "already the name"),
         (set_cast(id="curtain"), "is given twice"),
@@ -168,20 +170,20 @@ def test_broken_rules_are_found(change, problem):
 @pytest.mark.parametrize(
     ("old", "new", "problem"),
     [
-        ('only_at = ["curtain_rail"]', 'only_at = ["roof"]', "no place has: roof"),
+        ('only_at = ["rail"]', 'only_at = ["roof"]', "no place has: roof"),
         ('lie = "Lies on the floor"', '"Lie Down" = "x"', "use only small letters"),
         ('daylight = "', 'daylight = ""\nother = "', "daylight is empty"),
-        ('"behind_curtain"]]', '"roof"]]', "too_close needs pairs"),
-        ("[models.laurel_wreath.actions]", "[models.laurel_wreath.moves]", "actions is missing"),
-        ('description = "A small oil lamp', 'size = 1\ndescription = "A small oil lamp', "size"),
+        ('"behind"]]', '"roof"]]', "too_close needs pairs"),
+        ("[models.wreath.actions]", "[models.wreath.moves]", "actions is missing"),
+        ('description = "A small lamp', 'size = 1\ndescription = "A small lamp', "size"),
     ],
 )
 def test_mistakes_in_the_kit_are_explained(tmp_path, old, new, problem):
-    text = (CONCEPT.folder / "kit.toml").read_text(encoding="utf-8")
+    text = THEATRE.read_text(encoding="utf-8")
     assert old in text
     (tmp_path / "kit.toml").write_text(text.replace(old, new, 1), encoding="utf-8")
     with pytest.raises(ConceptError, match=problem):
-        load_kit(tmp_path / "kit.toml")
+        load_kit(tmp_path / "kit.toml", tmp_path)
 
 
 # --- The whole step ---
@@ -227,7 +229,7 @@ def test_the_step_gives_each_shot_its_length_and_its_words(run):
 
 
 def test_a_cast_member_that_is_never_seen_is_left_out(run):
-    plan = changed(lambda x: x["cast"].append({"id": "ghost", "model": "roman_man", "who": "G"}))
+    plan = changed(lambda x: x["cast"].append({"id": "ghost", "model": "man", "who": "G"}))
     assert "ghost" not in [x["id"] for x in run(plan).output["cast"]]
 
 
@@ -251,7 +253,7 @@ def test_mistakes_go_back_to_claude(run):
     assert run(bad, PLAN).state == "done"
     first, second, _ = run.claude.prompts
     assert "He hid behind a curtain." in first
-    assert "Model roman_soldier" in first
+    assert "Model guard" in first
     assert "line-3, 6.6 to 9.9 s: 1:Caligula,(6.6)" in first
     assert 'does not have: "moon"' in second
 
@@ -300,3 +302,43 @@ def test_the_universe_reaches_claude(run, monkeypatch) -> None:
     monkeypatch.setattr(Concept, "world", lambda self, work: f"WORLD {work}")
     run(PLAN)
     assert "WORLD motion" in run.claude.prompts[0]
+
+
+# --- A neutral kit shows nothing of the story ---
+
+ROOF = {"id": "roof", "what": "A flat roof in London in 1923, with a low stone edge"}
+
+
+def on_the_roof(**changes) -> dict:
+    cast = [member("dryland", "center", "work")]
+    view = {"what": "He works.", "set": "roof", "place": "open_ground", "light": "night"}
+    camera = {"framing": "medium", "height": "eye", "move": "still", "target": "dryland"}
+    lines = [
+        {"line": f"line-{n}", "word": 1, "cast": cast, "camera": camera} | view for n in (1, 2)
+    ]
+    lines[1] = lines[1] | {"camera": camera | {"framing": "close"}} | changes
+    who = {"id": "dryland", "model": "man", "who": "A BBC engineer in a wool coat"}
+    return {"cast": [who], "shots": lines, "missing": [], "sets": [ROOF]}
+
+
+NEUTRAL_KIT = load_concept(CONCEPTS / "last_60_seconds").kit
+
+
+@pytest.mark.parametrize(
+    ("plan", "problem"),
+    [
+        (on_the_roof(set="tower"), 'happens in "tower", which is not in "sets"'),
+        (on_the_roof(place="empty_room"), 'puts the set "roof" in another place'),
+        (on_the_roof() | {"sets": [ROOF | {"what": ""}]}, 'does not say what "roof" is'),
+    ],
+)
+def test_the_real_places_must_be_described(plan, problem) -> None:
+    lines = {"line-1": LINES["line-1"], "line-2": LINES["line-2"]}
+    assert find_problems(on_the_roof(), NEUTRAL_KIT, lines, 6.5) == []
+    assert problem in " ".join(find_problems(plan, NEUTRAL_KIT, lines, 6.5))
+
+
+def test_shots_planned_with_an_older_kit_are_not_drawn() -> None:
+    assert fits(on_the_roof(), NEUTRAL_KIT)
+    assert not fits(PLAN, NEUTRAL_KIT)
+    assert fits(PLAN, KIT)

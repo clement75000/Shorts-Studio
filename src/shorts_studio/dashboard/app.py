@@ -24,7 +24,7 @@ from shorts_studio.lessons import APP, FOR, LONGEST_LESSON, check
 from shorts_studio.render import describe_progress
 from shorts_studio.steps import PUBLISH, REDONE_BY, STEP_BY_NAME, Approval
 from shorts_studio.store import Attempt, NotAllowed, Project, StepStatus, Store
-from shorts_studio.storyboard import pictures_of
+from shorts_studio.storyboard import pictures_of, plan_of
 from shorts_studio.universe_step import STEP as UNIVERSE
 
 HERE = Path(__file__).parent
@@ -235,8 +235,11 @@ def _storyboards(folder: Path, view: VideoView) -> dict[int, Storyboard]:
     found = {}
     for attempt in steps["storyboard"].attempts:
         result = attempt.output or {}
-        plan = result.get("plan") or plans[attempt.input["uses_attempts"]["shot_list"]]
-        pictures = pictures_of(folder / "storyboard" / str(attempt.number))
+        place = folder / "storyboard" / str(attempt.number)
+        # While Claude corrects the shots, the words must be those of the pictures on the page.
+        plan = result.get("plan") or plan_of(place)
+        plan = plan or plans[attempt.input["uses_attempts"]["shot_list"]]
+        pictures = pictures_of(place)
         found[attempt.number] = Storyboard(attempt.number, plan, pictures.keys(), result)
     return found
 

@@ -1,22 +1,24 @@
-"""Checks the Roman kit without Blender: its names, and its movements as numbers."""
+"""Checks the neutral kit without Blender: its names, its movements, and that it stays neutral."""
 
 import ast
 import importlib.util
 import itertools
 import math
+import re
 
 import pytest
 
 from shorts_studio.concepts import load_concept
-from shorts_studio.paths import CONCEPTS
+from shorts_studio.paths import CONCEPTS, KITS
+from shorts_studio.shots import NEUTRAL, RULES
 
 CONCEPT = load_concept(CONCEPTS / "last_60_seconds")
-FOLDER = CONCEPT.folder / "kit"
+FOLDER = CONCEPT.kit.folder
 KIT = CONCEPT.kit
 
 
 def load_moves():
-    spec = importlib.util.spec_from_file_location("roman_moves", FOLDER / "moves.py")
+    spec = importlib.util.spec_from_file_location("neutral_moves", FOLDER / "moves.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -98,10 +100,10 @@ def test_a_foot_on_the_floor_does_not_slide(step):
         assert high == pytest.approx(moves.ANKLE, abs=0.004)
 
 
-@pytest.mark.parametrize("action", ["hide", "tremble", "look_around", "fall_to_knees"])
+@pytest.mark.parametrize("action", ["speak", "work", "tremble", "look_around", "fall_to_knees"])
 def test_fear_is_not_a_vibration(action):
     """The owner found fast shaking unnatural: nothing may change its way many times a second."""
-    poses = [moves.pose("roman_man", action, frame / 48, 4, "") for frame in range(4 * 48)]
+    poses = [moves.pose("man", action, frame / 48, 4, "") for frame in range(4 * 48)]
     for name in poses[0]:
         steps = [b.get(name, 0) - a.get(name, 0) for a, b in itertools.pairwise(poses)]
         turns = sum(a * b < 0 for a, b in itertools.pairwise(steps))
@@ -109,26 +111,16 @@ def test_fear_is_not_a_vibration(action):
 
 
 def test_hands_have_something_to_hold():
-    """A hand that grabs, pulls or rests aims at a real place, not at the air."""
-    held = moves.pose("roman_soldier", "grab", 2, 2)
-    assert held["reach_r.curtain"] == held["on_curtain.held"] == 1
-    assert moves.pose("roman_soldier", "pull", 0.9, 1, "", 0.5)["reach_l.their_wrist_r"] == 1
-    knelt = moves.pose("roman_soldier", "kneel", 2, 2)
-    assert knelt["reach_r.chest"] == knelt["reach_l.knee_l"] == 1
-    hidden = moves.pose("roman_man", "hide", 1, 2)
-    assert hidden["reach_r.chest"] == hidden["reach_l.hand_r"] == 1
-
-
-def test_two_people_pull_and_follow_at_the_same_speed():
-    for frame in range(27):
-        moment = (0.95, frame / 24, 26 / 24)
-        assert moves.travel(*moment, "pull") == moves.travel(*moment, "dragged_out")
+    """A hand that rests aims at a real place, not at the air."""
+    assert moves.pose("man", "kneel", 2, 2)["reach_l.knee_l"] == 1
+    afraid = moves.pose("woman", "tremble", 1, 2)
+    assert afraid["reach_r.chest"] == afraid["reach_l.hand_r"] == 1
 
 
 def test_someone_who_knelt_stays_down_in_the_next_shot():
-    state = moves.last_state(["hide", "dragged_out", "fall_to_knees"])
-    assert moves.pose("roman_man", "tremble", 0.5, 2, state)["hips.dz"] == -moves.THIGH
-    assert "hips.dz" not in moves.pose("roman_man", "tremble", 0.5, 2, "dragged_out")
+    state = moves.last_state(["walk", "fall_to_knees"])
+    assert moves.pose("man", "speak", 0.5, 2, state)["hips.dz"] == -moves.THIGH
+    assert "hips.dz" not in moves.pose("man", "speak", 0.5, 2, "walk")
 
 
 def test_they_are_still_down_two_shots_later():
@@ -136,15 +128,45 @@ def test_they_are_still_down_two_shots_later():
     assert moves.last_state(["fall_to_knees", "tremble", "stand"]) == "stand"
 
 
-def test_an_open_curtain_does_not_open_again():
-    first = moves.pose("curtain", "pulled_open", 0.0, 2, "sway")
-    later = moves.pose("curtain", "pulled_open", 0.0, 2, "pulled_open")
-    assert first["curtain.open"] == 0
-    assert later["curtain.open"] == 1
-
-
 def test_a_long_way_is_shortened_so_that_nobody_runs():
     walked, left = moves.travel(9.0, 0.0, 2.0)
     assert (walked, left) == (0.0, pytest.approx(2 * moves.FASTEST))
     walked, left = moves.travel(9.0, 2.0, 2.0)
     assert left == 0
+
+
+# --- It belongs to every story ---
+
+# The Roman parts of the first video once came back in a story about London.
+OF_ONE_STORY = re.compile(
+    r"\b(rom(e|an|ans)|togas?|tunics?|sandals?|palaces?|emperors?|caesar|claudius|laurel|egypt\w*"
+    r"|greek|greece|medieval|castles?|knights?|victorian|london|big ben|paris|bbc|soldiers?"
+    r"|ancient|(1[0-8]|19)[0-9]{2}s?)\b",
+    re.IGNORECASE,
+)
+
+
+def shared_texts():
+    for folder in (KITS, CONCEPTS):
+        for path in sorted(folder.rglob("*")):
+            if path.suffix in (".toml", ".py", ".md") and path.name != "scoring.toml":
+                text = path.read_text(encoding="utf-8")
+                yield path.name, re.sub(r"\b(width = 1080|height = 1920)\b", "", text)
+    yield "the rules of the shot list", RULES + NEUTRAL
+
+
+def test_nothing_shared_belongs_to_one_story():
+    """What all videos share may not name a time, a country or a story."""
+    found = [
+        f"{name}: {match[0]}"
+        for name, text in shared_texts()
+        for match in OF_ONE_STORY.finditer(text)
+    ]
+    assert found == []
+
+
+def test_a_concept_without_a_kit_gets_the_neutral_one():
+    assert KIT.neutral
+    assert KIT.folder == KITS / "neutral"
+    marbles = load_concept(FOLDER.parents[1] / "tests" / "concepts" / "marble_race").kit
+    assert not marbles.neutral

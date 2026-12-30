@@ -226,7 +226,8 @@ def _what_matters(shot: Shot) -> Mapping[str, Any]:
     seen = {member["id"] for member in mine["cast"]}
     return {
         "style": shot.scene["style"],
-        "view": {name: mine[name] for name in ("place", "light", "camera", "cast", "frames")},
+        "view": {name: mine[name] for name in ("place", "light", "camera", "cast", "frames")}
+        | {"set": mine.get("set", "")},
         "cast": [member for member in plan["cast"] if member["id"] in seen],
         # Movements carry on from the earlier shots.
         "before": [

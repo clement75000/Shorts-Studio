@@ -1,0 +1,77 @@
+# The neutral 3D kit: what every story starts from, whatever its universe.
+#
+# Nothing here may show a time, a country or a style of building: only plain people, plain things
+# and empty places. Claude builds what a story really needs on top of it. A test refuses anything
+# else. Everything is built in the files beside this one; add both together.
+neutral = true
+
+[lights]
+daylight = "Clear day, the sun from one side. Indoors, it comes through the opening"
+golden = "Low warm sun, long shadows"
+overcast = "Gray day, soft light without shadows"
+night = "Night, with cool light from the sky and one warm light from the side"
+
+[places.open_ground]
+description = "Flat empty ground under the open sky, without an end in sight"
+[places.open_ground.spots]
+front = "Close to the viewer"
+center = "The middle"
+left = "Two steps to the left of the middle"
+right = "Two steps to the right of the middle"
+back = "Four steps behind the middle"
+far = "Small in the distance"
+
+[places.empty_room]
+description = "An empty room with plain walls and one large opening to the outside on the left"
+[places.empty_room.spots]
+front = "Close to the viewer"
+center = "The middle"
+left = "Beside the opening"
+right = "Near the wall opposite the opening"
+back = "Near the wall at the back"
+
+[models.man]
+description = "A plain adult man in simple gray clothes"
+person = true
+[models.man.actions]
+stand = "Stands, breathes and shifts the weight"
+look_around = "Turns the head from side to side"
+walk = "Walks from one spot to another"
+speak = "Speaks, with small movements of one hand"
+work = "Works with both hands at the height of the waist"
+notice = "Stops, and lowers the head to look at something"
+lean_in = "Leans forward to look closer"
+reach = "Stretches out one arm and closes the hand"
+kneel = "Goes down on one knee"
+fall_to_knees = "Drops to both knees, hands raised"
+tremble = "Afraid: bent forward, with short breaths and small glances"
+
+[models.woman]
+description = "A plain adult woman in simple gray clothes"
+person = true
+[models.woman.actions]
+stand = "Stands, breathes and shifts the weight"
+look_around = "Turns the head from side to side"
+walk = "Walks from one spot to another"
+speak = "Speaks, with small movements of one hand"
+work = "Works with both hands at the height of the waist"
+notice = "Stops, and lowers the head to look at something"
+lean_in = "Leans forward to look closer"
+reach = "Stretches out one arm and closes the hand"
+kneel = "Goes down on one knee"
+fall_to_knees = "Drops to both knees, hands raised"
+tremble = "Afraid: bent forward, with short breaths and small glances"
+
+[models.small_thing]
+description = "A plain gray block of 25 cm on a plain stand, at the height of the hands. It takes the place of any small object"
+[models.small_thing.actions]
+still = "Does not move"
+sway = "Moves slightly, as in the wind"
+turn = "Turns slowly around itself"
+
+[models.large_thing]
+description = "A plain gray block, as high as a person. It takes the place of any large object"
+[models.large_thing.actions]
+still = "Does not move"
+sway = "Moves slightly, as in the wind"
+turn = "Turns slowly around itself"

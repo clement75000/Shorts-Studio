@@ -11,21 +11,18 @@ from pathlib import Path
 
 import pytest
 from starlette.testclient import TestClient
+from theatre import CONCEPT
 
 from shorts_studio import blender_engine
 from shorts_studio.blender_engine import Blender, EngineError
-from shorts_studio.concepts import load_concept
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
 from shorts_studio.fakes import FakeVoice, _plain_png, fake_modules
 from shorts_studio.modules import Modules, Paused, Shot
-from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.store import Store
 from shorts_studio.video import VideoError, group_words, make_video, write_texts
 from shorts_studio.worker import Worker
-
-CONCEPT = load_concept(CONCEPTS / "last_60_seconds")
 
 
 def member(name: str, action: str) -> dict:
@@ -41,7 +38,7 @@ def shot(number: int, frames: int, *cast: dict) -> dict:
         "frames": frames,
         "what": "Something",
         "said": "words",
-        "place": "palace_hall",
+        "place": "room",
         "light": "daylight",
         "camera": camera,
         "cast": list(cast),
@@ -53,8 +50,8 @@ def make_plan() -> dict:
         "seconds": 1.0,
         "frames": 24,
         "cast": [
-            {"id": "claudius", "model": "roman_man", "who": "Claudius"},
-            {"id": "soldier", "model": "roman_soldier", "who": "A soldier"},
+            {"id": "claudius", "model": "man", "who": "Claudius"},
+            {"id": "soldier", "model": "guard", "who": "A soldier"},
         ],
         "shots": [
             shot(1, 10, member("claudius", "hide")),
@@ -67,7 +64,7 @@ def make_plan() -> dict:
 
 def scene(plan: dict, number: int, kit: Path | None = None) -> Shot:
     item = plan["shots"][number]
-    where = {"plan": plan, "kit": str(kit or CONCEPT.folder / "kit"), "style": "realistic"}
+    where = {"plan": plan, "kit": str(kit or CONCEPT.kit.folder), "style": "realistic"}
     return Shot(item["name"], item["seconds"], where)
 
 

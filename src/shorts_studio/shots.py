@@ -27,7 +27,7 @@ DRAFTS_AFTER_REVIEW = 2
 MOST_SHOTS = 14
 MOST_MODELS = 6  # in one shot, for the graphics card
 SHORTEST, LONGEST = 1.0, 6.0  # seconds
-PLANNED = ("line", "word", "what", "why", "place", "light", "camera", "cast")  # by Claude
+PLANNED = ("line", "word", "what", "why", "set", "place", "light", "camera", "cast")  # by Claude
 ENDING = 1.0  # seconds that the last picture stays after the voice, if the concept has room
 
 RULES = f"""
@@ -35,7 +35,7 @@ Rules:
 
 - Use only the names of the kit below. If the story really needs something else, use the closest
   thing in the kit, and describe what you missed in "missing". Leave it empty if nothing is.
-- "cast" gives each person or thing a short id, such as "claudius", used in all shots. Two people
+- "cast" gives each person or thing a short id, such as "engineer", used in all shots. Two people
   may use the same model.
 - A shot starts at a word of the narration and lasts until the next shot starts. Give the line and
   the number of the word. The first shot starts at the first word of the first line. A shot may
@@ -45,7 +45,7 @@ Rules:
 - For each member of the cast in a shot: the spot where it is, its action, what it faces ("camera",
   a spot of the place, or an id in the shot) and, only if it changes place, the spot it goes to;
   otherwise leave "goes_to" empty. Two of them never start at the same spot.
-- Things that belong to one spot of a place, such as a curtain, are in every shot of that place,
+- Things that belong to one spot of a place, such as a door, are in every shot of that place,
   even when the camera does not look at them. Otherwise they would disappear.
 - The camera's target is an id in the shot, or a spot of the place.
 - People and things stay where the last shot left them, unless time has passed.
@@ -56,6 +56,22 @@ Rules:
   camera for this moment.
 """
 
+
+# Only for a kit without a time and a country.
+NEUTRAL = """
+THE KIT IS NEUTRAL
+
+It shows no time and no country: only positions, movements, light and sizes. Never plan a story
+around it. Plan what really happened where it really happened, and say what must be built.
+
+- "sets" has every real place of the story, each with a short id, such as "roof", and "what": which
+  place it is, in which town and year, and its shape, size, materials and objects, as far as the
+  facts allow. Do not invent what they do not support: say "plain" instead. Each shot names its
+  "set", and the "place" of the kit whose spots and light fit it. A set always uses the same place.
+- "who" says what each person or thing of the cast really is, in the same way: for a person the
+  age, build, hair and clothes of the time; for a thing the shape, size, materials and wear.
+- In "what" of a shot, name the real place and things, never the blocks of the kit.
+"""
 
 # Only if Claude builds the scenes with its own code.
 ARTIST = """
@@ -102,8 +118,9 @@ def correct_shots(
     lines, length = _times(job, concept)
     mine = {
         "cast": plan["cast"],
-        "shots": [{name: shot[name] for name in PLANNED} for shot in plan["shots"]],
+        "shots": [{name: shot.get(name, "") for name in PLANNED} for shot in plan["shots"]],
         "missing": plan["missing"],
+        "sets": plan.get("sets", []),
     }
     question = _again(_prompt(job, concept, lines), mine, notes)
     better = _good_plan(job, concept, question, lines, length, DRAFTS_AFTER_REVIEW)
@@ -203,6 +220,7 @@ def _prompt(job: Job, concept: Concept, lines) -> str:
             "shot_list", title=story["title"], end_point=story["end_point"], look=concept.look
         ),
         RULES,
+        NEUTRAL if concept.kit.neutral else "",
         ARTIST if concept.claude_builds else "",
         request(job),
         concept.style_guide,
@@ -265,7 +283,11 @@ def _schema(kit: Kit, lines: Sequence[str]) -> dict[str, Any]:
         "cast": list_of(fields(member)),
     }
     cast = fields({"id": TEXT, "model": one_of(kit.models), "who": TEXT})
-    return fields({"cast": list_of(cast), "shots": list_of(fields(shot)), "missing": list_of(TEXT)})
+    plan = {"cast": list_of(cast), "missing": list_of(TEXT)}
+    if kit.neutral:
+        shot["set"] = TEXT
+        plan["sets"] = list_of(fields({"id": TEXT, "what": TEXT}))
+    return fields(plan | {"shots": list_of(fields(shot))})
 
 
 # --- The rules that the code checks -----------------------------------------------------------
@@ -284,6 +306,7 @@ def _read(answer: Any) -> dict[str, Any]:
                     "word": int(shot["word"]),
                     "what": str(shot["what"]).strip(),
                     "why": str(shot.get("why", "")).strip(),
+                    "set": str(shot.get("set", "")),
                     "place": str(shot["place"]),
                     "light": str(shot["light"]),
                     "camera": {
@@ -301,6 +324,10 @@ def _read(answer: Any) -> dict[str, Any]:
                 for shot in answer["shots"]
             ],
             "missing": [str(text).strip() for text in answer["missing"] if str(text).strip()],
+            "sets": [
+                {name: str(item[name]).strip() for name in ("id", "what")}
+                for item in answer.get("sets", [])
+            ],
         }
     except (KeyError, TypeError, ValueError) as error:
         raise BadShots("Claude's shot list is incomplete. Try again") from error
@@ -316,9 +343,27 @@ def find_problems(plan: Mapping[str, Any], kit: Kit, lines, length: float) -> li
     for number, shot in enumerate(shots, 1):
         problems += [f"Shot {number} {text}" for text in _shot_problems(shot, models, kit)]
     problems += _missing_fixtures(shots, models, kit)
+    if kit.neutral:
+        problems += _set_problems(plan["sets"], shots)
     for number, (one, two) in enumerate(zip(shots, shots[1:], strict=False), 2):
         if _view(one) == _view(two):
             problems.append(f"Shot {number} shows the same view as the shot before it.")
+    return problems
+
+
+def _set_problems(sets: Sequence[Mapping[str, str]], shots) -> list[str]:
+    """The real places, which the neutral kit cannot show, must be described."""
+    known = {item["id"]: item["what"] for item in sets}
+    problems = [
+        f'"sets" does not say what "{name}" is.' for name, what in known.items() if not what
+    ]
+    places: dict[str, str] = {}
+    for number, shot in enumerate(shots, 1):
+        name = shot["set"]
+        if name not in known:
+            problems.append(f'Shot {number} happens in "{name}", which is not in "sets".')
+        elif places.setdefault(name, shot["place"]) != shot["place"]:
+            problems.append(f'Shot {number} puts the set "{name}" in another place of the kit.')
     return problems
 
 
@@ -341,7 +386,7 @@ def _missing_fixtures(shots, models: Mapping[str, str], kit: Kit) -> list[str]:
 
 def _view(shot: Mapping[str, Any]) -> tuple[str, ...]:
     camera = shot["camera"]
-    return shot["place"], camera["framing"], camera["height"], camera["target"]
+    return shot.get("set", ""), shot["place"], camera["framing"], camera["height"], camera["target"]
 
 
 def _cast_problems(cast: Sequence[Mapping[str, str]], kit: Kit) -> list[str]:
@@ -473,4 +518,5 @@ def _result(plan: Mapping[str, Any], lines, length: float) -> dict[str, Any]:
         "cast": [member for member in plan["cast"] if member["id"] in used],
         "shots": shots,
         "missing": plan["missing"],
+        "sets": plan["sets"],
     }

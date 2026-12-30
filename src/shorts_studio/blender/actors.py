@@ -383,6 +383,8 @@ def shade_smooth(thing: bpy.types.Object) -> None:
 
 def hang_on(thing: bpy.types.Object, rig: bpy.types.Object, bone: str | None = None) -> None:
     """Makes a mesh follow a skeleton: all of it one bone, or each point its own weights."""
+    if any(modifier.type == "REMESH" for modifier in thing.modifiers):
+        raise ValueError(f"{thing.name}: apply its remesh first, because it forgets the bones")
     if bone:
         thing.vertex_groups.clear()
         group = thing.vertex_groups.new(name=bone)

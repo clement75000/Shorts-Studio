@@ -1,0 +1,13 @@
+"""The real concept with a small made-up kit, so the tests do not depend on the neutral one."""
+
+from dataclasses import replace
+from pathlib import Path
+
+from shorts_studio.concepts import load_concept
+from shorts_studio.kit import load_kit
+from shorts_studio.paths import CONCEPTS, KITS
+
+THEATRE = Path(__file__).with_name("theatre.toml")
+CONCEPT = replace(
+    load_concept(CONCEPTS / "last_60_seconds"), kit=load_kit(THEATRE, KITS / "neutral")
+)

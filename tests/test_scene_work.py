@@ -8,14 +8,13 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 import pytest
+from theatre import CONCEPT
 
 from shorts_studio import scene_work, skill_log
 from shorts_studio.blender_engine import EngineError
-from shorts_studio.concepts import load_concept
 from shorts_studio.database import open_database
 from shorts_studio.fakes import FakeClaude, FakeEngine3D, fake_modules
 from shorts_studio.modules import Modules, Paused, PlanLimit
-from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.render import describe_progress
 from shorts_studio.scene_work import HELPER
@@ -23,10 +22,9 @@ from shorts_studio.skills import SkillError
 from shorts_studio.store import Store
 from shorts_studio.worker import Worker
 
-CONCEPT = load_concept(CONCEPTS / "last_60_seconds")
 CAMERA = {"framing": "wide", "height": "eye", "move": "still", "target": "center"}
 SHOT = {"start": 0, "seconds": 0.25, "frames": 6, "what": "A hall", "said": "", "cast": []}
-SHOT |= {"place": "palace_hall", "light": "daylight", "camera": CAMERA}
+SHOT |= {"place": "room", "light": "daylight", "camera": CAMERA}
 SHOTS = [SHOT | {"name": f"shot-{n:02}"} for n in (1, 2)]
 PLAN = {"seconds": 0.5, "frames": 12, "cast": [], "missing": [], "shots": SHOTS}
 

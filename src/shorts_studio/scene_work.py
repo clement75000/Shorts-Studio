@@ -15,6 +15,7 @@ import logging
 import re
 import shutil
 import sys
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,7 @@ from shorts_studio.worker import Job
 log = logging.getLogger(__name__)
 
 CODE = "scene.py"
+ROUGH = "rough.py"  # the simple versions that the owner approved in the storyboard
 TRY = "try_shot.py"
 START = "Claude is working on the 3D scenes"
 ROUNDS = 3  # times that Claude may repair code that does not run
@@ -73,12 +75,8 @@ if "--out" in options[:-1]:
 sys.exit(subprocess.run([*COMMAND, "--shot", shot, *options]).returncode)
 """
 
-PROMPT = """
-You are the 3D artist of a short video. The app has already built every shot in Blender {version}
-from simple code. Make the pictures look like a finished, cinematic film: light, materials, dust
-and smoke, small objects, background life, camera, color. Work until you would be proud of it.
-
-HOW IT WORKS
+# Also for the simple scenes of the storyboard.
+HOW_TO_WORK = """HOW IT WORKS
 
 - You are in your own folder. Write your work in `{code}`. The app runs it in every shot, for the
   preview and for the full video, so it must give the same result each time.
@@ -96,12 +94,22 @@ HOW IT WORKS
 - To judge a movement, ask for pictures at equal distances in time and compare the positions. The
   gaps between them are the speed.
 - Do not use the internet.
+"""
 
+PROMPT = """
+You are the 3D artist of a short video. The app has already built every shot in Blender {version}
+from simple code. Make the pictures look like a finished, cinematic film: light, materials, dust
+and smoke, small objects, background life, camera, color. Work until you would be proud of it.
+
+{how}
 BRING IT TO LIFE. This matters more than dust and polish, so do it first.
 
-- Build what "missing" in `plan.json` asks for. The app's kit does not have it.
-- The kit has one body for all men. Give each person of the cast an own face, age, hair, build and
-  clothes, so that a viewer tells them apart at once. "who" in the plan describes them.
+- The kit is neutral on purpose: plain people, plain blocks and empty places. "sets" in `plan.json`
+  says what each place really is, "who" what each person or thing is, and "missing" what else to
+  build. Nothing plain may be left in the finished pictures.
+- The kit has one body for all men, and one for all women. Give each person of the cast an own
+  face, age, hair, build and clothes, so that a viewer tells them apart at once. "who" in the
+  plan describes them.
 - "what" of a shot wins over the kit's plain action. If someone sits, speaks or takes hold, make
   the movement. Hands really touch what they hold.
 - Nobody is a statue. Weight shifts, eyes and heads turn, a hand speaks, cloth follows the body.
@@ -154,12 +162,13 @@ def work_on_scenes(job: Job, concept: Concept) -> SceneWork | None:
     folder = _folder(job)
     folder.mkdir(parents=True, exist_ok=True)
     plan = json.dumps(job.results["shot_list"], ensure_ascii=False, indent=1)
+    rough = _take_rough(job, folder)
     try:
         prompt = _prompt(job, concept, folder)
         # The same question about the same 3D parts is not asked twice.
         parts = [engine.frames_folder(shot, 100).name for shot in shots_of(job, concept)]
         key = hashlib.sha256(
-            "\n".join([prompt, plan, *parts, *_judged_with(job)]).encode()
+            "\n".join([prompt, plan, *parts, *_judged_with(job), *rough]).encode()
         ).hexdigest()[:20]
         done = folder / "finished" / key
         used_again = done.with_suffix(".json").is_file()
@@ -204,19 +213,27 @@ def _folder(job: Job) -> Path:
     return data / "scenes" / str(job.project.id)
 
 
+def _take_rough(job: Job, folder: Path) -> list[str]:
+    """Puts the simple scenes of the approved storyboard in Claude's folder. Returns their code."""
+    path = (job.results.get("storyboard") or {}).get("scene")
+    if not path or not Path(path).is_file():
+        (folder / ROUGH).unlink(missing_ok=True)
+        return []
+    text = Path(path).read_text(encoding="utf-8")
+    (folder / ROUGH).write_text(text, encoding="utf-8")
+    code = folder / CODE
+    if not code.is_file() or code.read_text(encoding="utf-8") == EMPTY:
+        code.write_text(text, encoding="utf-8")
+    return [text]
+
+
 def _judged_with(job: Job) -> list[str]:
     return [art_direction.instructions()] if art_direction.can_look(job) else []
 
 
 def _work(job: Job, concept: Concept, folder: Path, prompt: str, key: str) -> dict[str, Any]:
     """Claude builds, the art director looks, and Claude corrects. Leaves the best code in place."""
-    engine = job.modules.engine
-    own = shots_of(job, concept)
-    # Claude cannot repair the app's own parts, such as a missing model. One shot of each kind is
-    # enough to see it.
-    for shot in _one_of_each_kind(own):
-        _say(job, f"Checking the 3D parts of {shot.name} before Claude starts")
-        engine.check(shot, folder / "checks" / shot.name)
+    check_own_parts(job, concept, folder)
     state = _reviews(folder, key)
     looks, problem = state["looks"], None
     while len(looks) < art_direction.LOOKS and not (looks and _is_enough(looks[-1]["review"])):
@@ -227,7 +244,7 @@ def _work(job: Job, concept: Concept, folder: Path, prompt: str, key: str) -> di
                 _save(folder, state)
             if not art_direction.can_look(job):
                 return {"summary": state["built"], "review": None}
-            _say(
+            say(
                 job,
                 "The art director is looking at the pictures"
                 f" (look {len(looks) + 1} of at most {art_direction.LOOKS})",
@@ -265,6 +282,13 @@ def _work(job: Job, concept: Concept, folder: Path, prompt: str, key: str) -> di
         "problem": problem,
     }
     return {"summary": best["summary"], "review": review}
+
+
+def check_own_parts(job: Job, concept: Concept, folder: Path) -> None:
+    """Claude cannot repair the app's own parts, such as a missing model, so they come first."""
+    for shot in _one_of_each_kind(shots_of(job, concept)):  # enough to see it
+        say(job, f"Checking the 3D parts of {shot.name} before Claude starts")
+        job.modules.engine.check(shot, folder / "checks" / shot.name)
 
 
 def _one_of_each_kind(shots: list[Shot]) -> list[Shot]:
@@ -313,10 +337,10 @@ def _build(job: Job, concept: Concept, folder: Path, prompt: str, fixes: str) ->
         )
     best: tuple[int, str, str] | None = None  # mistakes left, code, summary
     for _ in range(ROUNDS):
-        _say(job, "Claude is correcting the 3D scenes" if fixes else START)
+        say(job, "Claude is correcting the 3D scenes" if fixes else START)
         try:
             with at_work(job, "build", concept) as delivery:
-                summary = _session(job, folder, question, delivery)
+                summary = session(job, folder, question, delivery)
                 mistakes = _check(job, concept, folder)
                 if mistakes:
                     delivery.says(f"{summary} The automatic check found: {'; '.join(mistakes)}")
@@ -352,7 +376,7 @@ class _DoesNotRun(Exception):
     """Blender stopped in Claude's code. The message says where."""
 
 
-def _session(job: Job, folder: Path, question: str, delivery: Delivery) -> str:
+def session(job: Job, folder: Path, question: str, delivery: Delivery) -> str:
     def note(text: str) -> None:
         for skill in re.findall(r"skills[\\/]+([\w-]+)[\\/]", text):
             if skill.startswith("blender-") or skill == motion.SKILL.name:
@@ -369,7 +393,7 @@ def _check(job: Job, concept: Concept, folder: Path) -> list[str]:
     engine, found = job.modules.engine, []
     shots = shots_of(job, concept, folder / CODE)
     for number, shot in enumerate(shots, 1):
-        _say(job, f"Checking Claude's work: shot {number} of {len(shots)}")
+        say(job, f"Checking Claude's work: shot {number} of {len(shots)}")
         place = folder / "checks" / shot.name
         (place / MISTAKES).unlink(missing_ok=True)
         try:
@@ -384,27 +408,19 @@ def _check(job: Job, concept: Concept, folder: Path) -> list[str]:
     return found
 
 
-def _say(job: Job, text: str) -> None:
+def say(job: Job, text: str) -> None:
     """What the video's page shows while this work goes on."""
     (job.folder / PROGRESS).write_text(json.dumps({"text": text}), encoding="utf-8")
 
 
 def _prompt(job: Job, concept: Concept, folder: Path) -> str:
-    engine = job.modules.engine
-    # The helper starts Blender with the right options, so that every try is like the real thing.
-    first = shots_of(job, concept, folder / CODE)[0]
-    command = engine.try_command(first, folder / "plan.json")
-    (folder / TRY).write_text(HELPER.format(command=command), encoding="utf-8")
+    command = write_helper(job, concept, folder)
     facts = job.results.get("script", {}).get("facts", {}).values()
     parts = [
         PROMPT.format(
             code=CODE,
-            helper=TRY,
-            version=engine.version,
-            python=sys.executable,
-            blender=command[0],
-            stage=engine.scripts,
-            kit=concept.folder / "kit",
+            version=job.modules.engine.version,
+            how=how_to_work(job, concept, command),
         ),
         concept.style_guide,
         concept.world(universe.PICTURES),
@@ -412,9 +428,16 @@ def _prompt(job: Job, concept: Concept, folder: Path) -> str:
         *(f"- {fact['text']}" for fact in facts),
         "",
         motion.for_artist(),
-        *_skills(),
+        *show_skills(FOR_THE_ARTIST),
         for_prompt(job.lessons),
     ]
+    if (folder / ROUGH).is_file():
+        parts.append(
+            f"`{ROUGH}` made the pictures of the storyboard, which the owner approved. It has"
+            " simple versions of what the kit does not have. Keep what those pictures show, and"
+            " turn each simple version into a finished one. Never bring back the parts of the kit"
+            " that it replaced.\n"
+        )
     if job.feedback:
         parts.append(
             "The owner refused the last preview. Your earlier work is still in the folder. Change"
@@ -423,7 +446,26 @@ def _prompt(job: Job, concept: Concept, folder: Path) -> str:
     return "\n".join(parts)
 
 
-def _skills() -> list[str]:
+def write_helper(job: Job, concept: Concept, folder: Path) -> list[str]:
+    """The helper starts Blender with the right options, so every try is like the real thing."""
+    first = shots_of(job, concept, folder / CODE)[0]
+    command = job.modules.engine.try_command(first, folder / "plan.json")
+    (folder / TRY).write_text(HELPER.format(command=command), encoding="utf-8")
+    return command
+
+
+def how_to_work(job: Job, concept: Concept, command: list[str]) -> str:
+    return HOW_TO_WORK.format(
+        code=CODE,
+        helper=TRY,
+        python=sys.executable,
+        blender=command[0],
+        stage=job.modules.engine.scripts,
+        kit=concept.kit.folder,
+    )
+
+
+def show_skills(first: Sequence[str]) -> list[str]:
     """What each Blender skill is for. Claude opens the ones that it needs."""
     listed = []
     for path in [*sorted(SKILLS.glob("blender-*/SKILL.md")), motion.SKILL.folder / "SKILL.md"]:
@@ -435,7 +477,7 @@ def _skills() -> list[str]:
         return []
     return [
         "SKILLS: guides for movement, and guides and tools for Blender. Before you write code, read"
-        f" the SKILL.md of {', '.join(FOR_THE_ARTIST)}. Open another one as soon as its subject"
+        f" the SKILL.md of {', '.join(first)}. Open another one as soon as its subject"
         " comes up, such as clothes or a simulation, and use blender-asset-qa again before you"
         " answer. ${CLAUDE_SKILL_DIR} is the folder of the skill. The Blender"
         f" commands start with `python skills/`, which is {SKILLS} here. Set BLENDER_EXE to the"
