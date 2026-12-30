@@ -64,7 +64,7 @@ The app uses your own Claude plan, never a paid key. It has its own sign-in, sep
 .\start.ps1
 ```
 
-This opens the dashboard, and installs the app first if needed. If Windows refuses to run the script, use `powershell -ExecutionPolicy Bypass -File .\start.ps1`.
+This opens the dashboard, and installs the app first if needed. After an update, it also installs the libraries that changed. If Windows refuses to run the script, use `powershell -ExecutionPolicy Bypass -File .\start.ps1`.
 
 Type a theme, such as "ancient Rome", and click **Find stories**. After you choose a story, its facts are checked on the web: open **Fact check** in the list of steps to see each claim with its sources. The app then writes a script from the proven facts and waits for your approval. Each of these steps uses some of your Claude plan; the fact check uses the most. Videos are kept in the `data` folder.
 
