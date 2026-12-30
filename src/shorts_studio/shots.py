@@ -8,6 +8,7 @@ import json
 import logging
 import re
 from collections.abc import Mapping, Sequence
+from copy import deepcopy
 from typing import Any
 
 from shorts_studio import motion, shot_review, storytelling, universe
@@ -18,6 +19,7 @@ from shorts_studio.lessons import for_prompt, request
 from shorts_studio.modules import FRAMES_PER_SECOND
 from shorts_studio.schemas import TEXT, fields, list_of, one_of
 from shorts_studio.skill_log import at_work
+from shorts_studio.store import NotAllowed
 from shorts_studio.worker import Job
 
 log = logging.getLogger(__name__)
@@ -27,6 +29,7 @@ DRAFTS_AFTER_REVIEW = 2
 MOST_SHOTS = 14
 MOST_MODELS = 6  # in one shot, for the graphics card
 SHORTEST, LONGEST = 1.0, 6.0  # seconds
+LONGEST_WHAT = 500  # characters, if the owner writes it
 ENDING = 1.0  # seconds that the last picture stays after the voice, if the concept has room
 
 RULES = f"""
@@ -51,6 +54,8 @@ Rules:
 - Two shots in a row must not have the same place, framing, height and target.
 - Show nothing that the facts contradict. Never show wounds, blood, bodies or killing.
 - "what" says in one plain sentence what the viewer sees. It never appears in the video.
+- "why" tells the owner of the app, in one short plain sentence, why you chose this picture and this
+  camera for this moment.
 """
 
 
@@ -197,8 +202,14 @@ def _prompt(job: Job, concept: Concept, lines) -> str:
         if job.history:
             before = {name: job.history[-1][name] for name in ("cast", "shots")}
             parts.append(
-                f"The last shot list, which the owner saw as a video:\n{json.dumps(before)}\n"
+                "The last shot list, which the owner saw as pictures or as a video:\n"
+                f"{json.dumps(before)}\n"
             )
+            if any(shot.get("by_owner") for shot in before["shots"]):
+                parts.append(
+                    '"by_owner" names what the owner changed by hand. Keep it, unless their note'
+                    " says otherwise.\n"
+                )
         parts.append(f"The owner refused it. Change only what they ask for:\n{job.feedback}\n")
     return "\n".join(parts)
 
@@ -230,6 +241,7 @@ def _schema(kit: Kit, lines: Sequence[str]) -> dict[str, Any]:
         "line": one_of(lines),
         "word": {"type": "integer"},
         "what": TEXT,
+        "why": TEXT,
         "place": one_of(kit.places),
         "light": one_of(kit.lights),
         "camera": fields(camera | {"target": TEXT}),
@@ -237,6 +249,54 @@ def _schema(kit: Kit, lines: Sequence[str]) -> dict[str, Any]:
     }
     cast = fields({"id": TEXT, "model": one_of(kit.models), "who": TEXT})
     return fields({"cast": list_of(cast), "shots": list_of(fields(shot)), "missing": list_of(TEXT)})
+
+
+# --- The owner's own changes -------------------------------------------------------------------
+
+
+def change_by_hand(
+    plan: Mapping[str, Any], kit: Kit, form: Mapping[str, str]
+) -> tuple[dict[str, Any], list[str]]:
+    """The shot list with what the owner chose in the storyboard, and what changed.
+
+    `form` has names such as "shot-02.light" and "shot-02.cast.0.action". The place and the
+    lengths stay, because the people's spots and the voice depend on them.
+    """
+    new, changed = deepcopy(dict(plan)), []
+    for shot in new["shots"]:
+        name = shot["name"]
+        mine = [
+            (shot, "what", f"{name}.what", "what happens"),
+            (shot, "light", f"{name}.light", "light"),
+        ]
+        mine += [
+            (shot["camera"], part, f"{name}.{part}", part)
+            for part in ("framing", "height", "move", "target")
+        ]
+        mine += [
+            (member, part, f"{name}.cast.{i}.{part}", f"{member['id']}: {part.replace('_', ' ')}")
+            for i, member in enumerate(shot["cast"])
+            for part in ("action", "spot", "goes_to")
+        ]
+        by_owner = list(shot.get("by_owner", []))
+        for where, part, field, label in mine:
+            value = " ".join(str(form.get(field, where[part])).split())
+            if value == where[part]:
+                continue
+            if len(value) > LONGEST_WHAT:
+                raise NotAllowed(f"Describe a shot in at most {LONGEST_WHAT} characters")
+            where[part] = value
+            changed.append(f"{name}, {label}")
+            by_owner.append(label)
+        if by_owner:
+            shot["by_owner"] = list(dict.fromkeys(by_owner))
+    if not changed:
+        raise NotAllowed("Nothing was changed")
+    # A plan of an older version may break a newer rule, and that is not the owner's mistake.
+    known = _picture_problems(plan, kit)
+    if problems := [text for text in _picture_problems(new, kit) if text not in known]:
+        raise NotAllowed(f"Nothing was saved. {' '.join(problems)}")
+    return new, changed
 
 
 # --- The rules that the code checks -----------------------------------------------------------
@@ -254,6 +314,7 @@ def _read(answer: Any) -> dict[str, Any]:
                     "line": str(shot["line"]),
                     "word": int(shot["word"]),
                     "what": str(shot["what"]).strip(),
+                    "why": str(shot.get("why", "")).strip(),
                     "place": str(shot["place"]),
                     "light": str(shot["light"]),
                     "camera": {
@@ -277,12 +338,18 @@ def _read(answer: Any) -> dict[str, Any]:
 
 
 def find_problems(plan: Mapping[str, Any], kit: Kit, lines, length: float) -> list[str]:
-    models = {member["id"]: member["model"] for member in plan["cast"]}
     problems = _cast_problems(plan["cast"], kit)
     shots = plan["shots"]
     if not 1 <= len(shots) <= MOST_SHOTS:
         problems.append(f"There are {len(shots)} shots; plan 1 to {MOST_SHOTS}.")
     problems += _length_problems(shots, lines, length)
+    return problems + _picture_problems(plan, kit)
+
+
+def _picture_problems(plan: Mapping[str, Any], kit: Kit) -> list[str]:
+    """What is wrong with the pictures, whatever their lengths."""
+    models = {member["id"]: member["model"] for member in plan["cast"]}
+    shots, problems = plan["shots"], []
     for number, shot in enumerate(shots, 1):
         problems += [f"Shot {number} {text}" for text in _shot_problems(shot, models, kit)]
     problems += _missing_fixtures(shots, models, kit)
@@ -433,7 +500,9 @@ def _result(plan: Mapping[str, Any], lines, length: float) -> dict[str, Any]:
                 "seconds": round((end - start) / FRAMES_PER_SECOND, 3),
                 "frames": end - start,
                 "said": said,  # for the dashboard only
-                **{name: shot[name] for name in ("what", "place", "light", "camera", "cast")},
+                **{
+                    name: shot[name] for name in ("what", "why", "place", "light", "camera", "cast")
+                },
             }
         )
     used = {member["id"] for shot in shots for member in shot["cast"]}

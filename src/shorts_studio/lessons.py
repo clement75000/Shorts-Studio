@@ -96,8 +96,8 @@ def learn(store: Store, claude: Claude) -> None:
 
 
 def _prompt(store: Store, note: Note, known: list[str]) -> str:
-    # The preview shows the shots, so the shot list tells what the owner saw.
-    step = "shot_list" if note.step == "preview" else note.step
+    # These show the shots, so the shot list tells what the owner saw.
+    step = "shot_list" if note.step in ("storyboard", "preview") else note.step
     attempts = store.attempts(note.project_id, step)
     output = next((a.output for a in reversed(attempts) if a.output is not None), None)
     parts = [

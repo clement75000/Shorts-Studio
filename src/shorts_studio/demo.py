@@ -19,6 +19,7 @@ from shorts_studio.narration import narrate
 from shorts_studio.paths import PRONUNCIATIONS
 from shorts_studio.steps import STEPS
 from shorts_studio.store import NotAllowed, Store
+from shorts_studio.storyboard import note_pictures
 from shorts_studio.worker import Job, StepFunction, Worker
 
 
@@ -134,6 +135,7 @@ def _shot_list(job: Job) -> Any:
         "frames": round(voice["seconds"] * FRAMES_PER_SECOND),
         "said": " ".join(word["text"] for word in voice["words"]),
         "what": "A pretend person stands in a pretend street.",
+        "why": "A pretend reason.",
         "place": "pretend_street",
         "light": "daylight",
         "camera": {"framing": "wide", "height": "eye", "move": "still", "target": "nobody"},
@@ -148,6 +150,14 @@ def _shot_list(job: Job) -> Any:
         "shots": [shot],
         "missing": ["A pretend cat"],
     }
+
+
+def _storyboard(job: Job) -> Any:
+    [shot] = job.results["shot_list"]["shots"]
+    one_picture = Shot(shot["name"], 1 / FRAMES_PER_SECOND, scene={})
+    [picture] = job.modules.engine.render(one_picture, job.folder / shot["name"], 40)
+    note_pictures(job.folder, {shot["name"]: picture})
+    return {"pictures": 1, "minutes": 0}
 
 
 def _render(percent: int) -> StepFunction:
@@ -190,6 +200,7 @@ FUNCTIONS: dict[str, StepFunction] = {
     "script": _ask_claude,
     "voice": _voice,
     "shot_list": _shot_list,
+    "storyboard": _storyboard,
     "preview": _render(percent=25),
     "render": _render(percent=100),
     "edit": _edit,

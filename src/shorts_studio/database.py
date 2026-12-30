@@ -106,6 +106,10 @@ MIGRATIONS = (
     """
     ALTER TABLE lessons ADD COLUMN by_director INTEGER NOT NULL DEFAULT 0;
     """,
+    # Which step the owner's refusal is for: a preview can need another plan, or other 3D work.
+    """
+    ALTER TABLE approvals ADD COLUMN redo TEXT;
+    """,
 )
 
 

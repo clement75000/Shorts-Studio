@@ -2,7 +2,7 @@
 
 An app that manages 3D YouTube Shorts from idea to publication:
 
-market study → idea → fact check → script → voice → shot list → preview → 3D render → edit → publishing details → approval → publish → analytics
+market study → idea → fact check → script → voice → shot list → storyboard → preview → 3D render → edit → publishing details → approval → publish → analytics
 
 The first concept is **Last 60 Seconds**: the final minute before a famous historical event, starting with ancient Rome.
 
@@ -84,14 +84,23 @@ You need an Azure Speech resource on the free F0 tier. In the Azure portal, open
 
 Then choose one with `voice use azure`, `voice use azure-omni` or `voice use draft`, and run the Voice step again. The app stops before 500,000 characters a month. `voice forget-key` deletes the key from your computer.
 
+## Approve the storyboard
+
+After the shot list, the app draws one quick picture of every shot and waits for you. Nothing long starts before you approve. The pictures show the story, the places, the light and the camera; people and materials are still simple.
+
+- **Change this shot** lets you correct the light, the camera, what happens, and what people do. You can change several shots, then click **Save my changes and draw again**. Only the shots that look different are drawn again.
+- For anything else, refuse and say what you want. Claude then plans the shots again.
+
+Videos that you started before this version do not have this step.
+
 ## Watch the preview
 
-The preview needs two more things on your computer:
+The storyboard and the preview need two more things on your computer:
 
 1. **Blender 5.2**, from [blender.org](https://www.blender.org/download/lts/), installed in its usual folder.
 2. **The soldier**: download the file listed in [assets/README.md](assets/README.md) and put it in the `assets` folder, still zipped.
 
-The Preview step starts by itself after the shot list. Claude improves the 3D scenes, and an art director, also Claude, looks at a few pictures and may ask for corrections, twice at most. The page then shows its scores. This has no time limit: it can take several hours and uses a lot of your Claude plan. If the scenes cannot be finished, the step stops and says why, and "Run again" goes on from the saved work. Under "Skills at work", the page shows which skill does what, and what it delivered. It uses your graphics card, so close games and other heavy programs. When it is done, watch the video and approve it, or refuse it and say what to change. Claude then plans the shots again, and only the shots that changed are rendered.
+The Preview step starts when you approve the storyboard. Claude improves the 3D scenes, and an art director, also Claude, looks at a few pictures and may ask for corrections, twice at most. The page then shows its scores. This has no time limit: it can take several hours and uses a lot of your Claude plan. If the scenes cannot be finished, the step stops and says why, and "Run again" goes on from the saved work. Under "Skills at work", the page shows which skill does what, and what it delivered. It uses your graphics card, so close games and other heavy programs. When it is done, watch the video and approve it, or refuse it, say what to change, and choose what Claude does again: the plan of the shots, or only the 3D work.
 
 ## Licence
 

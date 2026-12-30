@@ -63,13 +63,14 @@ These are all the steps the app knows. A concept declares which ones it uses (se
 | 4 | Script | Narration and on-screen text, line by line | Approve the script, with its facts and sources |
 | 5 | Voice | Audio and the time of each word | |
 | 6 | Shot list | Shots, camera, objects, and lengths taken from the voice | |
-| 7 | Preview | Low-resolution video with voice and captions | Approve the preview |
-| 8 | Full render | Image frames per shot, at full size | |
-| 9 | Edit | Final video with voice and captions | |
-| 10 | Publishing details | Title, description, altered-content answer, audience setting | |
-| 11 | Final approval | Decision and notes | Approve the video and its publishing details together |
-| 12 | Publish | YouTube ID and schedule | Confirm the upload |
-| 13 | Analytics | Daily results and retention | |
+| 7 | Storyboard | One quick picture per shot, from the app's own simple scenes | Approve the pictures, or change shots |
+| 8 | Preview | Low-resolution video with voice and captions | Approve the preview |
+| 9 | Full render | Image frames per shot, at full size | |
+| 10 | Edit | Final video with voice and captions | |
+| 11 | Publishing details | Title, description, altered-content answer, audience setting | |
+| 12 | Final approval | Decision and notes | Approve the video and its publishing details together |
+| 13 | Publish | YouTube ID and schedule | Confirm the upload |
+| 14 | Analytics | Daily results and retention | |
 
 Until phase 5, step 1 is replaced by a theme the owner types in, such as "ancient Rome".
 
@@ -84,7 +85,7 @@ The voice comes before the shot list because the narration decides how long each
 - `waiting` means that the worker will run the step as soon as the earlier ones are finished. A step that failed, or whose result the owner refused, stays `failed` until the owner asks for a retry.
 - Retrying a step marks the later steps as out of date. They are not deleted, and the worker runs them again in order, stopping at each approval.
 - A worker runs one job at a time, and a lock stops a second copy of the app from working on the same videos, so there is never more than one job on the graphics card.
-- If the app stops mid-step, that attempt becomes `failed` at the next start and can be retried. There are two exceptions: the preview, the full render and the edit go on by themselves, and publishing becomes `unknown`.
+- If the app stops mid-step, that attempt becomes `failed` at the next start and can be retried. There are two exceptions: the storyboard, the preview, the full render and the edit go on by themselves, and publishing becomes `unknown`.
 
 ### Publishing never happens twice
 
@@ -133,7 +134,7 @@ After a video is published, the dashboard offers to delete its temporary frames 
 | `steps` | State of each step of each video |
 | `attempts` | Every try of every step, including the voice service or render settings used |
 | `checks_by_hand` | Unproven claims that the owner confirmed, and where they checked |
-| `approvals` | What was approved, when, which attempts, and which item if there were several |
+| `approvals` | What was approved, when, which attempts, which item if there were several, and which step a refusal is for |
 | `lessons` | What the owner's notes and the art director teach for later videos, with where each one comes from |
 | `voice_usage` | Characters sent per service, voice and month |
 | `publications` | Unique code, YouTube ID, schedule, publishing details, status |
@@ -221,7 +222,17 @@ What the owner types to start a video, such as "15 seconds, 3 shots", also reach
 
 The captions do not use it yet.
 
-**The preview** is the whole video at 40% of the size, with the voice, captions, a countdown and the source note. Pictures are kept in `data/frames`, in a folder named after everything that can change them: the shot, the kit's files, the look and the size. So a retry continues where it stopped, and a new shot list renders only the shots that changed. When the owner refuses a preview, their note goes to the shot list step, which runs again by itself. FFmpeg comes with the `imageio-ffmpeg` package.
+**The storyboard** (added on 30 December 2026): the owner must see the pictures before the long work. Two previews took more than two hours each, and about 100 minutes of that was Claude's 3D work, which the owner only saw at the end.
+
+- After the shot list, Blender makes one picture from the middle of each shot, from the app's own simple scenes. The owner approves them before Claude starts on the 3D. They show the story, the places, the light and the camera, never the finished look, and the page says so. These scenes still never replace Claude's work.
+- Each shot says why Claude chose it, and the page lists what the pictures do not show yet.
+- The owner can change shots by hand: what happens, the light, the camera, and what people do and where. The same rules check the change, and it becomes a new attempt of the shot list, without asking Claude. The place is not in the menus, because the people's spots belong to it: a note does that.
+- Pictures are kept in `data/storyboards`, so only the shots that look different are made again.
+- A refusal goes back to the shot list. When the owner refuses a preview, they choose who gets the note: the shot list, or only the 3D work. `REDONE_BY` in `steps.py` holds these choices.
+- Videos made before this step do not have it.
+- Next: a look test of one finished shot before all the others, a sheet for the project's direction, and a page for the skills.
+
+**The preview** is the whole video at 40% of the size, with the voice, captions, a countdown and the source note. Pictures are kept in `data/frames`, in a folder named after everything that can change them: the shot, the kit's files, the look and the size. So a retry continues where it stopped, and a new shot list renders only the shots that changed. When the owner refuses a preview, their note goes to the step that they choose, which runs again by itself. FFmpeg comes with the `imageio-ffmpeg` package.
 
 **The shot list** uses only the names in `kit.toml`, so the 3D module never receives something it cannot build. Each place has named spots, and each model has a list of actions. The camera choices are the same for all concepts. Things tied to a spot, such as the curtain, must be in every shot of their place, or they would disappear. Claude also lists what it missed, which shows what to model next. The code takes the lengths from the voice: cuts fall in the silence before a word, each shot lasts 1 to 6 seconds, and lengths are counted in whole frames so that the pictures and the voice stay together. The last picture stays one second after the voice if the concept has room. Shots for a concept without a voice are not built yet.
 
@@ -229,7 +240,7 @@ The pipeline reads this folder and knows nothing about Rome. Each concept lists 
 
 ```toml
 # Last 60 Seconds
-steps = ["market_study", "idea", "fact_check", "script", "voice", "shot_list",
+steps = ["market_study", "idea", "fact_check", "script", "voice", "shot_list", "storyboard",
          "preview", "render", "edit", "details", "final_approval", "publish", "analytics"]
 ```
 

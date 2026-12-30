@@ -5,6 +5,7 @@
 {% from "script.html" import show_script %}
 {% from "voice.html" import show_voice %}
 {% from "shots.html" import show_shots %}
+{% from "storyboard.html" import show_storyboard, show_missing %}
 {% from "preview.html" import show_preview %}
 {% from "render.html" import show_render %}
 {% from "edit.html" import show_edit %}
@@ -59,10 +60,22 @@
   {% elif current.name == "script" %}
   <p>Read it aloud once. Lines marked “Not a fact” need your attention: nothing in them may be false.</p>
   {{ show_script(to_approve.output, "approve") }}
+  {% elif current.name == "storyboard" and storyboards.get(to_approve.number) %}
+  {% set board = storyboards[to_approve.number] %}
+  <p>One quick picture per shot. Judge the story, the places, the light and what the camera shows. People and materials are still simple: Claude gives them their real look in the next step, which takes much longer.</p>
+  {{ show_missing(board.plan) }}
+  <form method="post" action="{{ address }}/storyboard/change" class="shots">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="attempt" value="{{ board.plan_id }}">
+    {{ show_storyboard(board, address, kit, cameras, longest_what) }}
+    {% if kit %}<div class="save"><button>Save my changes and draw again</button>
+    <p class="when">You can change several shots first. Only the shots that look different are drawn again, about 20 seconds each.</p></div>{% endif %}
+  </form>
+  <p>For another place, other people or another order of shots, refuse and say what you want: Claude plans the shots again.</p>
   {% elif current.name == "preview" and to_approve.output.video %}
   <p>This is a quick, small version. Check the story, the movements and the captions, not the sharpness.</p>
   {{ show_preview(to_approve.output, "%s/preview/%d/video"|format(address, to_approve.number)) }}
-  <p>If you refuse, Claude plans the shots again from your note, and a new preview is made.</p>
+  <p>If you refuse, choose below what Claude does again from your note. Then a new preview is made.</p>
   {% elif current.name == "final_approval" and to_approve.output.details.texts %}
   <p>This is what YouTube will get, with a short reference code added at the end of the description. Nothing is uploaded yet: you confirm the upload in the next step.</p>
   <video controls playsinline preload="metadata" src="{{ address }}/final_approval/{{ to_approve.number }}/video"></video>
@@ -89,6 +102,12 @@
       <input type="hidden" name="attempt" value="{{ to_approve.id }}">
       <label for="note">{{ "None of these? Say what you want instead" if current.name == "idea" else "What should change?" }}</label>
       <input id="note" name="note" required maxlength="2000" autocomplete="off">
+      {% if redone_by.get(current.name, ())|length > 1 %}
+      <label for="redo">What should be done again?</label>
+      <select id="redo" name="redo">
+        {% for name in redone_by[current.name] %}<option value="{{ name }}">{{ redo_labels[name] }}</option>{% endfor %}
+      </select>
+      {% endif %}
       <button>Refuse</button>
     </form>
     {% endif %}
@@ -122,6 +141,7 @@
 <section class="panel {{ current.look }}">
   <h2>{{ current.label }}: {{ current.state|lower }}</h2>
   {% if progress %}<p>{{ progress }}.</p>{% endif %}
+  {% if current.name == "storyboard" and current.look == "running" and storyboards.get(current.attempts[0].number) %}{{ show_storyboard(storyboards[current.attempts[0].number], address) }}{% endif %}
   {% if current.name == "render" and current.look == "running" %}<p>This can take hours. Leave the app and the computer on; the app keeps Windows awake. You can stop it with Ctrl+C at any time: it goes on where it stopped at the next start.</p>{% endif %}
   {% if current.look == "queued" and current.attempts and current.attempts[0].error %}<p>Last try: {{ current.attempts[0].error }}</p>{% endif %}
 </section>
@@ -157,7 +177,8 @@
         {% elif step.name == "details" and attempt.output is not none and attempt.output.texts %}{{ show_details(attempt.output, "details-%d"|format(attempt.number)) }}
         {% elif step.name == "final_approval" and attempt.output is not none and attempt.output.details.texts %}<p>The video of the Edit step, with the title “{{ attempt.output.details.title }}”.</p>
         {% elif step.name == "render" and attempt.output is not none and attempt.output.shots %}{{ show_render(attempt.output, "%s/render/%d"|format(address, attempt.number)) }}
-        {% elif step.name == "shot_list" and attempt.output is not none %}{{ show_shots(attempt.output) }}
+        {% elif step.name == "storyboard" and storyboards.get(attempt.number) %}{{ show_storyboard(storyboards[attempt.number], address) }}
+        {% elif step.name == "shot_list" and attempt.output is not none %}{% if attempt.input.changed_by_owner %}<p>Changed by you: {{ attempt.input.changed_by_owner|join("; ")|replace("_", " ") }}.</p>{% endif %}{{ show_shots(attempt.output) }}
         {% elif step.name == "voice" and attempt.output is not none %}{{ show_voice(attempt.output, "%s/voice/%d"|format(address, attempt.number), voice_use if loop.first else {}, voice_limits) }}
         {% elif step.name == "script" and attempt.output is not none %}{{ show_script(attempt.output, "attempt-%d"|format(attempt.number)) }}
         {% elif attempt.output is not none %}<pre tabindex="0">{{ attempt.output|pretty }}</pre>{% endif %}

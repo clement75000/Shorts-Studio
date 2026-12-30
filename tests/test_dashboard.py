@@ -187,7 +187,7 @@ def test_videos_that_need_the_owner_come_first(store, worker, browser) -> None:
 
 def test_whole_video_can_be_approved_and_published(store, worker, browser) -> None:
     video = add_demo_video(store)
-    for step in ("idea", "script", "preview", "final_approval", "publish"):
+    for step in ("idea", "script", "storyboard", "preview", "final_approval", "publish"):
         run_until_needed(worker)
         attempt = store.attempt_to_approve(video, step).id
         choice = {"choice": 0} if step == "idea" else {}
@@ -229,7 +229,7 @@ def test_error_and_unknown_upload_are_explained(store, worker, browser) -> None:
     assert "No answer from &lt;Claude&gt;" in page
 
     store.retry(video, "market_study")
-    for step in ("idea", "script", "preview", "final_approval", "publish"):
+    for step in ("idea", "script", "storyboard", "preview", "final_approval", "publish"):
         run_until_needed(worker)
         store.approve(video, step, store.attempt_to_approve(video, step).id)
     store.lose_track(store.start(video, "publish", {"code": "SS-1234"}), "Connection lost")
@@ -316,7 +316,7 @@ def actions(app, store, worker) -> list[str]:
     run_until_needed(worker)
     store.add_lesson("last_60_seconds", "script", "Keep the ending for the end")
     paths = [route.path for route in app.app.routes if "POST" in getattr(route, "methods", ())]
-    assert len(paths) == 8  # a new button must be covered here too
+    assert len(paths) == 9  # a new button must be covered here too
     known = {"{video}": str(video), "{step}": "idea", "{lesson}": "1"}
     for name, value in known.items():
         paths = [path.replace(name, value) for path in paths]

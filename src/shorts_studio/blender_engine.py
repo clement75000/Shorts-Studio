@@ -82,7 +82,7 @@ class Blender:
         frames = self.frames_folder(shot, percent)
         wanted = [frames / f"frame_{number:04}.png" for number in range(1, shot.frames + 1)]
         for frame in wanted:
-            if frame.is_file() and not _is_whole(frame):
+            if frame.is_file() and not is_whole(frame):
                 frame.unlink()  # cut off by a power failure, so it is made again
         if all(frame.is_file() for frame in wanted):
             return wanted
@@ -204,7 +204,7 @@ class Blender:
             thread.join()
 
 
-def _is_whole(picture: Path) -> bool:
+def is_whole(picture: Path) -> bool:
     """Whether a PNG has its last bytes."""
     with picture.open("rb") as file:
         size = file.seek(0, os.SEEK_END)

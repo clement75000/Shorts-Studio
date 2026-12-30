@@ -42,8 +42,6 @@ class Job:
 StepFunction = Callable[[Job], Any]
 
 
-# The preview shows the shots, so what the owner says about it is for the shot list.
-FEEDBACK_FROM = {"shot_list": "preview", "details": "final_approval"}
 LEARNING = "lessons"
 
 
@@ -87,7 +85,7 @@ class Worker:
         if step == PUBLISH:
             # Saved before the upload, so that an interrupted upload can be found on the channel.
             input["code"] = f"SS-{secrets.token_hex(4)}"
-        feedback = self._store.last_refusal(project_id, FEEDBACK_FROM.get(step, step))
+        feedback = self._store.feedback(project_id, step)
         earlier = self._store.attempts(project_id, step)
         attempt_id = self._store.start(project_id, step, input)
         number = len(earlier) + 1
