@@ -31,6 +31,7 @@
     {% if doing %}{{ show_skills(doing, false) }}{% endif %}
     {% if drawing %}{{ show_storyboard(drawing, address) }}{% endif %}
     {% if current.name == "render" and look == "running" %}<p>This can take hours. Leave the app and the computer on; the app keeps Windows awake. You can stop it with Ctrl+C at any time: it goes on where it stopped at the next start.</p>{% endif %}
+    {% if look == "queued" and current.refusal %}<p>You asked for: {{ current.refusal }}</p>{% endif %}
     {% if look == "queued" and current.attempts and current.attempts[0].error %}<p>Last try: {{ current.attempts[0].error }}</p>{% endif %}
     {% endif %}
   </div>

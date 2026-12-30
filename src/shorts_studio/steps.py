@@ -41,7 +41,7 @@ STEPS = (
 STEP_BY_NAME = {step.name: step for step in STEPS}
 
 # What can be done again when the owner refuses a result. The first one is the usual choice. A
-# step that is not here is only done again when the owner asks for it.
+# step that is not here is done again itself.
 REDONE_BY = {
     "storyboard": ("shot_list",),
     "preview": ("shot_list", "preview"),
