@@ -8,6 +8,8 @@ Claude Code can use them when it works on this project. The app uses them too: w
 
 `motion-video-design` is also the owner's, from `plugins/motion/skills/motion-video-design` in the same repository, commit `b424a42131ecfcc56978b1ad7b17006db1cbe708`. `motion.py` sends some of its pages to the shot list and to the art director, and the 3D work opens it by itself.
 
+`screenwriting-storytelling` is the owner's too, from `plugins/story/skills/screenwriting-storytelling` in the same repository, commit `e55be49c3af63527d882e01f944cf74b131a4a08`. `storytelling.py` sends some of its pages to the story finder, the script, the script editor and the shot list.
+
 ## Rules
 
 - `CLAUDE.md` and `docs/technical-plan.md` win over anything written in a skill.

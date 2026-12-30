@@ -7,6 +7,7 @@ pages that they need, because they cannot look for them. The 3D artist opens the
 from collections.abc import Sequence
 from pathlib import Path
 
+from shorts_studio import skills
 from shorts_studio.modules import FRAMES_PER_SECOND
 from shorts_studio.paths import SKILLS
 from shorts_studio.video import make_strip
@@ -20,8 +21,7 @@ FEWEST, MOST = 5, 13  # pictures in a strip
 
 def pages(names: Sequence[str]) -> str:
     """Some pages of the skill, for a prompt."""
-    texts = [(SKILL / "references" / f"{name}.md").read_text(encoding="utf-8") for name in names]
-    return "\n".join(texts)
+    return skills.pages(SKILL, names)
 
 
 def for_shots() -> str:

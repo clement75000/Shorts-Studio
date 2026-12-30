@@ -189,6 +189,14 @@ Each part is added by the pull request that first uses it: the prompts with the 
 - It cannot judge rhythm, small shaking or sound, and it does not check facts. The owner still watches the preview.
 - **Not tested yet:** how good its judgement is on real videos. Compare its scores with the owner's opinion on the first ones, then correct the scorecard.
 
+**Storytelling** (added on 30 December 2026) comes from the owner's `screenwriting-storytelling` skill, copied in `.claude/skills`:
+
+- the story finder gets its page about drama, the script its pages about short videos and drama, and the shot list its page about pictures that tell a story;
+- a **script editor**, a separate question to Claude, reads each proven script once and gives at most three notes on the story. The writer answers them, and the new version passes the same rules and the same fact review. If it does not, the proven version before it is used;
+- our rules win over the skill. It refuses any violence, even as backstory, and asks to replace it by another event. That would be false history, so real events are named and only suggested, as before.
+
+This adds one question to Claude for a script that needs no change, and usually three for one that does. Not tested yet: whether the scripts are really better with the real Claude.
+
 **Motion design** (added on 30 December 2026) comes from the owner's `motion-video-design` skill, copied in `.claude/skills`. It is used in three places:
 
 - the shot list gets its pages about the camera and about cuts, below our own rules, the kit and the style guide;

@@ -223,6 +223,7 @@ def test_claude_knows_how_to_plan_camera_and_cuts(run):
     assert "# Cinematography and camera motion" in prompt
     assert "# Editing, transitions and pacing" in prompt
     assert prompt.index("Rules:") < prompt.index("HOW TO PLAN CAMERA AND CUTS")
+    assert "HOW PICTURES TELL A STORY" in prompt
 
 
 def test_lessons_reach_claude(run):
