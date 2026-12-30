@@ -1,0 +1,65 @@
+{
+  "id": "the-clearing",
+  "name": "The Clearing",
+  "status": "approved",
+  "purpose": "The place where the plants stand around Dib like people who know the answer and may not say it",
+  "canonical": "A small open patch of soft green grass with a few round pebbles. One blue flower almost as tall as Dib stands close on the right, one very big blue mushroom behind on the left, a smaller one behind on the right, and pale round hills far away. All the plants lean toward one same place.",
+  "visual": {
+    "architecture": "None. The plants form a loose half circle that is open toward the camera.",
+    "scale": "Flower 0.9 units, big mushroom 2.3 units, second mushroom 1.6 units, hills 3 to 5 units and far away",
+    "materials": "Matte clay for ground, plants and pebbles",
+    "density": "One flower, two giant mushrooms, 3 or 4 tufts of grass that can lean, and up to 8 pebbles. The middle and the answer place stay clear."
+  },
+  "colors": {
+    "ground": "grass",
+    "hills": "hill",
+    "caps": "cap-blue",
+    "mushroom-stems": "cream",
+    "petals": "petal-blue",
+    "flower-heart": "cream",
+    "flower-stem": "stem-green",
+    "flower-leaves": "leaf-green",
+    "tufts": "stem-green",
+    "pebbles": "pebble"
+  },
+  "lighting": {
+    "morning": "Fresh and bright: warm white main light from the upper left, 45 degrees high, sky-morning behind.",
+    "evening": "Low warm sun from the left, 20 degrees high, long soft shadows to the right, sky-evening behind.",
+    "night": "Pale blue moonlight from the upper left, a big moon and a few stars in the glow color, a soft light on the face of Dib, sky-night behind."
+  },
+  "landmarks": {
+    "blue-flower": "One flower with a thick stem and two leaves, 0.65 units to the right of the middle and 0.5 units behind it",
+    "big-mushroom": "A mushroom with a wide blue cap and cream dots, 0.8 units to the left and 2.5 units behind",
+    "second-mushroom": "A smaller mushroom of the same kind, 0.75 units to the right and 3 units behind"
+  },
+  "layout": {
+    "middle": "Dib, on open grass",
+    "left": "Free answer place 0.6 units from Dib, with the big mushroom behind it",
+    "right": "Free answer place 0.6 units from Dib, just in front of the flower",
+    "above": "Free answer place up to 1.2 units above the head of Dib",
+    "near": "Low pebbles and tufts at the sides, never in front of Dib",
+    "far": "Two or three round hills, then the sky"
+  },
+  "near": {},
+  "ambience": "none",
+  "variations": {
+    "visual.density": {
+      "note": "A story may add one or two props, or take away pebbles and tufts. At least 3 leaning plants stay in the widest shot."
+    }
+  },
+  "forbidden": {
+    "straight-garden": {
+      "rule": "The plants never stand straight before the answer has come.",
+      "why": "The lean is what makes this place different from any cartoon garden.",
+      "negative": "upright plants, symmetrical garden"
+    },
+    "crowded": {
+      "rule": "No fence, path, house, tree or field of flowers.",
+      "why": "The few plants must be easy to read on a phone.",
+      "negative": "fence, house, trees, flower field, dense forest"
+    }
+  },
+  "locks": [
+    "landmarks"
+  ]
+}
