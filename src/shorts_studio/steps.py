@@ -30,6 +30,7 @@ STEPS = (
     Step("script", Approval.AFTER),
     Step("voice"),
     Step("shot_list"),
+    Step("storyboard", Approval.AFTER, goes_on=True),
     Step("preview", Approval.AFTER, goes_on=True),
     Step("render", goes_on=True),
     Step("edit", goes_on=True),
@@ -39,6 +40,14 @@ STEPS = (
     Step("analytics"),
 )
 STEP_BY_NAME = {step.name: step for step in STEPS}
+
+# What can be done again when the owner refuses a result. The first one is the usual choice. A
+# step that is not here is done again itself.
+REDONE_BY = {
+    "storyboard": ("shot_list",),
+    "preview": ("shot_list", "preview"),
+    "final_approval": ("details",),
+}
 
 
 def check_steps(names: Sequence[str]) -> None:

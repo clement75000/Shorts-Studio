@@ -292,7 +292,7 @@ def test_the_page_shows_the_universe(tmp_path: Path) -> None:
     assert "Universe: is this right?" in page
     assert 'fill="#8E2F2A"' in page
     assert "Directions not chosen" in page
-    assert "style=" not in page  # the browser would refuse it
+    assert " style=" not in page  # the browser would refuse it
 
 
 # --- The skill's script ---

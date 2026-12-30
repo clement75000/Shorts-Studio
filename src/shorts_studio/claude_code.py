@@ -21,6 +21,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from shorts_studio.chat import Talk
 from shorts_studio.modules import Paused, PlanLimit
 from shorts_studio.processes import tie_to_app
 
@@ -148,9 +149,29 @@ class ClaudeCode:
         arguments += [f"--tools={','.join(tools)}", f"--json-schema={json.dumps(schema)}"]
         if tools:
             arguments.append(f"--allowedTools={','.join(tools)}")
+        talk = Talk(prompt)
+        try:
+            answer = self._talk(talk, arguments, work_folder, prompt, tools, works, on_open)
+        except BaseException as error:
+            talk.stopped(error)
+            raise
+        talk.answer(answer)
+        return answer
+
+    def _talk(
+        self,
+        talk: Talk,
+        arguments: list[str],
+        work_folder: Path,
+        prompt: str,
+        tools: Sequence[str],
+        works: bool,
+        on_open: Callable[[str], None] | None,
+    ) -> Any:
         started, result = False, None
         with self._run(arguments, work_folder, prompt, works) as events:
             for event in events:
+                talk.event(event)
                 match event.get("type"), event.get("subtype"):
                     case "system", "init":
                         _check_isolation(event, tools)

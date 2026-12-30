@@ -11,7 +11,8 @@
     <span class="when">{{ "%.1f"|format(shot.start) }} s, for {{ "%.1f"|format(shot.seconds) }} s</span>
     <div>
       <strong>{{ shot.what }}</strong>
-      <p>“{{ shot.said }}”</p>
+      <p class="spoken">“{{ shot.said }}”</p>
+      {% if shot.why %}<p class="when">Why: {{ shot.why }}</p>{% endif %}
       <p class="when">{{ plain(shot.place) }}, {{ plain(shot.light) }}. Camera: {{ shot.camera.framing }} on {{ plain(shot.camera.target) }}, {{ shot.camera.height }} height, {{ plain(shot.camera.move) }}.</p>
       {% if shot.cast %}<p class="when">{% for member in shot.cast %}{{ plain(member.id) }}: {{ plain(member.action) }}{% if member.goes_to %}, to {{ plain(member.goes_to) }}{% endif %}{{ "; " if not loop.last }}{% endfor %}.</p>{% endif %}
     </div>

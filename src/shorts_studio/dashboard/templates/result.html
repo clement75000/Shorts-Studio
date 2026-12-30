@@ -1,0 +1,37 @@
+{# What one attempt made, whatever its step. A result that has no page of its own is shown as it is
+   saved. Import it "with context": it uses the values of the page. #}
+{% from "ideas.html" import show_ideas %}
+{% from "facts.html" import show_facts %}
+{% from "universe.html" import show_universe %}
+{% from "script.html" import show_script %}
+{% from "voice.html" import show_voice %}
+{% from "shots.html" import show_shots %}
+{% from "storyboard.html" import show_storyboard %}
+{% from "preview.html" import show_preview %}
+{% from "render.html" import show_render %}
+{% from "edit.html" import show_edit %}
+{% from "details.html" import show_details %}
+{% macro show_result(step, attempt, address, is_latest) %}
+{% set output = attempt.output %}
+{% set place = "%s/%s/%d"|format(address, step.name, attempt.number) %}
+{% set prefix = "attempt-%d"|format(attempt.id) %}
+{% if step.name == "storyboard" and storyboards.get(attempt.number) %}{{ show_storyboard(storyboards[attempt.number], address) }}
+{% elif output is none %}
+{% elif step.name == "universe" %}{{ show_universe(output) }}
+{% elif step.name == "idea" and output.ideas %}{{ show_ideas(output.ideas, prefix) }}
+{% elif step.name == "fact_check" %}
+{% set can_confirm = is_latest and step.look == "done" and step.can_retry %}
+{{ show_facts(output, by_hand if is_latest else {}, {"address": address ~ "/fact_check/confirm", "token": form_token, "attempt": attempt.id} if can_confirm else none) }}
+{% elif step.name == "script" %}{{ show_script(output, prefix) }}
+{% elif step.name == "voice" %}{{ show_voice(output, place, voice_use if is_latest else {}, voice_limits) }}
+{% elif step.name == "shot_list" %}
+{% if attempt.input.corrected_during %}<p>Corrected by Claude after the art director looked at the storyboard.</p>{% endif %}
+{{ show_shots(output) }}
+{% elif step.name == "preview" and output.video %}{{ show_preview(output, place ~ "/video") }}
+{% elif step.name == "render" and output.shots %}{{ show_render(output, place) }}
+{% elif step.name == "edit" and output.megabytes %}{{ show_edit(output, place ~ "/video") }}
+{% elif step.name == "details" and output.texts %}{{ show_details(output, prefix) }}
+{% elif step.name == "final_approval" and output.details.texts %}<p>The video of the Edit step, with the title “{{ output.details.title }}”.</p>
+{% else %}<pre tabindex="0">{{ output|pretty }}</pre>
+{% endif %}
+{% endmacro %}

@@ -9,25 +9,27 @@ from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import FastAPI, Form, Request
+from fastapi import Depends, FastAPI, Form, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
-from shorts_studio import skill_log
+from shorts_studio import chat, skill_log
 from shorts_studio.azure_voice import AzureVoice
 from shorts_studio.concepts import Concept
 from shorts_studio.dashboard.security import OnlyFromDashboard
 from shorts_studio.database import open_database
 from shorts_studio.lessons import APP, FOR, LONGEST_LESSON, check
 from shorts_studio.render import describe_progress
-from shorts_studio.steps import PUBLISH, STEP_BY_NAME, Approval
+from shorts_studio.steps import PUBLISH, REDONE_BY, STEP_BY_NAME, Approval
 from shorts_studio.store import Attempt, NotAllowed, Project, StepStatus, Store
+from shorts_studio.storyboard import pictures_of
 from shorts_studio.universe_step import STEP as UNIVERSE
 
 HERE = Path(__file__).parent
 LONGEST_THEME = 200
+LONGEST_WISH = 500  # characters, for one shot
 LONGEST_TITLE = 60  # until a story is chosen; the page shows the whole theme below it
 LONGEST_RESULT = 5000  # characters shown on the page
 
@@ -39,6 +41,7 @@ LABELS = {
     "script": "Script",
     "voice": "Voice",
     "shot_list": "Shot list",
+    "storyboard": "Storyboard",
     "preview": "Preview",
     "render": "Full render",
     "edit": "Edit",
@@ -67,9 +70,11 @@ SKILL_STATES = {
     "stopped": "Stopped",
     "none": "No record",
 }
-# A refused result is made again at once. These steps only show the work of an earlier one, so that
-# one is done again.
-REMADE_BY = {"preview": "shot_list", "final_approval": "details"}
+# What the owner can ask to do again, when there is a choice.
+REDO_LABELS = {
+    "shot_list": "The plan: what happens, the places, the camera",
+    "preview": "Only the 3D work: people, movements, light, details",
+}
 LESSON_GROUPS = {
     "idea": "Story ideas",
     "script": "Script",
@@ -79,6 +84,7 @@ LESSON_GROUPS = {
     APP: "Needs a change of the app",
 }
 FOR_THE_OWNER = ("needs_approval", "failed", "refused", "unknown")
+STEPS_WITH_PICTURES = ("storyboard", "preview", "render")
 
 
 @dataclass(frozen=True)
@@ -100,11 +106,17 @@ class StepView:
     def state(self) -> str:
         return STATES[self.look]
 
+    @property
+    def status(self) -> str:
+        """The step and its state in one line, such as "Script: needs you"."""
+        return f"{self.label}: {self.state[0].lower()}{self.state[1:]}"
+
 
 @dataclass(frozen=True)
 class VideoView:
     project: Project
     steps: list[StepView]
+    still: Path | None = None  # its newest first picture, for the poster
 
     @property
     def current(self) -> StepView | None:
@@ -132,7 +144,26 @@ def _look(status: StepStatus, is_current: bool, refusal: str | None, built: Coll
     return status.state
 
 
-def _view(store: Store, project: Project, built: Collection[str]) -> VideoView:
+def _still(folder: Path, steps: Sequence[StepView]) -> Path | None:
+    """The first shot in the newest pictures of a video. Old pictures may have been deleted."""
+    attempts = [a for step in steps if step.name in STEPS_WITH_PICTURES for a in step.attempts]
+    for attempt in sorted(attempts, key=lambda attempt: attempt.id, reverse=True):
+        if attempt.step == "storyboard":
+            pictures = pictures_of(folder / "storyboard" / str(attempt.number))
+            path = next((pictures[name] for name in sorted(pictures) if name[:5] == "shot-"), None)
+        else:
+            shots = (attempt.output or {}).get("shots")
+            path = _middle_picture(shots[0]) if shots else None
+        if path and path.is_file():
+            return path
+    return None
+
+
+def _middle_picture(shot: Mapping[str, Any]) -> Path:
+    return Path(shot["folder"]) / f"frame_{(shot['frames'] + 1) // 2:04}.png"
+
+
+def _view(store: Store, project: Project, built: Collection[str], data: Path) -> VideoView:
     current = store.current_step(project.id)
     steps = []
     for status in store.steps(project.id):
@@ -148,16 +179,59 @@ def _view(store: Store, project: Project, built: Collection[str]) -> VideoView:
                 attempts=store.attempts(project.id, status.name)[::-1],
             )
         )
-    return VideoView(project, steps)
+    return VideoView(project, steps, _still(data / "videos" / str(project.id), steps))
+
+
+def _groups(views: Sequence[VideoView]) -> list[tuple[str, list[VideoView]]]:
+    """The videos by who has to act. A group without videos is left out."""
+    groups = {"Waiting for you": [], "In production": [], "Finished": []}
+    for view in views:
+        if view.needs_owner:
+            groups["Waiting for you"].append(view)
+        else:
+            groups["In production" if view.current else "Finished"].append(view)
+    return [(name, videos) for name, videos in groups.items() if videos]
 
 
 def _progress(data: Path, view: VideoView) -> str:
     """How far the step that runs now has come, when it makes pictures."""
     step = view.current
-    if not step or step.name not in ("preview", "render") or step.look != "running":
+    if not step or step.name not in ("storyboard", "preview", "render") or step.look != "running":
         return ""
     number = step.attempts[0].number
     return describe_progress(data / "videos" / str(view.project.id) / step.name / str(number))
+
+
+@dataclass(frozen=True)
+class Storyboard:
+    """A shot list with the pictures that are ready."""
+
+    number: int  # of the storyboard's attempt
+    plan: dict[str, Any]
+    pictures: Collection[str]  # names of shots, and "before-0" for the changes
+    result: Mapping[str, Any]  # empty while it is being made
+
+    def changes(self, shot: str) -> list[dict[str, Any]]:
+        """What was changed in a shot, or in the whole plan if the name is empty."""
+        return [change for change in self.result.get("changes", []) if change["shot"] == shot]
+
+
+def _storyboards(folder: Path, view: VideoView) -> dict[int, Storyboard]:
+    steps = {step.name: step for step in view.steps}
+    if "storyboard" not in steps:
+        return {}
+    plans = {attempt.id: attempt.output for attempt in steps["shot_list"].attempts}
+    found = {}
+    for attempt in steps["storyboard"].attempts:
+        result = attempt.output or {}
+        plan = result.get("plan") or plans[attempt.input["uses_attempts"]["shot_list"]]
+        pictures = pictures_of(folder / "storyboard" / str(attempt.number))
+        found[attempt.number] = Storyboard(attempt.number, plan, pictures.keys(), result)
+    return found
+
+
+async def _form(request: Request) -> dict[str, str]:
+    return {name: str(value) for name, value in (await request.form()).items()}
 
 
 @dataclass(frozen=True)
@@ -235,6 +309,12 @@ def _pretty(value: Any) -> str:
     return text
 
 
+def _shot_name(name: str) -> str:
+    """The name that the owner sees: "Shot 11" for "shot-11"."""
+    kind, _, number = name.partition("-")
+    return f"Shot {int(number)}" if kind == "shot" and number.isdecimal() else name
+
+
 def _local_time(saved: str) -> str:
     return datetime.fromisoformat(saved).astimezone().strftime("%d %b %Y, %H:%M:%S")
 
@@ -251,13 +331,20 @@ def create_app(
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     pages = Jinja2Templates(directory=HERE / "templates")
-    pages.env.filters |= {"pretty": _pretty, "local_time": _local_time}
+    pages.env.filters |= {
+        "pretty": _pretty,
+        "local_time": _local_time,
+        "shot_name": _shot_name,
+    }
     pages.env.globals |= {
         "demo": demo,
         "worker_is_on": worker_is_on,
         "concepts": concepts,
         "problems": problems,
         "longest_theme": LONGEST_THEME,
+        "longest_wish": LONGEST_WISH,
+        "redone_by": REDONE_BY,
+        "redo_labels": REDO_LABELS,
     }
 
     @contextmanager
@@ -293,20 +380,21 @@ def create_app(
     @app.get("/")
     def videos(request: Request) -> Response:
         with open_store() as store:
-            views = [_view(store, project, built) for project in reversed(store.projects())]
-        views.sort(key=lambda view: not view.needs_owner)
-        return page(request, "videos.html", videos=views)
+            projects = reversed(store.projects())
+            views = [_view(store, project, built, database.parent) for project in projects]
+        return page(request, "videos.html", groups=_groups(views))
 
     @app.get("/videos/{video}")
     def video_page(request: Request, video: int) -> Response:
         with open_store() as store:
-            view = _view(store, store.project(video), built)
+            view = _view(store, store.project(video), built, database.parent)
             by_hand = store.facts_by_hand(video)
             voice_use = store.voice_use()
             to_approve = None
             progress = _progress(database.parent, view)
             folder = database.parent / "videos" / str(video)
             made = {step.name: _skill_views(folder, step) for step in view.steps}
+            storyboards = _storyboards(folder, view)
             if view.current and view.current.look == "needs_approval":
                 to_approve = store.attempt_to_approve(video, view.current.name)
             elif view.current and view.current.name == PUBLISH and view.current.look == "failed":
@@ -320,11 +408,55 @@ def create_app(
             progress=progress,
             skills=_overview(view, concepts.get(view.project.concept), made),
             skills_of=made,
+            storyboards=storyboards,
             voice_use=voice_use,
             voice_limits={AzureVoice.service: AzureVoice.monthly_limit},
             confirms=bool(view.current)
             and STEP_BY_NAME[view.current.name].approval is Approval.BEFORE,
         )
+
+    @app.get("/videos/{video}/chat")
+    def conversation(
+        video: int, at: str = "", seen: str = "", after: int | None = None
+    ) -> dict[str, Any]:
+        """The messages between the app and Claude in one attempt, such as "script/2".
+
+        Without `at`, the newest attempt. `after` continues the attempt that the page has `seen`.
+        """
+        with open_store() as store:
+            tries = [a for step in store.steps(video) for a in store.attempts(video, step.name)]
+        folder = database.parent / "videos" / str(video)
+        tries.sort(key=lambda attempt: attempt.id, reverse=True)
+        chats = {
+            f"{attempt.step}/{attempt.number}": attempt
+            for attempt in tries
+            if (folder / attempt.step / str(attempt.number) / chat.FILE).is_file()
+        }
+        at = at or next(iter(chats), "")
+        if at and at not in chats:
+            raise LookupError("There is no such conversation")
+        messages, following, skipped = (
+            chat.read(folder / at, after if seen == at else None) if at else ([], 0, 0)
+        )
+        return {
+            "at": at,
+            "running": bool(at) and chats[at].state == "running",
+            "messages": messages,
+            "next": following,
+            "skipped": skipped,
+            "chats": [
+                {"at": name, "label": f"{LABELS[attempt.step]}, attempt {attempt.number}"}
+                for name, attempt in chats.items()
+            ],
+        }
+
+    @app.get("/videos/{video}/still")
+    def still(video: int) -> Response:
+        with open_store() as store:
+            path = _view(store, store.project(video), built, database.parent).still
+        if path is None:
+            raise LookupError("This video has no picture yet")
+        return FileResponse(path, media_type="image/png")
 
     @app.get("/videos/{video}/voice/{number}")
     def hear(video: int, number: int) -> Response:
@@ -350,6 +482,39 @@ def create_app(
             raise LookupError("There is no such video")
         return FileResponse(output["video"], media_type="video/mp4")
 
+    @app.get("/videos/{video}/storyboard/{number}/{shot}")
+    def drawing(video: int, number: int, shot: str) -> Response:
+        """The picture of a shot. The address names the shot, and the app knows the file."""
+        with open_store() as store:
+            store.project(video)
+        attempt = database.parent / "videos" / str(video) / "storyboard" / str(number)
+        path = pictures_of(attempt).get(shot)
+        if path is None:
+            raise LookupError("There is no such picture")
+        return FileResponse(path, media_type="image/png")
+
+    @app.post("/videos/{video}/storyboard/ask")
+    def ask_for_changes(video: int, form: Annotated[dict[str, str], Depends(_form)]) -> Response:
+        """The owner says in words what should change, and Claude plans the shots again."""
+        attempt = form.get("attempt", "")
+        with open_store() as store:
+            boards = store.attempts(video, "storyboard")
+            shown = next((a for a in boards if str(a.id) == attempt and a.output), None)
+            if shown is None:
+                raise NotAllowed("This is not the latest version. Reload the page and look again")
+            wishes = []
+            for number, shot in enumerate(shown.output["plan"]["shots"], 1):
+                if wish := " ".join(form.get(f"note.{shot['name']}", "").split()):
+                    wishes.append(f"Shot {number}: {wish[:LONGEST_WISH]}")
+            if wish := " ".join(form.get("note", "").split()):
+                wishes.append(f"Whole video: {wish[:2000]}")
+            if not wishes:
+                raise NotAllowed("Say what Claude should change, for a shot or the whole video")
+            [again] = REDONE_BY["storyboard"]
+            store.reject(video, "storyboard", shown.id, "\n".join(wishes), again)
+            store.retry(video, again)
+        return to_video(video)
+
     @app.get("/videos/{video}/render/{number}/{shot}")
     def picture(video: int, number: int, shot: int) -> Response:
         """One picture from the middle of a shot, at its full size."""
@@ -359,8 +524,7 @@ def create_app(
         shots = output.get("shots", []) if output else []
         if not 1 <= shot <= len(shots):
             raise LookupError("There is no such picture")
-        chosen = shots[shot - 1]
-        path = Path(chosen["folder"]) / f"frame_{(chosen['frames'] + 1) // 2:04}.png"
+        path = _middle_picture(shots[shot - 1])
         if not path.is_file():
             raise LookupError("The picture was deleted")
         return FileResponse(path, media_type="image/png")
@@ -382,13 +546,21 @@ def create_app(
 
     @app.post("/videos/{video}/{step}/refuse")
     def refuse(
-        video: int, step: str, attempt: Annotated[int, Form()], note: Annotated[str, Form()] = ""
+        video: int,
+        step: str,
+        attempt: Annotated[int, Form()],
+        note: Annotated[str, Form()] = "",
+        redo: Annotated[str, Form()] = "",
     ) -> Response:
         if not note.strip():
             raise NotAllowed("Say what should change, so the next try can be better")
+        again = REDONE_BY.get(step, ())
+        if redo and redo not in again:
+            raise NotAllowed("Choose what should be done again")
+        redo = redo or next(iter(again), "")
         with open_store() as store:
-            store.reject(video, step, attempt, note.strip())
-            store.retry(video, REMADE_BY.get(step, step))
+            store.reject(video, step, attempt, note.strip(), redo or None)
+            store.retry(video, redo or step)
         return to_video(video)
 
     @app.post("/videos/{video}/fact_check/confirm")

@@ -10,7 +10,7 @@
   {% if world.palette %}
   <ul class="palette">
     {% for color in world.palette %}
-    <li><svg viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" fill="{{ color.hex }}"/></svg> {{ color.name|replace("-", " ") }} <span class="when">{{ color.hex }}, {{ color.role }}</span></li>
+    <li><svg viewBox="0 0 25 15" aria-hidden="true"><rect width="25" height="15" fill="{{ color.hex }}"/></svg> {{ color.name|replace("-", " ") }} <span class="when">{{ color.hex }}, {{ color.role }}</span></li>
     {% endfor %}
   </ul>
   {% endif %}

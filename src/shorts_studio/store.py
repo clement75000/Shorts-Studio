@@ -6,13 +6,13 @@ this file, so the worker and the dashboard cannot skip an approval or publish tw
 
 import json
 import sqlite3
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
 from shorts_studio.database import transaction
-from shorts_studio.steps import PUBLISH, STEP_BY_NAME, Approval, check_steps
+from shorts_studio.steps import PUBLISH, REDONE_BY, STEP_BY_NAME, Approval, check_steps
 
 
 class NotAllowed(Exception):
@@ -143,6 +143,22 @@ class Store:
         ).fetchone()
         return row["note"] if row and not row["approved"] else None
 
+    def feedback(self, project_id: int, step: str) -> str | None:
+        """What the owner wants changed when this step runs again, from their latest refusal."""
+        sources = [name for name, steps in REDONE_BY.items() if step in steps] or [step]
+        found = []
+        for source in sources:
+            row = self._db.execute(
+                "SELECT id, approved, note, redo FROM approvals WHERE attempt_id = ("
+                " SELECT max(id) FROM attempts WHERE project_id = ? AND step = ?"
+                ") AND step = ? ORDER BY id DESC LIMIT 1",
+                (project_id, source, source),
+            ).fetchone()
+            is_mine = row and (source == step or row["redo"] in (None, step))
+            if is_mine and not row["approved"]:
+                found.append((row["id"], row["note"]))
+        return max(found)[1] if found else None
+
     def choices(self, project_id: int) -> dict[str, int]:
         """What the owner chose in the latest result of each step that offers several."""
         rows = self._db.execute(
@@ -249,16 +265,39 @@ class Store:
             return False
         return True
 
-    def finish(self, attempt_id: int, output: Any = None) -> None:
-        """Saves the result. The step is done, or waits for the owner's approval."""
+    def finish(
+        self, attempt_id: int, output: Any = None, corrected: Mapping[str, Any] | None = None
+    ) -> None:
+        """Saves the result. The step is done, or waits for the owner's approval.
+
+        `corrected` holds new results of earlier steps, if this step found mistakes in them. Each
+        one becomes a new attempt of its own step, so that everything after it uses it.
+        """
         data = json.dumps(output)
         with transaction(self._db):
             attempt = self._running(attempt_id)
+            for step, result in (corrected or {}).items():
+                self._correct(attempt, step, json.dumps(result))
             self._close(attempt, "done", output=data)
             if STEP_BY_NAME[attempt.step].approval is Approval.AFTER:
                 self._set_step(attempt.project_id, attempt.step, "needs_approval")
             else:
                 self._step_done(attempt.project_id, attempt.step)
+
+    def _correct(self, by: Attempt, step: str, data: str) -> None:
+        names = [status.name for status in self.steps(by.project_id)]
+        if names.index(step) >= names.index(by.step) or STEP_BY_NAME[step].approval is not (
+            Approval.NONE
+        ):
+            raise NotAllowed(f"{by.step} may not correct {step}")
+        last = self.attempts(by.project_id, step)[-1]
+        given = json.dumps((last.input or {}) | {"corrected_during": by.step})
+        self._db.execute(
+            "INSERT INTO attempts"
+            " (project_id, step, number, state, input, output, started_at, finished_at)"
+            " VALUES (?, ?, ?, 'done', ?, ?, ?, ?)",
+            (by.project_id, step, last.number + 1, given, data, _now(), _now()),
+        )
 
     def fail(self, attempt_id: int, error: str) -> None:
         """Records an error. For publishing, use it only if nothing can have been uploaded."""
@@ -418,15 +457,18 @@ class Store:
             else:
                 self._step_done(project_id, step)
 
-    def reject(self, project_id: int, step: str, attempt_id: int, note: str) -> None:
+    def reject(
+        self, project_id: int, step: str, attempt_id: int, note: str, redo: str | None = None
+    ) -> None:
         """Refuses a result. The step stops until the owner asks for a retry.
 
+        `redo` is the step that must read the note, if there are several.
         The owner may instead retry an earlier step, such as the edit of a refused video.
         """
         if STEP_BY_NAME[step].approval is not Approval.AFTER:
             raise NotAllowed(f"There is no result of {step} to refuse")
         with transaction(self._db):
-            self._decide(project_id, step, attempt_id, False, note)
+            self._decide(project_id, step, attempt_id, False, note, redo=redo)
             self._set_step(project_id, step, "failed")
 
     def confirm_fact(self, project_id: int, attempt_id: int, claim: int, note: str) -> None:
@@ -537,6 +579,7 @@ class Store:
         approved: bool,
         note: str,
         choice: int | None = None,
+        redo: str | None = None,
     ) -> None:
         status = self.step(project_id, step)
         before = STEP_BY_NAME[step].approval is Approval.BEFORE
@@ -556,9 +599,9 @@ class Store:
             raise NotAllowed("This is not the latest version. Reload the page and look again")
         self._db.execute(
             "INSERT INTO approvals"
-            " (project_id, step, attempt_id, approved, note, choice, decided_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (project_id, step, attempt_id, int(approved), note, choice, _now()),
+            " (project_id, step, attempt_id, approved, note, choice, redo, decided_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (project_id, step, attempt_id, int(approved), note, choice, redo, _now()),
         )
 
     # --- Small helpers, always called inside a transaction ---

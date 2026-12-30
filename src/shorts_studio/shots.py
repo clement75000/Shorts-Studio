@@ -27,6 +27,7 @@ DRAFTS_AFTER_REVIEW = 2
 MOST_SHOTS = 14
 MOST_MODELS = 6  # in one shot, for the graphics card
 SHORTEST, LONGEST = 1.0, 6.0  # seconds
+PLANNED = ("line", "word", "what", "why", "place", "light", "camera", "cast")  # by Claude
 ENDING = 1.0  # seconds that the last picture stays after the voice, if the concept has room
 
 RULES = f"""
@@ -51,6 +52,8 @@ Rules:
 - Two shots in a row must not have the same place, framing, height and target.
 - Show nothing that the facts contradict. Never show wounds, blood, bodies or killing.
 - "what" says in one plain sentence what the viewer sees. It never appears in the video.
+- "why" tells the owner of the app, in one short plain sentence, why you chose this picture and this
+  camera for this moment.
 """
 
 
@@ -76,26 +79,50 @@ class BadShots(Exception):
 def plan_shots(job: Job, concept: Concept) -> Any:
     if "voice" not in job.results:
         raise NotImplementedError("Shots for a concept without a voice are not built yet")
-    voice = job.results["voice"]
-    lines = words_by_line(voice["words"])
-    length = min(max(concept.longest, voice["seconds"]), voice["seconds"] + ENDING)
+    lines, length = _times(job, concept)
     base = _prompt(job, concept, lines)
     with at_work(job, "shots", concept) as delivery:
         plan = _good_plan(job, concept, base, lines, length, DRAFTS)
         delivery.says(_summary(plan))
     if notes := shot_review.judge(job, concept, plan, base):
-        again = [base, "Your last plan:", json.dumps(plan), ""]
-        again += ["The art director asks for these changes. Keep what already works:"]
-        again += [f"- {note}" for note in notes]
+        question = _again(base, plan, notes)
         try:
             with at_work(job, "shots", concept) as delivery:
-                plan = _good_plan(
-                    job, concept, "\n".join(again), lines, length, DRAFTS_AFTER_REVIEW
-                )
+                plan = _good_plan(job, concept, question, lines, length, DRAFTS_AFTER_REVIEW)
                 delivery.says(f"Corrected after the review. {_summary(plan)}")
         except BadShots as error:
             log.warning("The art director's changes are not used: %s", error)
     return _result(plan, lines, length)
+
+
+def correct_shots(
+    job: Job, concept: Concept, plan: Mapping[str, Any], notes: Sequence[str]
+) -> dict[str, Any]:
+    """The shot list after the changes that the art director asks for. The rules stay the same."""
+    lines, length = _times(job, concept)
+    mine = {
+        "cast": plan["cast"],
+        "shots": [{name: shot[name] for name in PLANNED} for shot in plan["shots"]],
+        "missing": plan["missing"],
+    }
+    question = _again(_prompt(job, concept, lines), mine, notes)
+    better = _good_plan(job, concept, question, lines, length, DRAFTS_AFTER_REVIEW)
+    return _result(better, lines, length)
+
+
+def _times(job: Job, concept: Concept) -> tuple[dict[str, list[Mapping[str, Any]]], float]:
+    """The words of each line, and the length of the video."""
+    voice = job.results["voice"]
+    length = min(max(concept.longest, voice["seconds"]), voice["seconds"] + ENDING)
+    return words_by_line(voice["words"]), length
+
+
+def _again(base: str, plan: Mapping[str, Any], notes: Sequence[str]) -> str:
+    asked = "The art director asks for these changes. Keep what already works, and leave the other"
+    asked += " shots exactly as they are:"
+    return "\n".join(
+        [base, "Your last plan:", json.dumps(plan), "", asked, *(f"- {note}" for note in notes)]
+    )
 
 
 def _summary(plan: Mapping[str, Any]) -> str:
@@ -197,7 +224,8 @@ def _prompt(job: Job, concept: Concept, lines) -> str:
         if job.history:
             before = {name: job.history[-1][name] for name in ("cast", "shots")}
             parts.append(
-                f"The last shot list, which the owner saw as a video:\n{json.dumps(before)}\n"
+                "The last shot list, which the owner saw as pictures or as a video:\n"
+                f"{json.dumps(before)}\n"
             )
         parts.append(f"The owner refused it. Change only what they ask for:\n{job.feedback}\n")
     return "\n".join(parts)
@@ -230,6 +258,7 @@ def _schema(kit: Kit, lines: Sequence[str]) -> dict[str, Any]:
         "line": one_of(lines),
         "word": {"type": "integer"},
         "what": TEXT,
+        "why": TEXT,
         "place": one_of(kit.places),
         "light": one_of(kit.lights),
         "camera": fields(camera | {"target": TEXT}),
@@ -254,6 +283,7 @@ def _read(answer: Any) -> dict[str, Any]:
                     "line": str(shot["line"]),
                     "word": int(shot["word"]),
                     "what": str(shot["what"]).strip(),
+                    "why": str(shot.get("why", "")).strip(),
                     "place": str(shot["place"]),
                     "light": str(shot["light"]),
                     "camera": {
@@ -277,12 +307,12 @@ def _read(answer: Any) -> dict[str, Any]:
 
 
 def find_problems(plan: Mapping[str, Any], kit: Kit, lines, length: float) -> list[str]:
-    models = {member["id"]: member["model"] for member in plan["cast"]}
     problems = _cast_problems(plan["cast"], kit)
     shots = plan["shots"]
     if not 1 <= len(shots) <= MOST_SHOTS:
         problems.append(f"There are {len(shots)} shots; plan 1 to {MOST_SHOTS}.")
     problems += _length_problems(shots, lines, length)
+    models = {member["id"]: member["model"] for member in plan["cast"]}
     for number, shot in enumerate(shots, 1):
         problems += [f"Shot {number} {text}" for text in _shot_problems(shot, models, kit)]
     problems += _missing_fixtures(shots, models, kit)
@@ -433,7 +463,7 @@ def _result(plan: Mapping[str, Any], lines, length: float) -> dict[str, Any]:
                 "seconds": round((end - start) / FRAMES_PER_SECOND, 3),
                 "frames": end - start,
                 "said": said,  # for the dashboard only
-                **{name: shot[name] for name in ("what", "place", "light", "camera", "cast")},
+                **{name: shot[name] for name in PLANNED},
             }
         )
     used = {member["id"] for shot in shots for member in shot["cast"]}
