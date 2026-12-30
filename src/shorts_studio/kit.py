@@ -15,6 +15,7 @@ from shorts_studio.settings import Settings
 class Place:
     description: str
     spots: Mapping[str, str]  # marked positions, with what they are
+    too_close: tuple[tuple[str, str], ...] = ()  # pairs where two people would touch
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ class Model:
     actions: Mapping[str, str]
     only_at: tuple[str, ...]  # spots; empty if it can be anywhere
     credits: Mapping[str, str]  # by style: what every video that shows it must say
+    person: bool = False
 
 
 @dataclass(frozen=True)
@@ -37,7 +39,8 @@ def load_kit(path: Path) -> Kit:
     lights = _names(settings.section("lights"))
     places, models = {}, {}
     for name, part in _parts(settings.section("places")):
-        places[name] = Place(part.text("description"), _names(part.section("spots")))
+        named = _names(part.section("spots"))
+        places[name] = Place(part.text("description"), named, _too_close(part, named))
         part.refuse_unknown()
     spots = {spot for place in places.values() for spot in place.spots}
     for name, part in _parts(settings.section("models")):
@@ -47,10 +50,21 @@ def load_kit(path: Path) -> Kit:
                 part.fail(f"only_at names a spot that no place has: {spot}")
         actions = _names(part.section("actions"))
         credits = _names(part.section("credits")) if "credits" in part.values else {}
-        models[name] = Model(part.text("description"), actions, tuple(only_at), credits)
+        person = "person" in part.values and part.take("person", bool, "true or false")
+        models[name] = Model(part.text("description"), actions, tuple(only_at), credits, person)
         part.refuse_unknown()
     settings.refuse_unknown()
     return Kit(lights, places, models)
+
+
+def _too_close(part: Settings, spots: Mapping[str, str]) -> tuple[tuple[str, str], ...]:
+    if "too_close" not in part.values:
+        return ()
+    pairs = part.take("too_close", list, "a list of pairs of spots")
+    for pair in pairs:
+        if not isinstance(pair, list) or len(pair) != 2 or not all(s in spots for s in pair):
+            part.fail(f"too_close needs pairs of spots of this place, not {pair}")
+    return tuple((one, two) for one, two in pairs)
 
 
 def _parts(section: Settings) -> list[tuple[str, Settings]]:

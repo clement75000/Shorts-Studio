@@ -125,6 +125,19 @@ audio { width: 100%; max-width: 40rem; }
 
 .description { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; max-height: none; }
 
+/* The skills */
+.skills { list-style: none; margin: 0.75rem 0 2.25rem; padding: 0; background: var(--sheet); }
+.skills li { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 0.25rem 1rem; padding: 0.75rem 1.25rem; border-left: 5px solid var(--empty); }
+.skills li + li { border-top: 1px solid var(--desk); }
+.skills .delivered { border-left-color: var(--done); }
+.skills .working { border-left-color: var(--you); }
+.skills .stopped { border-left-color: var(--bad); }
+.skills p { overflow-wrap: anywhere; }
+.skill { display: inline-block; border: 1px solid var(--soft); border-radius: 4px; padding: 0 0.4rem; margin: 0.15rem 0.1rem 0.15rem 0; }
+.skill.opened { border-color: var(--done); color: var(--ink); }
+article .skills { margin: 0.25rem 0; }
+article .skills li { grid-template-columns: minmax(0, 1fr); }
+
 /* Steps */
 .list-title { margin-bottom: 0.5rem; }
 .steps { list-style: none; margin: 0; padding: 0; background: var(--sheet); }
@@ -139,6 +152,7 @@ details > :not(summary) { margin: 0.5rem 1.25rem 1.25rem; }
 article { display: grid; gap: 0.4rem; }
 details form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
 @media (max-width: 36rem) {
+  .skills li { grid-template-columns: minmax(0, 1fr); }
   .new-video, .new-lesson { grid-template-columns: 1fr; }
   .new-video button { justify-self: start; }
   .ideas dl { grid-template-columns: 1fr; }

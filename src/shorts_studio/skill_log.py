@@ -1,0 +1,166 @@
+"""Which skill does what in each step, and what it delivered.
+
+`TASKS` is the plan, shown before the work starts. During a step, each task writes in the
+attempt's folder when it starts and what it delivers, so the page shows it at once. A failed or
+interrupted attempt keeps its log too.
+"""
+
+import json
+import logging
+import time
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from shorts_studio.concepts import Concept
+from shorts_studio.modules import Paused, PlanLimit
+from shorts_studio.worker import Job
+
+log = logging.getLogger(__name__)
+
+FILE = "skills.json"
+LONGEST = 600  # characters of a delivery
+
+STORY = "screenwriting-storytelling"
+MOTION = "motion-video-design"
+DIRECTOR = "art-director"
+UNIVERSE = "universe-architect"
+# What the 3D artist must open before it writes code. It chooses the other Blender skills itself.
+FOR_THE_ARTIST = (
+    "blender-character-rigging",
+    "blender-animation",
+    "blender-pbr-materials",
+    "blender-camera-framing",
+    "blender-asset-qa",
+)
+
+
+@dataclass(frozen=True)
+class Task:
+    step: str
+    work: str
+    skills: tuple[str, ...]
+    universe: bool = True  # it also gets the universe of the concept, if there is one
+
+    def skills_for(self, concept: Concept | None) -> tuple[str, ...]:
+        has_world = self.universe and concept is not None and concept.universe is not None
+        return (*self.skills, UNIVERSE) if has_world else self.skills
+
+
+TASKS = {
+    "ideas": Task("idea", "Finds the drama in each story", (STORY,)),
+    "script": Task("script", "Writes the script", (STORY,)),
+    "editor": Task("script", "Reviews the story and asks for changes", (STORY,)),
+    "shots": Task("shot_list", "Plans the pictures, the camera and the cuts", (STORY, MOTION)),
+    "plan_review": Task(
+        "shot_list",
+        "Judges the plan before any 3D work, and asks for changes",
+        (DIRECTOR, STORY, MOTION),
+    ),
+    "build": Task(
+        "preview",
+        "Builds the people, their movements, the places and the light",
+        (MOTION, *FOR_THE_ARTIST),
+    ),
+    "look": Task("preview", "Looks at the pictures and asks for fixes", (DIRECTOR, MOTION)),
+    "details": Task("details", "Writes the title and the description", (STORY,), universe=False),
+}
+
+
+@dataclass
+class Delivery:
+    """What a task says about its work while it goes on."""
+
+    _save: Callable[[], None]
+    text: str = ""
+    opened: list[str] = field(default_factory=list)  # skills that Claude opened by itself
+
+    def says(self, text: str) -> None:
+        self.text = " ".join(text.split())[:LONGEST]
+
+    def opens(self, skill: str) -> None:
+        if skill not in self.opened:
+            self.opened.append(skill)
+            self._save()
+
+
+@contextmanager
+def at_work(job: Job, name: str, concept: Concept) -> Iterator[Delivery]:
+    """Shows a task on the page while the block runs, then what it delivered."""
+    entries = read(job.folder)
+    entry: dict[str, Any] = {
+        "task": name,
+        "skills": list(TASKS[name].skills_for(concept)),
+        "state": "working",
+        "started": _now(),
+    }
+    entries.append(entry)
+
+    def save() -> None:
+        entry.update(delivered=delivery.text, opened=list(delivery.opened))
+        _write(job.folder, entries)
+
+    delivery = Delivery(save)
+    save()
+    try:
+        yield delivery
+    except BaseException as error:
+        entry["state"] = "waiting" if isinstance(error, Paused | PlanLimit) else "stopped"
+        delivery.says(delivery.text or str(error) or type(error).__name__)
+        raise
+    else:
+        entry["state"] = "delivered"
+    finally:
+        entry["ended"] = _now()
+        save()
+
+
+def reuse(job: Job, name: str, concept: Concept, text: str) -> None:
+    """Work of an earlier try that is used again."""
+    with at_work(job, name, concept) as delivery:
+        delivery.says(f"Made in an earlier try, and used again. {text}")
+
+
+def read(folder: Path) -> list[dict[str, Any]]:
+    """The log of one attempt. Empty if no skill worked, or if an older version made it."""
+    try:
+        found = json.loads((folder / FILE).read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return []
+    known = isinstance(found, list) and all(isinstance(entry, dict) for entry in found)
+    return [entry for entry in found if entry.get("task") in TASKS] if known else []
+
+
+def planned(steps: Sequence[str], concept: Concept | None) -> list[tuple[str, Task]]:
+    """The tasks of a video, in the order of the work."""
+    builds = concept is None or concept.claude_builds
+    return [
+        (name, task)
+        for name, task in TASKS.items()
+        if task.step in steps and (task.step != "preview" or builds)
+    ]
+
+
+def _write(folder: Path, entries: list[dict[str, Any]]) -> None:
+    """Never stops a step: this is only information for the owner."""
+    new = folder / f"{FILE}.new"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        new.write_text(json.dumps(entries, ensure_ascii=False), encoding="utf-8")
+    except OSError as error:
+        log.warning("The work of the skills could not be noted: %s", error)
+        return
+    for _ in range(10):
+        try:
+            new.replace(folder / FILE)
+            return
+        except OSError:
+            time.sleep(0.05)  # Windows refuses while the page reads the file
+    log.warning("The work of the skills could not be noted")
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")

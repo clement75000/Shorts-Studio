@@ -10,6 +10,7 @@ lamps = "Night. Dark, lit by a few small warm oil lamps"
 
 [places.palace_hall]
 description = "A tall hall of a Roman palace: painted walls, columns, a doorway with a curtain rail"
+too_close = [["curtain_rail", "behind_curtain"]] # 33 cm: two people would stand in each other
 [places.palace_hall.spots]
 curtain_rail = "In the doorway, where a curtain hangs"
 behind_curtain = "Just behind the curtain rail"
@@ -27,6 +28,7 @@ far = "The far end, small in the distance"
 
 [models.roman_man]
 description = "A Roman man in a tunic and toga"
+person = true
 [models.roman_man.actions]
 stand = "Stands and breathes"
 hide = "Stands stiff against a wall or curtain; behind a curtain, only the feet show below it"
@@ -38,6 +40,7 @@ fall_to_knees = "Drops to the knees, hands raised"
 
 [models.roman_soldier]
 description = "A Roman soldier in armor, with a red cloak and a helmet; the sword stays in its sheath"
+person = true
 [models.roman_soldier.credits]
 # Its licence asks for this in the description of every video that shows it.
 realistic = """

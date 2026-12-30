@@ -70,6 +70,18 @@ def fake(tmp_path: Path) -> Fake:
 # --- Asking ---
 
 
+def test_the_3d_work_has_no_time_limit_and_says_what_it_opens(fake: Fake, tmp_path: Path) -> None:
+    tools = [*claude_code.WORK_TOOLS, "StructuredOutput"]
+    read = {"type": "tool_use", "name": "Read", "input": {"file_path": "skills/x/SKILL.md"}}
+    write = {"type": "tool_use", "name": "Write", "input": {"file_path": "skills/y/z"}}
+    said = {"type": "assistant", "message": {"content": [read, write, {"type": "text"}]}}
+    fake.will(start(tools=tools), said, {"type": "assistant", "message": "?"}, result())
+    fake.claude._seconds = 0  # the limit of a question
+    opened = []
+    assert fake.claude.work(tmp_path, "Build", SCHEMA, opened.append) == {"title": "Pompeii"}
+    assert opened == ["skills/x/SKILL.md"]
+
+
 def test_answer_in_the_wanted_format(fake: Fake) -> None:
     assert fake.ask() == {"title": "Pompeii"}
 

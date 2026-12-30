@@ -8,6 +8,7 @@ from shorts_studio import storytelling, universe
 from shorts_studio.concepts import Concept, Criterion
 from shorts_studio.lessons import for_prompt
 from shorts_studio.schemas import fields, list_of
+from shorts_studio.skill_log import at_work
 from shorts_studio.worker import Job
 
 IDEAS = 5
@@ -42,8 +43,12 @@ def use_theme(job: Job) -> Any:
 
 
 def find_stories(job: Job, concept: Concept) -> Any:
-    ideas = job.modules.claude.ask(build_prompt(job, concept), schema(concept.scoring))
-    return {"ideas": score(ideas, concept.scoring)}
+    with at_work(job, "ideas", concept) as delivery:
+        answer = job.modules.claude.ask(build_prompt(job, concept), schema(concept.scoring))
+        ideas = score(answer, concept.scoring)
+        best = ideas[0]
+        delivery.says(f"{len(ideas)} ideas. The best: “{best['title']}”, {best['score']} of 100")
+    return {"ideas": ideas}
 
 
 def build_prompt(job: Job, concept: Concept) -> str:

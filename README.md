@@ -91,7 +91,7 @@ The preview needs two more things on your computer:
 1. **Blender 5.2**, from [blender.org](https://www.blender.org/download/lts/), installed in its usual folder.
 2. **The soldier**: download the file listed in [assets/README.md](assets/README.md) and put it in the `assets` folder, still zipped.
 
-The Preview step starts by itself after the shot list. Claude improves the 3D scenes, and an art director, also Claude, looks at a few pictures and may ask for corrections, twice at most. The page then shows its scores. This can take several hours and uses a lot of your Claude plan. It uses your graphics card, so close games and other heavy programs. When it is done, watch the video and approve it, or refuse it and say what to change. Claude then plans the shots again, and only the shots that changed are rendered.
+The Preview step starts by itself after the shot list. Claude improves the 3D scenes, and an art director, also Claude, looks at a few pictures and may ask for corrections, twice at most. The page then shows its scores. This has no time limit: it can take several hours and uses a lot of your Claude plan. If the scenes cannot be finished, the step stops and says why, and "Run again" goes on from the saved work. Under "Skills at work", the page shows which skill does what, and what it delivered. It uses your graphics card, so close games and other heavy programs. When it is done, watch the video and approve it, or refuse it and say what to change. Claude then plans the shots again, and only the shots that changed are rendered.
 
 ## Licence
 

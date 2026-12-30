@@ -51,12 +51,13 @@ def protect_azure(monkeypatch: pytest.MonkeyPatch) -> None:
 def write_skills(home: Path) -> None:
     """Short pretend versions of the owner's skills. The real ones are never in this project."""
     pages = {
-        motion.SKILL: {*motion.FOR_SHOTS, *motion.FOR_REVIEW},
+        motion.SKILL: {*motion.FOR_SHOTS, *motion.FOR_REVIEW, *motion.FOR_ARTIST},
         storytelling.SKILL: {
             *storytelling.FOR_IDEAS,
             *storytelling.FOR_SCRIPT,
             *storytelling.FOR_EDITOR,
             *storytelling.FOR_SHOTS,
+            *storytelling.FOR_DETAILS,
         },
         art_direction.SKILL: {art_direction.SCORECARD},
     }

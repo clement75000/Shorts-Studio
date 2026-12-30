@@ -5,39 +5,29 @@ recorded voice.
 """
 
 import json
+import logging
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from shorts_studio import motion, storytelling, universe
+from shorts_studio import motion, shot_review, storytelling, universe
+from shorts_studio.camera import FRAMINGS, HEIGHTS, MOVES
 from shorts_studio.concepts import Concept
 from shorts_studio.kit import Kit
-from shorts_studio.lessons import for_prompt
+from shorts_studio.lessons import for_prompt, request
 from shorts_studio.modules import FRAMES_PER_SECOND
 from shorts_studio.schemas import TEXT, fields, list_of, one_of
+from shorts_studio.skill_log import at_work
 from shorts_studio.worker import Job
 
+log = logging.getLogger(__name__)
+
 DRAFTS = 3
+DRAFTS_AFTER_REVIEW = 2
 MOST_SHOTS = 14
 MOST_MODELS = 6  # in one shot, for the graphics card
 SHORTEST, LONGEST = 1.0, 6.0  # seconds
 ENDING = 1.0  # seconds that the last picture stays after the voice, if the concept has room
-
-FRAMINGS = {
-    "detail": "one small thing fills the picture, such as feet or a hand",
-    "close": "a head and shoulders",
-    "medium": "a person down to the knees, or two people",
-    "wide": "the whole place, people are small",
-}
-HEIGHTS = {"floor": "just above the floor", "eye": "at eye level", "high": "looking down"}
-MOVES = {
-    "still": "does not move",
-    "push_in": "comes slowly closer",
-    "pull_back": "goes slowly away, revealing more",
-    "slide": "moves slowly sideways",
-    "rise": "goes slowly up",
-    "follow": "moves with the target",
-}
 
 RULES = f"""
 Rules:
@@ -64,6 +54,21 @@ Rules:
 """
 
 
+# Only if Claude builds the scenes with its own code.
+ARTIST = """
+THE 3D ARTIST
+
+The kit is only the start: after you, a 3D artist gives every person a different face, age, hair
+and clothes, and builds movements, objects and places that the kit does not have.
+
+- Plan the story as the viewer should see it. In each shot, choose the closest action of the kit,
+  and say in "what" what the person really does: sits, turns, speaks with one hand, takes hold.
+- Something moves in every shot, for a reason. Nobody only stands there, unless the story needs it.
+- In "who", say how to recognize each person: age, build, hair, clothes, as far as the facts allow.
+- In "missing", order what must be built, the most important first, with the shots that need it.
+"""
+
+
 class BadShots(Exception):
     """Claude did not manage to follow the rules. Another try usually works."""
 
@@ -75,12 +80,42 @@ def plan_shots(job: Job, concept: Concept) -> Any:
     lines = words_by_line(voice["words"])
     length = min(max(concept.longest, voice["seconds"]), voice["seconds"] + ENDING)
     base = _prompt(job, concept, lines)
+    with at_work(job, "shots", concept) as delivery:
+        plan = _good_plan(job, concept, base, lines, length, DRAFTS)
+        delivery.says(_summary(plan))
+    if notes := shot_review.judge(job, concept, plan, base):
+        again = [base, "Your last plan:", json.dumps(plan), ""]
+        again += ["The art director asks for these changes. Keep what already works:"]
+        again += [f"- {note}" for note in notes]
+        try:
+            with at_work(job, "shots", concept) as delivery:
+                plan = _good_plan(
+                    job, concept, "\n".join(again), lines, length, DRAFTS_AFTER_REVIEW
+                )
+                delivery.says(f"Corrected after the review. {_summary(plan)}")
+        except BadShots as error:
+            log.warning("The art director's changes are not used: %s", error)
+    return _result(plan, lines, length)
+
+
+def _summary(plan: Mapping[str, Any]) -> str:
+    count = len(plan["shots"])
+    text = f"{count} shot{'s' * (count != 1)}"
+    if plan["missing"]:
+        text += f". To build for this video: {' '.join(plan['missing'])}"
+    return text
+
+
+def _good_plan(
+    job: Job, concept: Concept, base: str, lines, length: float, drafts: int
+) -> dict[str, Any]:
+    """A plan that follows the rules."""
     prompt, problems = base, []
-    for _ in range(DRAFTS):
+    for _ in range(drafts):
         plan = _read(job.modules.claude.ask(prompt, _schema(concept.kit, list(lines))))
         problems = find_problems(plan, concept.kit, lines, length)
         if not problems:
-            return _result(plan, lines, length)
+            return plan
         prompt = "\n".join(
             [
                 base,
@@ -141,6 +176,8 @@ def _prompt(job: Job, concept: Concept, lines) -> str:
             "shot_list", title=story["title"], end_point=story["end_point"], look=concept.look
         ),
         RULES,
+        ARTIST if concept.claude_builds else "",
+        request(job),
         concept.style_guide,
         concept.world(universe.CAMERA),
         storytelling.for_shots(),
@@ -170,6 +207,7 @@ def _show_kit(kit: Kit) -> str:
     shown = ["Lights:", *_show_names(kit.lights)]
     for name, place in kit.places.items():
         shown += [f"Place {name}: {place.description}. Spots:", *_show_names(place.spots)]
+        shown += [f"- {one} and {two} are too close for two people" for one, two in place.too_close]
     for name, model in kit.models.items():
         only = f" Only at: {', '.join(model.only_at)}." if model.only_at else ""
         shown += [f"Model {name}: {model.description}.{only} Actions:", *_show_names(model.actions)]
@@ -339,10 +377,24 @@ def _shot_problems(shot: Mapping[str, Any], models: Mapping[str, str], kit: Kit)
     where = [member["spot"] for member in shot["cast"]]
     if len(set(where)) < len(where):
         problems.append("puts two members of the cast at the same spot.")
+    problems += _crowded(shot["cast"], models, kit, kit.places[shot["place"]].too_close)
     if shot["camera"]["target"] not in {*spots, *present}:
         problems.append(f'points the camera at "{shot["camera"]["target"]}", which is not there.')
     for member in shot["cast"]:
         problems += _member_problems(member, spots, present, models, kit)
+    return problems
+
+
+def _crowded(cast, models: Mapping[str, str], kit: Kit, too_close) -> list[str]:
+    """People who would stand inside each other, at the start or at the end of the shot."""
+    free = [m for m in cast if (kind := kit.models.get(models.get(m["id"], ""))) and kind.person]
+    problems = []
+    for one, two in too_close:
+        for moment in ("start", "end"):
+            at = {m["spot"] if moment == "start" else m["goes_to"] or m["spot"] for m in free}
+            if {one, two} <= at:
+                problems.append(f"has people at {one} and {two}, which are too close.")
+                break
     return problems
 
 

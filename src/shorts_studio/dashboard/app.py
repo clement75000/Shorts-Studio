@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
+from shorts_studio import skill_log
 from shorts_studio.azure_voice import AzureVoice
 from shorts_studio.concepts import Concept
 from shorts_studio.dashboard.security import OnlyFromDashboard
@@ -53,6 +54,14 @@ STATES = {
     "refused": "Refused",
     "unknown": "Check YouTube",
     "outdated": "Will run again",
+}
+SKILL_STATES = {
+    "planned": "Planned",
+    "working": "Working",
+    "delivered": "Delivered",
+    "waiting": "Waiting",
+    "stopped": "Stopped",
+    "none": "No record",
 }
 # These steps only show the work of an earlier one, so that one is done again after a refusal.
 REMADE_BY = {"preview": "shot_list", "final_approval": "details"}
@@ -146,6 +155,67 @@ def _progress(data: Path, view: VideoView) -> str:
     return describe_progress(data / "videos" / str(view.project.id) / step.name / str(number))
 
 
+@dataclass(frozen=True)
+class SkillView:
+    """A task of one or more skills, as the page shows it."""
+
+    label: str  # the step
+    work: str
+    skills: Sequence[str]
+    state: str  # a key of SKILL_STATES
+    delivered: str = ""
+    opened: Sequence[str] = ()
+
+    @property
+    def shown_state(self) -> str:
+        return SKILL_STATES[self.state]
+
+
+def _skill_views(folder: Path, step: StepView) -> dict[int, list[SkillView]]:
+    """What the skills did in each attempt of a step."""
+    views = {}
+    for attempt in step.attempts:
+        made = []
+        for entry in skill_log.read(folder / step.name / str(attempt.number)):
+            state = entry.get("state")
+            if state not in SKILL_STATES or (state == "working" and attempt.state != "running"):
+                state = "stopped"  # the app was closed
+            task = skill_log.TASKS[entry["task"]]
+            made.append(
+                SkillView(
+                    step.label,
+                    task.work,
+                    entry.get("skills", task.skills),
+                    state,
+                    entry.get("delivered", ""),
+                    entry.get("opened", ()),
+                )
+            )
+        views[attempt.number] = made
+    return views
+
+
+def _overview(
+    view: VideoView, concept: Concept | None, made: Mapping[str, Mapping[int, list[SkillView]]]
+) -> list[SkillView]:
+    """Every task of the video: what the latest attempts did, then what is still to come."""
+    rows = []
+    for step in view.steps:
+        latest = made[step.name].get(step.attempts[0].number, []) if step.attempts else []
+        if step.look in ("outdated", "queued"):
+            latest = []
+        rows += latest
+        seen = {row.work for row in latest}
+        # "Done" without a note means that the task was not needed, or that an old version ran.
+        state = "none" if step.look in ("done", "needs_approval") else "planned"
+        rows += [
+            SkillView(step.label, task.work, task.skills_for(concept), state)
+            for _, task in skill_log.planned([step.name], concept)
+            if task.work not in seen
+        ]
+    return rows
+
+
 def _chosen_title(attempt: Attempt | None, choice: int | None) -> str:
     ideas = attempt.output["ideas"] if attempt else []
     if choice is None or not 0 <= choice < len(ideas):
@@ -230,6 +300,8 @@ def create_app(
             voice_use = store.voice_use()
             to_approve = None
             progress = _progress(database.parent, view)
+            folder = database.parent / "videos" / str(video)
+            made = {step.name: _skill_views(folder, step) for step in view.steps}
             if view.current and view.current.look == "needs_approval":
                 to_approve = store.attempt_to_approve(video, view.current.name)
             elif view.current and view.current.name == PUBLISH and view.current.look == "failed":
@@ -241,6 +313,8 @@ def create_app(
             to_approve=to_approve,
             by_hand=by_hand,
             progress=progress,
+            skills=_overview(view, concepts.get(view.project.concept), made),
+            skills_of=made,
             voice_use=voice_use,
             voice_limits={AzureVoice.service: AzureVoice.monthly_limit},
             confirms=bool(view.current)

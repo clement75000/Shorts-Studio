@@ -16,8 +16,9 @@ from typing import Any
 from shorts_studio import storytelling, universe
 from shorts_studio.concepts import Concept
 from shorts_studio.facts import USABLE, words
-from shorts_studio.lessons import for_prompt
+from shorts_studio.lessons import for_prompt, request
 from shorts_studio.schemas import TEXT, fields, list_of
+from shorts_studio.skill_log import at_work
 from shorts_studio.worker import Job
 
 log = logging.getLogger(__name__)
@@ -98,18 +99,30 @@ def write_script(job: Job, concept: Concept) -> Any:
     facts = usable_facts(job.results["fact_check"], job.confirmed_by_owner)
     limits = word_limits(concept)
     base = _writing_prompt(job, concept, story, facts, limits)
-    note, lines, flags = _proven_draft(job, base, facts, limits, DRAFTS)
+    with at_work(job, "script", concept) as delivery:
+        note, lines, flags = _proven_draft(job, base, facts, limits, DRAFTS)
+        delivery.says(_summary(lines))
     if not flags and (wishes := _edit(job, concept, story, note, lines, facts)):
         again = [base, "Your last draft:", _show(lines, note)]
         again += ["The script editor asks for these changes. Keep what already works:", wishes]
         try:
-            better = _proven_draft(job, "\n".join(again), facts, limits, DRAFTS_AFTER_EDITOR)
+            with at_work(job, "script", concept) as delivery:
+                better = _proven_draft(job, "\n".join(again), facts, limits, DRAFTS_AFTER_EDITOR)
+                delivery.says(
+                    "Not used: a line of the new version may lack a proof"
+                    if better[2]
+                    else f"Rewritten after the review. {_summary(better[1])}"
+                )
         except BadScript as error:
             log.warning("The script editor's changes are not used: %s", error)
         else:
             if not better[2]:  # a better story is never worth an unproven line
                 note, lines, _ = better
     return _result(job, note, lines, facts, flags)
+
+
+def _summary(lines: Sequence[Mapping[str, Any]]) -> str:
+    return f"{len(lines)} lines, {sum(len(words(line['spoken'])) for line in lines)} words"
 
 
 def _proven_draft(
@@ -165,6 +178,7 @@ def _writing_prompt(job: Job, concept: Concept, story, facts, limits) -> str:
         RULES,
         storytelling.for_script(),
         f"- Write 4 to {MOST_LINES} lines, with {limits[0]} to {limits[1]} spoken words in all.\n",
+        request(job),
         "FACTS",
         show_facts(facts),
     ]
@@ -192,7 +206,14 @@ def _edit(job: Job, concept: Concept, story, note: str, lines, facts) -> str:
     if job.feedback:
         parts.append(f"The owner asked for this, which wins over your notes:\n{job.feedback}\n")
     wish = fields({"line": {"type": "integer"}, "problem": TEXT, "change": TEXT})
-    answer = job.modules.claude.ask("\n".join(parts), fields({"notes": list_of(wish)}))
+    with at_work(job, "editor", concept) as delivery:
+        answer = job.modules.claude.ask("\n".join(parts), fields({"notes": list_of(wish)}))
+        notes = _notes(answer, len(lines))
+        delivery.says(f"Asked for changes: {' '.join(notes)}" if notes else "No change needed")
+    return _list(notes) if notes else ""
+
+
+def _notes(answer: Any, lines: int) -> list[str]:
     try:
         found = [
             (int(item["line"]), item["problem"].strip(), item["change"].strip())
@@ -200,14 +221,12 @@ def _edit(job: Job, concept: Concept, story, note: str, lines, facts) -> str:
         ]
     except (KeyError, TypeError, ValueError, AttributeError) as error:
         log.warning("The script editor's answer cannot be read: %r", error)
-        return ""  # the script is proven, so it can be used as it is
-    return _list(
-        [
-            f"{f'Line {line}' if 1 <= line <= len(lines) else 'Whole script'}: {problem} {change}"
-            for line, problem, change in found
-            if change
-        ][:MOST_NOTES]
-    )
+        return []  # the script is proven, so it can be used as it is
+    return [
+        f"{f'Line {line}' if 1 <= line <= lines else 'Whole script'}: {problem} {change}"
+        for line, problem, change in found
+        if change
+    ][:MOST_NOTES]
 
 
 def _review(job: Job, note: str, lines: Sequence[Mapping[str, Any]], facts) -> dict[int, str]:
