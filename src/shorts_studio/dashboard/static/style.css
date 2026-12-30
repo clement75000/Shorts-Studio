@@ -91,6 +91,15 @@ pre { margin: 0; padding: 0.9rem; max-height: 22rem; overflow: auto; background:
 .ideas details ul { margin: 0.5rem 0 0; padding-left: 1.25rem; max-width: 70ch; }
 .ideas button { justify-self: start; }
 
+.universe { display: grid; gap: 0.75rem; max-width: 70ch; }
+.universe :is(h3, h4, p, ul, dl, dd) { margin: 0; }
+.universe dl { display: grid; gap: 0.25rem; }
+.universe dt { color: var(--soft); }
+.universe dd { margin-bottom: 0.5rem; }
+.universe ul { padding-left: 1.25rem; }
+.universe .palette { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
+.palette svg { width: 1.5rem; height: 1.5rem; vertical-align: middle; margin-right: 0.5rem; }
+
 /* Checked facts */
 .facts { margin: 0; padding: 0; list-style: none; }
 .facts > li { display: grid; gap: 0.4rem; padding: 0.9rem 0; border-top: 1px solid var(--empty); }

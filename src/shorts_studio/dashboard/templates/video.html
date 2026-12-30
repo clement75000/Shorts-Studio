@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "track.html" import track %}
 {% from "skills.html" import show_skills %}
+{% from "universe.html" import show_universe %}
 {% from "facts.html" import show_facts %}
 {% from "script.html" import show_script %}
 {% from "voice.html" import show_voice %}
@@ -56,6 +57,9 @@
       {% endfor %}
     </ol>
   </form>
+  {% elif current.name == "universe" %}
+  <p>This is the world that all the videos of this concept will share, so you decide it once.{% if to_approve.output.others %} Claude compared three directions and built the best one.{% endif %}</p>
+  {{ show_universe(to_approve.output) }}
   {% elif current.name == "script" %}
   <p>Read it aloud once. Lines marked “Not a fact” need your attention: nothing in them may be false.</p>
   {{ show_script(to_approve.output, "approve") }}
@@ -93,7 +97,7 @@
     </form>
     {% endif %}
   </div>
-  {% if current.name in ("idea", "script") %}<p>If you refuse, Claude tries again at once from your note.</p>{% endif %}
+  {% if current.name in ("universe", "idea", "script") %}<p>If you refuse, Claude tries again at once from your note.</p>{% endif %}
   {% if not confirms %}<p class="when">Your notes also become <a href="/lessons">lessons</a> for later videos.</p>{% endif %}
 </section>
 {% elif current.look == "not_built" %}
@@ -154,6 +158,7 @@
         {% if step.name == "fact_check" and attempt.output is not none %}
         {% set latest = loop.first and step.look == "done" and step.can_retry %}
         {{ show_facts(attempt.output, by_hand if loop.first else {}, {"address": address ~ "/fact_check/confirm", "token": form_token, "attempt": attempt.id} if latest else none) }}
+        {% elif step.name == "universe" and attempt.output is not none %}{{ show_universe(attempt.output) }}
         {% elif step.name == "preview" and attempt.output is not none and attempt.output.video %}{{ show_preview(attempt.output, "%s/preview/%d/video"|format(address, attempt.number)) }}
         {% elif step.name == "edit" and attempt.output is not none and attempt.output.megabytes %}{{ show_edit(attempt.output, "%s/edit/%d/video"|format(address, attempt.number)) }}
         {% elif step.name == "details" and attempt.output is not none and attempt.output.texts %}{{ show_details(attempt.output, "details-%d"|format(attempt.number)) }}

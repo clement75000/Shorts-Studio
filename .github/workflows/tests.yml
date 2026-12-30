@@ -29,5 +29,7 @@ jobs:
         run: python -m pytest
       - name: Check that the app can use the latest skills
         run: shorts-studio skills
+      - name: Check the concepts and their universes
+        run: shorts-studio concepts
       - name: Start the app
         run: shorts-studio --version

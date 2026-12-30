@@ -1,6 +1,7 @@
 # Notes for the universe-architect skill
 
-- **Where:** `universes/<id>/`. A concept uses one with `universe = "<id>"` in its `concept.toml`,
+- **Where:** `universes/<id>/`. A concept finds the one with its own id, with dashes, by itself.
+  To share another one, write `universe = "<id>"` in its `concept.toml`,
   and several concepts can share one.
 - **Packages:** the app reads three files, for the whole series. Make them after the first release,
   and save them, so that each later release makes them again:

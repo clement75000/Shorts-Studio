@@ -2,7 +2,7 @@
 
 An app that manages 3D YouTube Shorts from idea to publication:
 
-market study → idea → fact check → script → voice → shot list → preview → 3D render → edit → publishing details → approval → publish → analytics
+market study → universe (once per concept) → idea → fact check → script → voice → shot list → preview → 3D render → edit → publishing details → approval → publish → analytics
 
 The first concept is **Last 60 Seconds**: the final minute before a famous historical event, starting with ancient Rome.
 
@@ -12,10 +12,11 @@ Early development. The app finds and scores real story ideas with Claude, checks
 
 ## Install on Windows
 
-Run these commands in PowerShell. You need [Git](https://git-scm.com) and Python 3.15. If Python 3.15 is missing, install it, then open a new PowerShell window:
+Run these commands in PowerShell. You need [Git](https://git-scm.com), Python 3.15 and Node.js, which checks the universe of a concept. If Python or Node.js is missing, install it, then open a new PowerShell window:
 
 ```powershell
 winget install --id Python.Python.3.15 --exact
+winget install --id OpenJS.NodeJS.LTS --exact
 ```
 
 Download the project and install it in its own folder, `.venv`:
@@ -66,7 +67,7 @@ The app uses your own Claude plan, never a paid key. It has its own sign-in, sep
 
 This opens the dashboard, and installs the app first if needed. After an update, it also installs the libraries that changed. If Windows refuses to run the script, use `powershell -ExecutionPolicy Bypass -File .\start.ps1`.
 
-Type a theme, such as "ancient Rome", and click **Find stories**. After you choose a story, its facts are checked on the web: open **Fact check** in the list of steps to see each claim with its sources. The app then writes a script from the proven facts and waits for your approval. Each of these steps uses some of your Claude plan; the fact check uses the most. Videos are kept in the `data` folder.
+Type a theme, such as "ancient Rome", and click **Find stories**. In the first video of a concept, Claude first proposes its universe: the look and the rules that all its videos will share. Approve it once, or say what to change. After you choose a story, its facts are checked on the web: open **Fact check** in the list of steps to see each claim with its sources. The app then writes a script from the proven facts and waits for your approval. Each of these steps uses some of your Claude plan; the fact check uses the most. Videos are kept in the `data` folder.
 
 ## Listen to the voice
 

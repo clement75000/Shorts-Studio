@@ -61,8 +61,23 @@ def click(browser: TestClient, path: str, **form):
 
 
 def run_until_needed(worker: Worker) -> None:
-    while worker.run_next():
+    """Runs until the owner is needed. The pretend universe is approved, it has its own test."""
+    store = worker._store
+    while worker.run_next() or _approve_universes(store):
         pass
+
+
+def _approve_universes(store: Store) -> bool:
+    waiting = [p.id for p in store.projects() if store.current_step(p.id)]
+    waiting = [
+        video
+        for video in waiting
+        if store.current_step(video).name == "universe"
+        and store.current_step(video).state == "needs_approval"
+    ]
+    for video in waiting:
+        store.approve(video, "universe", store.attempt_to_approve(video, "universe").id)
+    return bool(waiting)
 
 
 # --- Pages and buttons ---
@@ -277,7 +292,7 @@ def test_worker_runs_beside_the_dashboard(store, tmp_path) -> None:
     video = add_demo_video(store)
     with worker_thread(tmp_path, FUNCTIONS, demo_modules()) as thread:
         deadline = time.monotonic() + 10
-        while store.step(video, "idea").state != "needs_approval":
+        while store.step(video, "universe").state != "needs_approval":
             assert time.monotonic() < deadline, "The worker did nothing"
             time.sleep(0.02)
     assert not thread.is_alive()

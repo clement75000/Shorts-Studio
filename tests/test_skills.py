@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from conftest import write_skills
 
-from shorts_studio import art_direction, cli, motion, skills, storytelling
+from shorts_studio import art_direction, cli, motion, skills, storytelling, universe_tool
 from shorts_studio.paths import SKILLS
 from shorts_studio.real_steps import check_skills, update_skills
 from shorts_studio.skills import SkillError, refresh
@@ -45,7 +45,7 @@ def github(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GitHub:
 
 def test_the_project_subscribes_and_keeps_no_copy() -> None:
     settings = json.loads(skills.SUBSCRIPTION.read_text(encoding="utf-8"))
-    for skill in (art_direction.SKILL, motion.SKILL, storytelling.SKILL):
+    for skill in (art_direction.SKILL, motion.SKILL, storytelling.SKILL, universe_tool.SKILL):
         assert settings["enabledPlugins"][f"{skill.plugin}@{skills.MARKETPLACE}"] is True
         assert not (SKILLS / skill.name).exists()
     assert skills._address() == "https://github.com/clement75000/Claude-Skills.git"
@@ -125,6 +125,18 @@ def test_the_command_says_if_it_worked(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(cli, "DATA", tmp_path)
     for worked in (True, False):
         monkeypatch.setattr(cli, "update_skills", lambda worked=worked: worked)
+        monkeypatch.setattr(cli, "check_skill", lambda: None)
         assert cli.main(["skills"]) == (0 if worked else 1)
     with cli.only_worker(tmp_path):
         assert cli.main(["skills"]) == 1
+
+
+def test_a_universe_skill_that_does_not_work_is_explained(tmp_path, monkeypatch, capsys) -> None:
+    def fail():
+        raise universe_tool.ToolError("The script is broken")
+
+    monkeypatch.setattr(cli, "DATA", tmp_path)
+    monkeypatch.setattr(cli, "update_skills", lambda: True)
+    monkeypatch.setattr(cli, "check_skill", fail)
+    assert cli.main(["skills"]) == 1
+    assert "The script is broken" in capsys.readouterr().out

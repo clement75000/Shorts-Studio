@@ -9,6 +9,7 @@ countdown = 60 # seconds, shown on the screen; it reaches zero at the end
 
 steps = [
   "market_study",
+  "universe", # only in the first video, until the owner approves one
   "idea",
   "fact_check",
   "script",

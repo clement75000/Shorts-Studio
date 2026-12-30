@@ -37,13 +37,19 @@ class Skill:
         return HOME / "plugins" / self.plugin / "skills" / self.name
 
     def page(self, name: str) -> str:
-        try:
-            return (self.folder / "references" / f"{name}.md").read_text(encoding="utf-8")
-        except OSError as error:
+        return self.file(f"references/{name}.md")
+
+    def file(self, name: str) -> str:
+        return self.path(name).read_text(encoding="utf-8")
+
+    def path(self, name: str) -> Path:
+        path = self.folder / name
+        if not path.is_file():
             raise SkillError(
-                f"The page {name} of the skill {self.name} is not on this computer. Connect to the"
+                f"The file {name} of the skill {self.name} is not on this computer. Connect to the"
                 " internet, then start the app again"
-            ) from error
+            )
+        return path
 
     def pages(self, names: Sequence[str]) -> str:
         return "\n".join(self.page(name) for name in names)

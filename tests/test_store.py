@@ -61,35 +61,35 @@ def test_whole_video_can_be_made(store: Store, video: int) -> None:
 
 def test_steps_cannot_be_skipped(store: Store, video: int) -> None:
     with pytest.raises(NotAllowed, match="market_study must be finished first"):
-        store.start(video, "idea")
+        store.start(video, "universe")
 
 
 def test_result_waits_for_approval(store: Store, video: int) -> None:
     run(store, video, "market_study")
-    attempt = store.start(video, "idea")
+    attempt = store.start(video, "universe")
     store.finish(attempt, {"ideas": 3})
-    assert store.step(video, "idea").state == "needs_approval"
-    with pytest.raises(NotAllowed, match="idea must be finished first"):
-        store.start(video, "fact_check")
-    store.approve(video, "idea", attempt)
-    store.start(video, "fact_check")
+    assert store.step(video, "universe").state == "needs_approval"
+    with pytest.raises(NotAllowed, match="universe must be finished first"):
+        store.start(video, "idea")
+    store.approve(video, "universe", attempt)
+    store.start(video, "idea")
 
 
 def test_rejected_result_can_be_tried_again(store: Store, video: int) -> None:
     run(store, video, "market_study")
-    first = store.start(video, "idea")
+    first = store.start(video, "universe")
     store.finish(first)
-    store.reject(video, "idea", first, "Too close to another video")
-    assert store.step(video, "idea").state == "failed"
-    assert store.last_refusal(video, "idea") == "Too close to another video"
+    store.reject(video, "universe", first, "Too close to another video")
+    assert store.step(video, "universe").state == "failed"
+    assert store.last_refusal(video, "universe") == "Too close to another video"
     with pytest.raises(NotAllowed, match="not waiting for a decision"):
-        store.approve(video, "idea", first)
-    second = store.start(video, "idea")
+        store.approve(video, "universe", first)
+    second = store.start(video, "universe")
     store.finish(second)
     with pytest.raises(NotAllowed, match="not the latest version"):
-        store.approve(video, "idea", first)
-    store.approve(video, "idea", second)
-    assert store.step(video, "idea").finished
+        store.approve(video, "universe", first)
+    store.approve(video, "universe", second)
+    assert store.step(video, "universe").finished
 
 
 def test_only_one_job_runs_at_a_time(store: Store, video: int) -> None:
@@ -169,7 +169,7 @@ def test_retry_that_makes_no_sense_is_refused(store: Store, video: int) -> None:
     with pytest.raises(NotAllowed, match="not run yet"):
         store.retry(video, "market_study")
     run(store, video, "market_study")
-    store.start(video, "idea")
+    store.start(video, "universe")
     with pytest.raises(NotAllowed, match="Wait until"):
         store.retry(video, "market_study")
 

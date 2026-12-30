@@ -60,6 +60,26 @@ def _claim(text: str, label: str, wording: str = "") -> dict[str, Any]:
 
 ANSWERS = {
     "market_study": {"topics": ["Demo topic"]},
+    "universe": {
+        "folder": "",
+        "name": "Pretend universe",
+        "version": "1.0.0",
+        "premise": "A pretend world, to show how a universe will look.",
+        "law": "Everything here is pretend, so nothing casts a real shadow.",
+        "style": "Plain shapes in flat light.",
+        "why": "Viewers would recognize the flat light at once.",
+        "anchors": ["The light always comes from the left."],
+        "free": ["The hour of the day."],
+        "palette": [
+            {"name": "pretend-red", "hex": "#8E2F2A", "role": "accent"},
+            {"name": "pretend-sand", "hex": "#EDE4D4", "role": "background"},
+        ],
+        "never": ["No real facts."],
+        "others": [
+            {"name": "Another one", "law": "Everything floats.", "why_not": "Everybody does it."}
+        ],
+        "advice": [],
+    },
     "idea": {"ideas": [_idea(1, 9), _idea(2, 7), _idea(3, 4)]},
     "fact_check": {
         "claims": [
@@ -185,6 +205,7 @@ def _analytics(job: Job) -> Any:
 
 FUNCTIONS: dict[str, StepFunction] = {
     "market_study": _ask_claude,
+    "universe": _ask_claude,
     "idea": _ask_claude,
     "fact_check": _ask_claude,
     "script": _ask_claude,

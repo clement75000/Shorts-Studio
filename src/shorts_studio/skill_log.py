@@ -51,6 +51,7 @@ class Task:
 
 
 TASKS = {
+    "world": Task("universe", "Creates the world of the series", (UNIVERSE,), universe=False),
     "ideas": Task("idea", "Finds the drama in each story", (STORY,)),
     "script": Task("script", "Writes the script", (STORY,)),
     "editor": Task("script", "Reviews the story and asks for changes", (STORY,)),

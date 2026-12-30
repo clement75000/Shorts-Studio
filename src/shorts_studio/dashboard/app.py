@@ -24,6 +24,7 @@ from shorts_studio.lessons import APP, FOR, LONGEST_LESSON, check
 from shorts_studio.render import describe_progress
 from shorts_studio.steps import PUBLISH, STEP_BY_NAME, Approval
 from shorts_studio.store import Attempt, NotAllowed, Project, StepStatus, Store
+from shorts_studio.universe_step import STEP as UNIVERSE
 
 HERE = Path(__file__).parent
 LONGEST_THEME = 200
@@ -32,6 +33,7 @@ LONGEST_RESULT = 5000  # characters shown on the page
 
 LABELS = {
     "market_study": "Market study",
+    "universe": "Universe",
     "idea": "Idea",
     "fact_check": "Fact check",
     "script": "Script",
@@ -416,8 +418,16 @@ def create_app(
         title = textwrap.shorten(theme, LONGEST_TITLE, placeholder="…")
         if title == "…":  # one very long word
             title = f"{theme[: LONGEST_TITLE - 1]}…"
+        steps = concepts[concept].steps
         with open_store() as store:
-            video = store.create_project(concept, title, concepts[concept].steps, theme=theme)
+            if concepts[concept].universe is not None:
+                steps = tuple(step for step in steps if step != UNIVERSE)
+            elif UNIVERSE in steps and (first := store.undecided(concept, UNIVERSE)):
+                raise NotAllowed(
+                    f"Approve the universe in the video “{first.title}” first. All the videos of"
+                    " this concept share it"
+                )
+            video = store.create_project(concept, title, steps, theme=theme)
         return to_video(video)
 
     @app.get("/lessons")

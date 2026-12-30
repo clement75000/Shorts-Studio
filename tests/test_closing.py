@@ -22,7 +22,7 @@ async def video(scope, receive, send):
         await FileResponse(sys.argv[1])(scope, receive, send)
 
 run.create_app = lambda *_, **__: video
-run._serve(Path(), int(sys.argv[2]), SimpleNamespace(is_alive=bool), False, False, None)
+run._serve(Path(), int(sys.argv[2]), SimpleNamespace(is_alive=bool), False, False, None, {}, [])
 """
 
 
