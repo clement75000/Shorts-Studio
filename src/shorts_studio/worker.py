@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from shorts_studio import chat
 from shorts_studio.lessons import learn
 from shorts_studio.modules import Modules, NothingUploaded, Paused, PlanLimit
 from shorts_studio.steps import PUBLISH, STEP_BY_NAME
@@ -73,6 +74,7 @@ class Worker:
 
     def run_next(self) -> bool:
         """Runs the next step that is ready. Returns False if there is nothing to do."""
+        chat.save_in(None)  # what Claude says between two steps belongs to neither
         now = datetime.now(UTC)
         self._paused = {step: until for step, until in self._paused.items() if until > now}
         self._learn()
@@ -103,6 +105,7 @@ class Worker:
         log.info("Video %s: %s, attempt %s", project_id, step, number)
         try:
             folder.mkdir(parents=True, exist_ok=True)
+            chat.save_in(folder)
             results = {name: attempt.output for name, attempt in used.items()}
             job = Job(
                 project=project,

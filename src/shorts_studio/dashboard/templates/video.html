@@ -11,6 +11,8 @@
 {% from "edit.html" import show_edit %}
 {% from "details.html" import show_details %}
 {% block title %}{{ video.project.title }} – Shorts Studio{% endblock %}
+{% block tools %}<button id="chat-button" type="button" aria-controls="chat" aria-expanded="false">Claude's chat</button>{% endblock %}
+{% block side %}{% include "chat.html" %}{% endblock %}
 {% block page %}
 {% set current = video.current %}
 {% set address = "/videos/%d"|format(video.project.id) %}

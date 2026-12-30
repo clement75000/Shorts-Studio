@@ -12,6 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from shorts_studio.chat import Talk
 from shorts_studio.database import open_database
 from shorts_studio.fakes import FakeEngine3D, FakePages, FakeVoice, FakeYouTube
 from shorts_studio.modules import FRAMES_PER_SECOND, Modules, Shot
@@ -107,6 +108,12 @@ class DemoClaude:
     """Gives the same answer each time a step is run, so that steps can be retried."""
 
     def ask(self, prompt: str, schema: dict[str, Any], tools: Sequence[str] = ()) -> Any:
+        talk = Talk(f"A pretend question about: {prompt}")
+        said = [
+            {"type": "text", "text": "This is a pretend message. The real Claude is not asked."}
+        ]
+        talk.event({"message": {"content": said}})
+        talk.answer(ANSWERS[prompt])
         return ANSWERS[prompt]
 
 
