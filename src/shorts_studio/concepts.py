@@ -109,7 +109,7 @@ def load_concept(folder: Path, universes: Path = UNIVERSES) -> Concept:
         look=settings.text("look"),
         style=style,
         art_direction=_art_direction(folder, style),
-        universe=_universe(settings, universes),
+        universe=_universe(settings, folder, universes),
         claude_builds="claude_builds" in settings.values
         and settings.take("claude_builds", bool, "true or false"),
         countdown=settings.number("countdown") if "countdown" in settings.values else None,
@@ -176,9 +176,15 @@ def _steps(settings: Settings) -> tuple[str, ...]:
     return tuple(steps)
 
 
-def _universe(settings: Settings, universes: Path) -> Universe | None:
+def universe_id(concept: str) -> str:
+    """The folder of a concept's own universe. The skill allows dashes, and no underscores."""
+    return concept.replace("_", "-")
+
+
+def _universe(settings: Settings, settings_folder: Path, universes: Path) -> Universe | None:
     if "universe" not in settings.values:
-        return None
+        usual = universes / universe_id(settings_folder.name)
+        return load_universe(usual) if usual.is_dir() else None
     name = settings.text("universe")
     if not re.fullmatch(r"[a-z][a-z0-9_-]*", name):
         settings.fail("universe must be the name of a folder in universes")

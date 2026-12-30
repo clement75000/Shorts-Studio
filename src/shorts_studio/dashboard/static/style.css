@@ -158,6 +158,13 @@ fieldset label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap:
 .marks p { grid-column: 2; font-size: 0.875rem; }
 .marks meter { width: 10rem; }
 
+/* The universe of a concept */
+.universe { display: grid; gap: 1rem; }
+.universe h3 { font: 700 2.25rem/1 var(--poster); font-stretch: 75%; }
+.universe h4 { margin: 0.5rem 0 -0.5rem; font-size: 1rem; font-weight: 650; }
+.palette { display: grid; gap: 0.5rem; list-style: none; padding: 0; }
+.palette svg { width: 2.5rem; height: 1.5rem; vertical-align: middle; margin-right: 0.5rem; }
+
 /* The script, as for television: heard on the left, seen and proven on the right */
 .script { list-style: none; padding: 0; }
 .script > li { display: grid; gap: 0.5rem 2rem; padding: 1.1rem 0; border-top: 1px solid var(--line); }

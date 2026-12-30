@@ -170,10 +170,10 @@ def test_the_panel_follows_the_newest_step(store, browser, tmp_path) -> None:
     assert first["running"] is False
     worker.run_next()
     news = browser.get(address, params={"seen": first["at"], "after": first["next"]}).json()
-    assert news["at"] == "idea/1"
+    assert news["at"] == "universe/1"
     assert news["messages"][0]["kind"] == "start"  # another conversation, from its beginning
     assert [item["label"] for item in news["chats"]] == [
-        "Idea, attempt 1",
+        "Universe, attempt 1",
         "Market study, attempt 1",
     ]
     old = browser.get(address, params={"at": first["at"]}).json()

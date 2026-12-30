@@ -6,14 +6,14 @@ import tempfile
 import threading
 import time
 import webbrowser
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from pathlib import Path
 
 import uvicorn
 
 from shorts_studio import demo
-from shorts_studio.concepts import load_concepts
+from shorts_studio.concepts import Concept, load_concepts
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
 from shorts_studio.modules import Modules
@@ -89,9 +89,15 @@ def _slowly(function: StepFunction) -> StepFunction:
 
 
 def _serve(
-    data: Path, port: int, worker: threading.Thread, open_browser: bool, use_demo: bool, built
+    data: Path,
+    port: int,
+    worker: threading.Thread,
+    open_browser: bool,
+    use_demo: bool,
+    built,
+    concepts: Mapping[str, Concept],
+    problems: Sequence[str],
 ) -> None:
-    concepts, problems = load_concepts(CONCEPTS)
     address = f"{HOST}:{port}"
     app = create_app(
         data / "studio.db",
@@ -114,6 +120,8 @@ def _serve(
 
 
 def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -> int:
+    # The worker and the pages share these: a concept changes when it gets its universe.
+    concepts, problems = load_concepts(CONCEPTS)
     try:
         if use_demo:
             with tempfile.TemporaryDirectory(prefix="shorts-studio-demo-") as name:
@@ -125,14 +133,17 @@ def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -
                     only_worker(data),
                     worker_thread(data, functions, demo.demo_modules()) as worker,
                 ):
-                    _serve(data, port, worker, open_browser, use_demo, functions)
+                    _serve(
+                        data, port, worker, open_browser, use_demo, functions, concepts, problems
+                    )
         else:
-            concepts, _ = load_concepts(CONCEPTS)
             functions = real_functions(concepts)
             with only_worker(DATA):
                 update_skills()  # before any step reads them
                 with worker_thread(DATA, functions, real_modules(DATA), learns=True) as worker:
-                    _serve(DATA, port, worker, open_browser, use_demo, functions)
+                    _serve(
+                        DATA, port, worker, open_browser, use_demo, functions, concepts, problems
+                    )
     except AlreadyRunning as error:
         print(error)
         return 1

@@ -8,7 +8,20 @@ import keyring.backend
 import keyring.errors
 import pytest
 
-from shorts_studio import art_direction, azure_voice, motion, skills, storytelling
+from shorts_studio import paths
+
+# A universe that the owner approved must never change what the tests see. Before the other imports.
+paths.UNIVERSES = paths.ROOT / "tests" / "no-universes"
+
+from shorts_studio import (  # noqa: E402
+    art_direction,
+    azure_voice,
+    motion,
+    skills,
+    storytelling,
+    universe_step,
+    universe_tool,
+)
 
 
 class MemoryKeyring(keyring.backend.KeyringBackend):
@@ -60,6 +73,7 @@ def write_skills(home: Path) -> None:
             *storytelling.FOR_DETAILS,
         },
         art_direction.SKILL: {art_direction.SCORECARD},
+        universe_tool.SKILL: {*universe_step.PAGES},
     }
     for skill, names in pages.items():
         folder = home / "plugins" / skill.plugin / "skills" / skill.name
@@ -67,6 +81,10 @@ def write_skills(home: Path) -> None:
         (folder / "SKILL.md").write_text(f"---\ndescription: {skill.name}\n---\n", "utf-8")
         for name in names:
             (folder / "references" / f"{name}.md").write_text(f"\n# Page {name}\n", "utf-8")
+        if skill is universe_tool.SKILL:
+            for name in (*universe_step.FILES, universe_tool.SCRIPT):
+                (folder / name).parent.mkdir(exist_ok=True)
+                (folder / name).write_text(f"Pretend {name}", "utf-8")
         if skill is art_direction.SKILL:
             scores = "".join(f"- **{name}**: good.\n" for name in art_direction.CRITERIA)
             fix = f"Each score under {art_direction.PASS_MARK} needs a fix."

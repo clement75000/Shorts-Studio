@@ -24,6 +24,7 @@ PUBLISH = "publish"
 
 STEPS = (
     Step("market_study"),
+    Step("universe", Approval.AFTER),  # only until the concept has one
     Step("idea", Approval.AFTER),
     Step("fact_check"),
     Step("script", Approval.AFTER),

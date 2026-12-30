@@ -14,6 +14,7 @@ from shorts_studio.stories import TEXTS, BadAnswer, schema, score
 from shorts_studio.worker import Worker
 
 CONCEPT = load_concept(CONCEPTS / "last_60_seconds")
+STEPS = [step for step in CONCEPT.steps if step != "universe"]  # as for a later video
 
 
 def idea(title: str, mark: int = 5, **marks: int) -> dict:
@@ -42,7 +43,7 @@ class Studio:
         return self.modules.claude.prompts
 
     def new(self, theme: str) -> int:
-        return self.store.create_project(CONCEPT.id, theme, CONCEPT.steps, theme=theme)
+        return self.store.create_project(CONCEPT.id, theme, STEPS, theme=theme)
 
     def suggest(self, video: int, given) -> None:
         self.modules.claude.answers.append(given)
@@ -158,7 +159,7 @@ def test_claude_is_told_every_question() -> None:
 
 
 def test_missing_concept_and_tool_are_explained(studio: Studio) -> None:
-    gone = studio.store.create_project("gone", "Old", CONCEPT.steps, theme="Old")
+    gone = studio.store.create_project("gone", "Old", STEPS, theme="Old")
     while studio.worker.run_next():
         pass
     assert "concept gone is missing" in studio.ideas(gone).error

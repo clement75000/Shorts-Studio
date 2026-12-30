@@ -247,12 +247,15 @@ def test_the_owner_can_listen_in_the_dashboard(tmp_path):
     with closing(open_database(tmp_path / "studio.db")) as connection:
         store = Store(connection)
         video = add_demo_video(store)
-        only = {name: FUNCTIONS[name] for name in ("market_study", "idea", "fact_check", "script")}
+        only = {
+            name: FUNCTIONS[name]
+            for name in ("market_study", "universe", "idea", "fact_check", "script")
+        }
         only["voice"] = lambda job: narrate(job, concept, PRONUNCIATIONS)
         modules = demo_modules()
         saved = SavedVoice(FakeVoice(), tmp_path)
         worker = Worker(store, only, type(modules)(**(vars(modules) | {"voice": saved})), tmp_path)
-        for step in ("idea", "script"):
+        for step in ("universe", "idea", "script"):
             while worker.run_next():
                 pass
             choice = {"choice": 0} if step == "idea" else {}

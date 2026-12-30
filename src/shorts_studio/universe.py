@@ -1,7 +1,7 @@
 """The universe of a concept: a world with its own rules, shared by all its videos.
 
-The universe-architect skill writes and checks it in `universes/<id>`, and makes one package of
-rules for each kind of work. The app only reads these packages, and never runs the skill's scripts.
+The universe-architect skill checks it and makes one package of rules for each kind of work. This
+file only reads these packages; `universe_step.py` proposes a universe to the owner.
 """
 
 import json
@@ -36,6 +36,7 @@ class Universe:
     name: str
     version: str
     packages: dict[str, str]  # JSON, by kind of work
+    folder: Path
 
     def text(self, work: str, real_events: bool) -> str:
         rules = RULES + (REAL_EVENTS if real_events else "")
@@ -61,7 +62,9 @@ def load_universe(folder: Path) -> Universe:
         packages[work] = json.dumps(package, ensure_ascii=False, separators=(",", ":"))
     if len(seen) > 1:
         _fail(folder, "contexts", "the packages come from different versions. Make them again")
-    return Universe(folder.name, str(canon.get("name")), str(canon.get("version")), packages)
+    return Universe(
+        folder.name, str(canon.get("name")), str(canon.get("version")), packages, folder
+    )
 
 
 def _read(folder: Path, name: str) -> dict[str, Any]:

@@ -1,5 +1,6 @@
 {# What the owner must decide now: the result on the left, the decision beside it. #}
 {% from "ideas.html" import show_ideas %}
+{% from "universe.html" import show_universe %}
 {% from "script.html" import show_script %}
 {% from "storyboard.html" import show_storyboard, show_missing %}
 {% from "preview.html" import show_preview %}
@@ -18,7 +19,10 @@
     {% else %}
     <h2>{{ current.label }}: is this right?</h2>
     {% endif %}
-    {% if current.name == "script" %}
+    {% if current.name == "universe" %}
+    <p>This is the world that all the videos of this concept will share, so you decide it once.{% if output.others %} Claude compared three directions and built the best one.{% endif %}</p>
+    {{ show_universe(output) }}
+    {% elif current.name == "script" %}
     <p>Read it aloud once. Lines marked “Not a fact” need your attention: nothing in them may be false.</p>
     {{ show_script(output, "approve") }}
     {% elif board %}

@@ -1,0 +1,30 @@
+{% macro show_universe(world) %}
+<div class="universe">
+  <h3>{{ world.name }}</h3>
+  <p>{{ world.premise }}</p>
+  <p>{{ world.why }}</p>
+  <dl>
+    <dt>The rule</dt><dd>{{ world.law }}</dd>
+    {% if world.style %}<dt>The look</dt><dd>{{ world.style }}</dd>{% endif %}
+  </dl>
+  {% if world.palette %}
+  <ul class="palette">
+    {% for color in world.palette %}
+    <li><svg viewBox="0 0 25 15" aria-hidden="true"><rect width="25" height="15" fill="{{ color.hex }}"/></svg> {{ color.name|replace("-", " ") }} <span class="when">{{ color.hex }}, {{ color.role }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% for title, rules in (("In every video", world.anchors), ("Never", world.never), ("Free in each video", world.free)) if rules %}
+  <h4>{{ title }}</h4>
+  <ul>{% for rule in rules %}<li>{{ rule }}</li>{% endfor %}</ul>
+  {% endfor %}
+  {% if world.others %}
+  <h4>Directions not chosen</h4>
+  <ul>{% for other in world.others %}<li><strong>{{ other.name }}</strong>: {{ other.law }} <span class="when">{{ other.why_not }}</span></li>{% endfor %}</ul>
+  {% endif %}
+  {% if world.advice %}
+  <h4>Remarks of the automatic check</h4>
+  <ul>{% for remark in world.advice %}<li>{{ remark }}</li>{% endfor %}</ul>
+  {% endif %}
+</div>
+{% endmacro %}

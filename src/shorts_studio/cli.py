@@ -10,6 +10,9 @@ from shorts_studio.dashboard.run import PORT, run_dashboard
 from shorts_studio.demo import run_demo
 from shorts_studio.paths import CONCEPTS, DATA
 from shorts_studio.real_steps import update_skills
+from shorts_studio.settings import ConceptError
+from shorts_studio.skills import SkillError
+from shorts_studio.universe_tool import ToolError, check_skill
 from shorts_studio.voice_tools import use_voice
 from shorts_studio.voices import CHOICES
 from shorts_studio.worker import AlreadyRunning, only_worker
@@ -65,7 +68,14 @@ def show_concepts() -> int:
 def get_skills() -> int:
     try:
         with only_worker(DATA):
-            return 0 if update_skills() else 1
+            if not update_skills():
+                return 1
+            check_skill()
+            print("Universe skill: its script works with the app")
+            return 0
+    except (ToolError, SkillError, ConceptError) as error:
+        print(f"Universe skill: the app cannot use it. {error}")
+        return 1
     except AlreadyRunning:
         print("Close the app first. It also gets the latest skills each time it starts")
         return 1

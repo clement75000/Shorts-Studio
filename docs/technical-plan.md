@@ -68,19 +68,20 @@ These are all the steps the app knows. A concept declares which ones it uses (se
 | # | Step | Result saved | Owner approval |
 |---|---|---|---|
 | 1 | Market study | Topics and competitor notes | |
-| 2 | Idea | Scored story ideas | Pick the idea |
-| 3 | Fact check | Claims with their sources | |
-| 4 | Script | Narration and on-screen text, line by line | Approve the script, with its facts and sources |
-| 5 | Voice | Audio and the time of each word | |
-| 6 | Shot list | Shots, camera, objects, and lengths taken from the voice | |
-| 7 | Storyboard | One quick picture per shot, from the app's own simple scenes | Approve the pictures, or ask Claude for changes |
-| 8 | Preview | Low-resolution video with voice and captions | Approve the preview |
-| 9 | Full render | Image frames per shot, at full size | |
-| 10 | Edit | Final video with voice and captions | |
-| 11 | Publishing details | Title, description, altered-content answer, audience setting | |
-| 12 | Final approval | Decision and notes | Approve the video and its publishing details together |
-| 13 | Publish | YouTube ID and schedule | Confirm the upload |
-| 14 | Analytics | Daily results and retention | |
+| 2 | Universe, only until the concept has one | The world of the series, checked, with its packages | Approve it, once per concept |
+| 3 | Idea | Scored story ideas | Pick the idea |
+| 4 | Fact check | Claims with their sources | |
+| 5 | Script | Narration and on-screen text, line by line | Approve the script, with its facts and sources |
+| 6 | Voice | Audio and the time of each word | |
+| 7 | Shot list | Shots, camera, objects, and lengths taken from the voice | |
+| 8 | Storyboard | One quick picture per shot, from the app's own simple scenes | Approve the pictures, or ask Claude for changes |
+| 9 | Preview | Low-resolution video with voice and captions | Approve the preview |
+| 10 | Full render | Image frames per shot, at full size | |
+| 11 | Edit | Final video with voice and captions | |
+| 12 | Publishing details | Title, description, altered-content answer, audience setting | |
+| 13 | Final approval | Decision and notes | Approve the video and its publishing details together |
+| 14 | Publish | YouTube ID and schedule | Confirm the upload |
+| 15 | Analytics | Daily results and retention | |
 
 Until phase 5, step 1 is replaced by a theme the owner types in, such as "ancient Rome".
 
@@ -252,7 +253,7 @@ The pipeline reads this folder and knows nothing about Rome. Each concept lists 
 
 ```toml
 # Last 60 Seconds
-steps = ["market_study", "idea", "fact_check", "script", "voice", "shot_list", "storyboard",
+steps = ["market_study", "universe", "idea", "fact_check", "script", "voice", "shot_list", "storyboard",
          "preview", "render", "edit", "details", "final_approval", "publish", "analytics"]
 ```
 
@@ -267,12 +268,17 @@ When a concept loads, the app checks its settings and names the file and the mis
 
 A **universe** is a world with its own rules: shapes, light, movement, sound and story. Several concepts can share one, and a concept can have none.
 
-- The owner's `universe-architect` skill writes it with Claude Code in `universes/<id>`, checks it and gives it a version. Only the owner approves it.
-- A concept uses it with `universe = "<id>"` in `concept.toml`. The `concepts` command and the dashboard show it.
-- The app reads three packages that the skill makes: `screenwriting` for the ideas, the script and its editor, `motion` for the shot list, and `video` for the 3D work and the art director. It never runs the skill's scripts.
+- **The app creates it** (since 30 December 2026). If a concept has the `universe` step and no universe, its first video proposes one, before the ideas. Later videos leave the step out. While a proposal waits for the owner, the concept accepts no other new video, so two proposals never compete.
+- Claude gets the guides of the owner's `universe-architect` skill, the look, the style guide and the 3D parts. It compares three directions, builds the best one and answers with text only. The app writes the files and runs the skill's own script with Node.js: it checks the universe, gives it version 1.0.0 and makes the packages. Mistakes go back to Claude, for at most three drafts.
+- For real events, the app refuses characters, places and objects in a proposal.
+- The owner approves it, or says what to change. The worker then copies it to `universes/<concept id with dashes>` before the next step. The app never replaces a universe that is there. Commit this folder to Git.
+- Later changes go through the skill in Claude Code, which also gives the new version. Changing an approved universe in the dashboard is not built.
+- Several concepts can share one with `universe = "<id>"` in `concept.toml`. The `concepts` command and the dashboard show it.
+- The app reads three packages that the skill makes: `screenwriting` for the ideas, the script and its editor, `motion` for the shot list, and `video` for the 3D work and the art director.
 - A concept whose universe is missing, a draft or out of date is not loaded, and the app says why.
 - The rules of each step and the 3D kit win over the universe. In a concept with a fact check, it decides only how real events are shown and told, and never adds a person, an object, a place or an event.
 - A new version of a universe also counts for the videos in progress: their next steps use it.
+- Not tested yet: how good the proposals of the real Claude are.
 - Not built yet: what a video adds to its world does not go back into the universe by itself.
 
 ### Check on paper: a physics marble race

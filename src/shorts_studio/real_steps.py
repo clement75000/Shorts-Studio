@@ -1,20 +1,20 @@
 """The steps that are really built, with the real tools."""
 
-from collections.abc import Mapping
+from collections.abc import MutableMapping
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import art_direction, motion, skills, storytelling
+from shorts_studio import art_direction, motion, skills, storytelling, universe_step, universe_tool
 from shorts_studio.blender_engine import Blender
 from shorts_studio.claude_code import ClaudeCode
-from shorts_studio.concepts import Concept
+from shorts_studio.concepts import Concept, load_concept
 from shorts_studio.details import ask_final_approval, write_details
 from shorts_studio.edit import edit_video
 from shorts_studio.facts import check_facts
 from shorts_studio.modules import Modules
 from shorts_studio.narration import narrate
 from shorts_studio.pages import WebPages
-from shorts_studio.paths import PRONUNCIATIONS
+from shorts_studio.paths import PRONUNCIATIONS, UNIVERSES
 from shorts_studio.preview import make_preview
 from shorts_studio.render import render_video
 from shorts_studio.script import write_script
@@ -45,15 +45,25 @@ def real_modules(data: Path) -> Modules:
     )
 
 
-def real_functions(concepts: Mapping[str, Concept]) -> dict[str, StepFunction]:
+def real_functions(
+    concepts: MutableMapping[str, Concept], universes: Path = UNIVERSES
+) -> dict[str, StepFunction]:
+    """`concepts` is shared with the dashboard, and changes when a concept gets its universe."""
+
     def concept_of(job: Job) -> Concept:
         concept = concepts.get(job.project.concept)
         if concept is None:
             raise LookupError(f"The concept {job.project.concept} is missing or has a mistake")
+        # The results of earlier steps are approved, so this universe is too.
+        approved = job.results.get(universe_step.STEP)
+        if approved and concept.universe is None:
+            universe_step.install(approved, concept, universes)
+            concept = concepts[concept.id] = load_concept(concept.folder, universes)
         return concept
 
     return {
         "market_study": use_theme,
+        "universe": lambda job: universe_step.propose_universe(job, concept_of(job)),
         "idea": lambda job: find_stories(job, concept_of(job)),
         "fact_check": lambda job: check_facts(job, concept_of(job)),
         "script": lambda job: write_script(job, concept_of(job)),
@@ -75,6 +85,9 @@ def check_skills() -> None:
     pages += (storytelling.FOR_EDITOR, storytelling.FOR_SHOTS, storytelling.FOR_DETAILS)
     storytelling.SKILL.pages([name for names in pages for name in names])
     art_direction.check_scorecard()
+    universe_tool.SKILL.pages(universe_step.PAGES)
+    for name in (*universe_step.FILES, universe_tool.SCRIPT):
+        universe_tool.SKILL.path(name)
 
 
 def update_skills() -> bool:

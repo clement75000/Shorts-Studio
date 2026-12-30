@@ -190,6 +190,15 @@ class Store:
         )
         return [row["title"] for row in rows]
 
+    def undecided(self, concept: str, step: str) -> Project | None:
+        """The first video of a concept that still has to make this step, or to get it approved."""
+        for project in self.projects():
+            if project.concept == concept and any(
+                status.name == step and not status.finished for status in self.steps(project.id)
+            ):
+                return project
+        return None
+
     def next_job(self, skip: Collection[str] = ()) -> tuple[int, str] | None:
         """The next step that can run without the owner, from the oldest video first.
 

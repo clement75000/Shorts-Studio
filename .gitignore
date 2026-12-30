@@ -26,3 +26,6 @@ dist/
 # Downloaded 3D models stay on the computer; only the page that lists them is shared
 /assets/*
 !/assets/README.md
+
+# A universe that is being copied to its place
+/universes/.new-*/
