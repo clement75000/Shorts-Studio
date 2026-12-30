@@ -17,6 +17,7 @@
       <a class="home" href="/"><img src="/static/icon.svg" alt="" width="24" height="24"><span>Shorts Studio</span></a>
       <nav aria-label="Pages">
         <a href="/"{% if request.url.path == "/" %} aria-current="page"{% elif request.url.path.startswith("/videos") %} class="inside"{% endif %}>{{ icon("videos") }}Videos</a>
+        <a href="/universes"{% if request.url.path == "/universes" %} aria-current="page"{% endif %}>{{ icon("universe") }}Universes</a>
         <a href="/lessons"{% if request.url.path == "/lessons" %} aria-current="page"{% endif %}>{{ icon("lessons") }}Lessons</a>
       </nav>
       {% block tools %}{% endblock %}

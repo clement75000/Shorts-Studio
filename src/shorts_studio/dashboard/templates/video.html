@@ -10,6 +10,8 @@
 <div class="heading">
   <h1>{{ video.project.title }}</h1>
   <p>{% if video.project.theme and video.project.theme != video.project.title %}Theme: {{ video.project.theme }}. {% endif %}{% if concepts[video.project.concept] %}{{ concepts[video.project.concept].name }}. {% endif %}{{ video.finished_steps }} of {{ video.steps|length }} steps done.</p>
+  {% set universe = (concepts[video.project.concept] or {}).universe %}
+  {% if universe %}<p>Uses the universe <a href="/universes#universe-{{ universe.id }}">{{ universe.name }}</a>, which all videos of this concept share.</p>{% endif %}
 </div>
 {% include "steps.html" %}
 {% endblock %}

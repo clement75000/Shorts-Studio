@@ -4,6 +4,7 @@ import re
 import time
 from collections.abc import Iterator
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -15,9 +16,10 @@ from shorts_studio.dashboard.app import LABELS, LESSON_GROUPS, create_app
 from shorts_studio.dashboard.run import hide_closed_connections, worker_thread
 from shorts_studio.database import open_database
 from shorts_studio.demo import FUNCTIONS, add_demo_video, demo_modules
-from shorts_studio.paths import CONCEPTS
+from shorts_studio.paths import CONCEPTS, ROOT
 from shorts_studio.steps import STEPS
 from shorts_studio.store import Store
+from shorts_studio.universe import load_universe
 from shorts_studio.worker import Worker
 
 ADDRESS = "127.0.0.1:8420"
@@ -392,6 +394,23 @@ def test_worker_runs_beside_the_dashboard(store, tmp_path) -> None:
 
 
 # --- Lessons ---
+
+
+def test_a_video_leads_to_its_universe(store, tmp_path) -> None:
+    concept = LAST_60["last_60_seconds"]
+    world = load_universe(ROOT / "universes" / "tiny-stories")
+    video = store.create_project(concept.id, "Inventions", ("market_study", "idea"))
+    concepts = {concept.id: replace(concept, universe=world)}
+    with TestClient(make_app(tmp_path, concepts=concepts), base_url=SITE) as browser:
+        link = 'href="/universes#universe-tiny-stories"'
+        assert link in browser.get(f"/videos/{video}").text
+        page = browser.get("/universes").text
+        assert 'id="universe-tiny-stories"' in page
+        for shown in ("The Garden Knows First", "Used by Last 60 Seconds", "Dib", "#F0765E"):
+            assert shown in page
+    with TestClient(make_app(tmp_path), base_url=SITE) as browser:  # no universe yet
+        assert "/universes#" not in browser.get(f"/videos/{video}").text
+        assert "No universe yet" in browser.get("/universes").text
 
 
 def test_owner_reads_corrects_and_deletes_lessons(store, browser) -> None:

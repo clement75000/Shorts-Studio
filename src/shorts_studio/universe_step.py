@@ -19,7 +19,7 @@ from shorts_studio.concepts import Concept, universe_id
 from shorts_studio.lessons import for_prompt
 from shorts_studio.schemas import TEXT, fields, list_of, one_of
 from shorts_studio.skill_log import at_work
-from shorts_studio.universe import LOOK, Look
+from shorts_studio.universe import LOOK, Look, describe
 from shorts_studio.universe_tool import SKILL
 from shorts_studio.worker import Job
 
@@ -190,24 +190,9 @@ def _record(text: str) -> dict[str, Any] | None:
 
 def _result(folder: Path, why: str, others: list[dict], advice: list[str]) -> dict[str, Any]:
     """What the owner sees, and where the universe is. The script has checked these fields."""
-    universe = json.loads((folder / "universe.json").read_text(encoding="utf-8"))
-    anchors = universe["anchors"].values()
-    palette = universe["visual"].get("color", {}).get("palette", {})
-    return {
+    return describe(folder) | {
         "folder": str(folder.resolve()),
-        "name": universe["name"],
-        "version": universe["version"],
-        "premise": universe["identity"]["premise"],
-        "law": universe["identity"]["concept"],
-        "style": universe["visual"].get("style", ""),
         "why": why,
-        "anchors": [anchor["rule"] for anchor in anchors if anchor["level"] == "essential"],
-        "free": [variable["rule"] for variable in universe["variables"].values()],
-        "palette": [
-            {"name": name, "hex": color["hex"], "role": color["role"]}
-            for name, color in palette.items()
-        ],
-        "never": [ban["rule"] for ban in universe["forbidden"].values()],
         "others": others,
         "advice": advice,
     }

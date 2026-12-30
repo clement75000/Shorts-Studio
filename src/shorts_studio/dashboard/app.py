@@ -4,7 +4,7 @@ import json
 import textwrap
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any
@@ -25,12 +25,14 @@ from shorts_studio.render import describe_progress
 from shorts_studio.steps import PUBLISH, REDONE_BY, STEP_BY_NAME, Approval
 from shorts_studio.store import Attempt, NotAllowed, Project, StepStatus, Store
 from shorts_studio.storyboard import pictures_of, plan_of
+from shorts_studio.universe import BIBLE, describe
 from shorts_studio.universe_step import STEP as UNIVERSE
 
 HERE = Path(__file__).parent
 LONGEST_THEME = 200
 LONGEST_WISH = 500  # characters, for one shot
 LONGEST_TITLE = 60  # until a story is chosen; the page shows the whole theme below it
+PICTURES_OF_A_UNIVERSE = 6
 LONGEST_RESULT = 5000  # characters shown on the page
 
 LABELS = {
@@ -243,6 +245,37 @@ def _storyboards(folder: Path, view: VideoView) -> dict[int, Storyboard]:
         pictures = pictures_of(place)
         found[attempt.number] = Storyboard(attempt.number, plan, pictures.keys(), result)
     return found
+
+
+@dataclass(frozen=True)
+class UniverseView:
+    """A universe, the concepts that share it and the newest pictures of their videos."""
+
+    id: str
+    world: dict[str, Any]
+    concepts: list[str]  # their names
+    videos: list[VideoView]
+    bible: str
+
+
+def _universes(concepts: Sequence[Concept], views: Sequence[VideoView]) -> list[UniverseView]:
+    """Every installed universe. The videos come with the newest first."""
+    found = {concept.universe.id: concept.universe for concept in concepts if concept.universe}
+    made = []
+    for universe in found.values():
+        shared = {c.id: c.name for c in concepts if c.universe and c.universe.id == universe.id}
+        shown = [view for view in views if view.still and view.project.concept in shared]
+        world = describe(universe.folder)
+        if universe.look:
+            world["new_look"] = asdict(universe.look)
+        path = universe.folder / BIBLE
+        bible = path.read_text(encoding="utf-8") if path.is_file() else ""
+        made.append(
+            UniverseView(
+                universe.id, world, [*shared.values()], shown[:PICTURES_OF_A_UNIVERSE], bible
+            )
+        )
+    return made
 
 
 async def _form(request: Request) -> dict[str, str]:
@@ -643,6 +676,13 @@ def create_app(
                 )
             video = store.create_project(concept, title, steps, theme=theme)
         return to_video(video)
+
+    @app.get("/universes")
+    def universes(request: Request) -> Response:
+        with open_store() as store:
+            projects = reversed(store.projects())
+            views = [_view(store, project, built, database.parent) for project in projects]
+        return page(request, "universes.html", universes=_universes([*concepts.values()], views))
 
     @app.get("/lessons")
     def lessons(request: Request) -> Response:

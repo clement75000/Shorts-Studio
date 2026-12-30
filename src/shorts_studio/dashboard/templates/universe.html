@@ -2,10 +2,12 @@
 <div class="universe">
   <h3>{{ world.name }}</h3>
   <p>{{ world.premise }}</p>
-  <p>{{ world.why }}</p>
+  {% if world.why %}<p>{{ world.why }}</p>{% endif %}
   <dl>
     <dt>The rule</dt><dd>{{ world.law }}</dd>
     {% if world.style %}<dt>The look</dt><dd>{{ world.style }}</dd>{% endif %}
+    {% if world.feeling %}<dt>What viewers feel</dt><dd>{{ world.feeling }}</dd>{% endif %}
+    {% if world.tone %}<dt>The tone</dt><dd>{{ world.tone }}</dd>{% endif %}
     {% if world.new_look %}<dt>New style of the series</dt><dd>{{ world.new_look.look }} It replaces the style in the concept's settings.</dd>{% endif %}
   </dl>
   {% if world.new_look %}<details><summary>The new style guide</summary><pre class="guide">{{ world.new_look.guide }}</pre></details>{% endif %}
@@ -16,6 +18,10 @@
     {% endfor %}
   </ul>
   {% endif %}
+  {% for title, members in (world.cast or {}).items() %}
+  <h4>{{ title }}</h4>
+  <ul>{% for member in members %}<li><strong>{{ member.name }}</strong>: {{ member.what }}</li>{% endfor %}</ul>
+  {% endfor %}
   {% for title, rules in (("In every video", world.anchors), ("Never", world.never), ("Free in each video", world.free)) if rules %}
   <h4>{{ title }}</h4>
   <ul>{% for rule in rules %}<li>{{ rule }}</li>{% endfor %}</ul>

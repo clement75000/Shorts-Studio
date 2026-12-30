@@ -8,7 +8,15 @@ import pytest
 from shorts_studio.concepts import load_concept
 from shorts_studio.paths import CONCEPTS
 from shorts_studio.settings import ConceptError
-from shorts_studio.universe import CAMERA, FORMAT, PACKAGES, PICTURES, WRITING, load_universe
+from shorts_studio.universe import (
+    CAMERA,
+    FORMAT,
+    PACKAGES,
+    PICTURES,
+    WRITING,
+    describe,
+    load_universe,
+)
 
 
 def write_universe(folder: Path, **about) -> Path:
@@ -116,3 +124,17 @@ def test_broken_packages_are_explained(tmp_path: Path) -> None:
     (folder / "contexts" / "series-video.json").unlink()
     with pytest.raises(ConceptError, match="series-video.json: this file is missing"):
         load_universe(folder)
+
+
+def test_a_universe_is_described_even_with_parts_that_it_does_not_use(tmp_path: Path) -> None:
+    folder = write_universe(tmp_path / "harbor")
+    assert describe(folder)["cast"] == {}
+    unused = {"applies": False, "reason": "Not needed"}
+    canon = {"name": "Harbor", "version": "1.0.0", "visual": {"color": unused}, "variables": unused}
+    (folder / "universe.json").write_text(json.dumps(canon), encoding="utf-8")
+    (folder / "characters").mkdir()
+    gull = {"id": "gull", "name": "Gull", "canonical": "A round bird"}
+    (folder / "characters" / "gull.json").write_text(json.dumps(gull), encoding="utf-8")
+    world = describe(folder)
+    assert (world["palette"], world["free"]) == ([], [])
+    assert world["cast"] == {"Characters": [{"name": "Gull", "what": "A round bird"}]}
