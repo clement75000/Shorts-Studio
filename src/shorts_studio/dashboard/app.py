@@ -1,6 +1,7 @@
 """The pages and buttons of the dashboard."""
 
 import json
+import textwrap
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
@@ -28,6 +29,7 @@ from shorts_studio.storyboard import pictures_of
 HERE = Path(__file__).parent
 LONGEST_THEME = 200
 LONGEST_WISH = 500  # characters, for one shot
+LONGEST_TITLE = 60  # until a story is chosen; the page shows the whole theme below it
 LONGEST_RESULT = 5000  # characters shown on the page
 
 LABELS = {
@@ -556,8 +558,7 @@ def create_app(
         redo = redo or next(iter(again), "")
         with open_store() as store:
             store.reject(video, step, attempt, note.strip(), redo or None)
-            if redo:
-                store.retry(video, redo)
+            store.retry(video, redo or step)
         return to_video(video)
 
     @app.post("/videos/{video}/fact_check/confirm")
@@ -584,8 +585,11 @@ def create_app(
             raise NotAllowed("This concept does not exist")
         if not theme or len(theme) > LONGEST_THEME:
             raise NotAllowed(f"Type a theme of 1 to {LONGEST_THEME} characters")
+        title = textwrap.shorten(theme, LONGEST_TITLE, placeholder="…")
+        if title == "…":  # one very long word
+            title = f"{theme[: LONGEST_TITLE - 1]}…"
         with open_store() as store:
-            video = store.create_project(concept, theme, concepts[concept].steps, theme=theme)
+            video = store.create_project(concept, title, concepts[concept].steps, theme=theme)
         return to_video(video)
 
     @app.get("/lessons")
