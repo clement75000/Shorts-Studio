@@ -183,15 +183,26 @@ def _view(store: Store, project: Project, built: Collection[str], data: Path) ->
     return VideoView(project, steps, _still(data / "videos" / str(project.id), steps))
 
 
-def _groups(views: Sequence[VideoView]) -> list[tuple[str, list[VideoView]]]:
-    """The videos by who has to act. A group without videos is left out."""
-    groups = {"Waiting for you": [], "In production": [], "Finished": []}
-    for view in views:
-        if view.needs_owner:
-            groups["Waiting for you"].append(view)
-        else:
-            groups["In production" if view.current else "Finished"].append(view)
-    return [(name, videos) for name, videos in groups.items() if videos]
+@dataclass(frozen=True)
+class Group:
+    """Videos that share a tab on the first page."""
+
+    id: str
+    name: str
+    nothing: str  # what an empty tab says
+    videos: list[VideoView]
+
+
+def _groups(views: Sequence[VideoView]) -> list[Group]:
+    """The videos by who has to act."""
+    waiting = [view for view in views if view.needs_owner]
+    working = [view for view in views if view.current and not view.needs_owner]
+    finished = [view for view in views if not view.current]
+    return [
+        Group("waiting", "Waiting for you", "Nothing waits for you.", waiting),
+        Group("production", "In production", "Nothing is being made now.", working),
+        Group("finished", "Finished", "No video is finished yet.", finished),
+    ]
 
 
 def _progress(data: Path, view: VideoView) -> str:

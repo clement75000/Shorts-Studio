@@ -28,14 +28,17 @@ async function refresh() {
     const text = await answer.text();
     const fresh = new DOMParser().parseFromString(text, "text/html").getElementById("page");
     if (!fresh || isBusy()) return;
-    for (const open of page.querySelectorAll("details[open]")) {
-      fresh.querySelector(`#${open.id}`)?.setAttribute("open", "");
+    // What the owner opened or closed stays so.
+    for (const old of page.querySelectorAll("details[id]")) {
+      fresh.querySelector(`#${CSS.escape(old.id)}`)?.toggleAttribute("open", old.open);
     }
+    arrange(fresh);
     if (fresh.innerHTML === page.innerHTML) return;
-    const step = document.activeElement?.closest("details")?.id;
+    const focused = document.activeElement;
+    const place = page.contains(focused) && (focused.id || focused.closest("details")?.id);
     page.innerHTML = fresh.innerHTML;
-    // Keyboard users keep their place in the list of steps.
-    if (step) page.querySelector(`#${step} summary`)?.focus();
+    // Keyboard users keep their place in the tabs and in the steps.
+    if (place) page.querySelector(`#${CSS.escape(place)}:is(a, button), #${CSS.escape(place)} > summary`)?.focus();
   } catch {
     // The app was stopped. The next refresh works again when it restarts.
   }

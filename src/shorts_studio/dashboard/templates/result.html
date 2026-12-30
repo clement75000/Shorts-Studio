@@ -28,7 +28,7 @@
 {% elif step.name == "shot_list" %}
 {% if attempt.input.corrected_during %}<p>Corrected by Claude after the art director looked at the storyboard.</p>{% endif %}
 {{ show_shots(output) }}
-{% elif step.name == "preview" and output.video %}{{ show_preview(output, place ~ "/video") }}
+{% elif step.name == "preview" and output.video %}{{ show_preview(output, place ~ "/video", prefix) }}
 {% elif step.name == "render" and output.shots %}{{ show_render(output, place) }}
 {% elif step.name == "edit" and output.megabytes %}{{ show_edit(output, place ~ "/video") }}
 {% elif step.name == "details" and output.texts %}{{ show_details(output, prefix) }}
