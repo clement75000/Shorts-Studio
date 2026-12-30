@@ -11,7 +11,7 @@ from starlette.testclient import TestClient
 
 from shorts_studio import storyboard
 from shorts_studio.concepts import load_concepts
-from shorts_studio.dashboard.app import LABELS, create_app
+from shorts_studio.dashboard.app import LABELS, LESSON_GROUPS, create_app
 from shorts_studio.dashboard.run import hide_closed_connections, worker_thread
 from shorts_studio.database import open_database
 from shorts_studio.demo import FUNCTIONS, add_demo_video, demo_modules
@@ -277,9 +277,25 @@ def test_videos_are_sorted_by_who_has_to_act(store, worker, browser) -> None:
     run_until_needed(worker)
     add_demo_video(store, "Goes on alone")
     page = browser.get("/").text
-    order = ["Waiting for you", "Asks the owner", "In production", "Goes on alone"]
+    panels = ['<section id="waiting"', '<section id="production"', '<section id="finished"']
+    order = [panels[0], "Asks the owner", panels[1], "Goes on alone", panels[2], "No video is"]
     assert sorted(order, key=page.index) == order
-    assert "<h2>Finished</h2>" not in page
+
+
+def test_the_first_tab_with_videos_opens(store, browser) -> None:
+    add_demo_video(store)
+    [tab] = re.findall(r'<a role="tab"[^>]* data-first>', browser.get("/").text)
+    assert 'href="#production"' in tab
+
+
+def test_every_step_and_lesson_has_an_icon(store, browser) -> None:
+    video = add_demo_video(store)
+    for step in LESSON_GROUPS:
+        store.add_lesson("last_60_seconds", step, "A lesson")
+    for path in ("/", f"/videos/{video}", "/lessons"):
+        page = browser.get(path).text
+        assert 'class="icon"' in page
+        assert 'aria-hidden="true"></svg>' not in page  # an icon that does not exist
 
 
 def test_old_page_cannot_approve_a_newer_result(store, worker, browser) -> None:

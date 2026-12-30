@@ -37,6 +37,11 @@ FOR_THE_ARTIST = (
     "blender-camera-framing",
     "blender-asset-qa",
 )
+# For the simple scenes of the storyboard, which must be quick.
+FOR_ROUGH_SCENES = ("blender-core", "blender-camera-framing")
+FOR_PARTS = ("blender-core", "blender-asset-qa")
+# Only if Claude builds the scenes of the concept.
+BY_THE_ARTIST = ("rough", "build", "look", "parts")
 
 
 @dataclass(frozen=True)
@@ -62,6 +67,11 @@ TASKS = {
         "Judges the plan before any 3D work, and asks for changes",
         (DIRECTOR, STORY, MOTION),
     ),
+    "rough": Task(
+        "storyboard",
+        "Builds simple versions of the places, clothes and things of the story",
+        FOR_ROUGH_SCENES,
+    ),
     "storyboard_look": Task(
         "storyboard",
         "Looks at the quick pictures and finds what does not work",
@@ -77,6 +87,12 @@ TASKS = {
     ),
     "look": Task("preview", "Looks at the pictures and asks for fixes", (DIRECTOR, MOTION)),
     "details": Task("details", "Writes the title and the description", (STORY,), universe=False),
+    "parts": Task(
+        "final_approval",
+        "Keeps 3D parts for later videos of the same country and time",
+        FOR_PARTS,
+        universe=False,
+    ),
 }
 
 
@@ -151,7 +167,7 @@ def planned(steps: Sequence[str], concept: Concept | None) -> list[tuple[str, Ta
     return [
         (name, task)
         for name, task in TASKS.items()
-        if task.step in steps and (task.step != "preview" or builds)
+        if task.step in steps and (name not in BY_THE_ARTIST or builds)
     ]
 
 

@@ -9,18 +9,16 @@ from pathlib import Path
 
 import pytest
 from starlette.testclient import TestClient
+from theatre import CONCEPT
 
-from shorts_studio.concepts import load_concept
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
 from shorts_studio.fakes import FakeClaude, FakeEngine3D, fake_modules
 from shorts_studio.modules import Modules, PlanLimit
-from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.store import NotAllowed, Store
 from shorts_studio.worker import Worker
 
-CONCEPT = load_concept(CONCEPTS / "last_60_seconds")
 ADDRESS = "127.0.0.1:8420"
 STEPS = ["idea", "script", "voice", "shot_list", "storyboard", "preview"]
 
@@ -32,7 +30,7 @@ def make_shot(number: int, target: str) -> dict:
     ]
     camera = {"framing": "medium", "height": "eye", "move": "still", "target": target}
     text = {"what": f"Shot {number} happens.", "said": "Words.", "why": "It surprises."}
-    place = {"place": "palace_hall", "light": "daylight", "camera": camera, "cast": cast}
+    place = {"place": "room", "light": "daylight", "camera": camera, "cast": cast}
     times = {"line": "line-1", "word": number * 3 - 2}
     times |= {"name": f"shot-{number:02}", "start": number - 1.0, "seconds": 1.0, "frames": 24}
     return times | text | place
@@ -42,8 +40,8 @@ PLAN = {
     "seconds": 3.0,
     "frames": 72,
     "cast": [
-        {"id": "guard", "model": "roman_soldier", "who": "A guard"},
-        {"id": "man", "model": "roman_man", "who": "A man"},
+        {"id": "guard", "model": "guard", "who": "A guard"},
+        {"id": "man", "model": "man", "who": "A man"},
     ],
     "shots": [make_shot(1, "guard"), make_shot(2, "man"), make_shot(3, "guard")],
     "missing": ["A cat for shot 2"],

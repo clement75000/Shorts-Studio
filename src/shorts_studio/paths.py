@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CONCEPTS = ROOT / "concepts"
 UNIVERSES = ROOT / "universes"  # the worlds that concepts can use
+KITS = ROOT / "kits"  # 3D parts shared by all concepts and universes
 SKILLS = ROOT / ".claude" / "skills"  # guides and tools for Blender
 ASSETS = ROOT / "assets"  # downloaded 3D models; Git ignores them
 PRONUNCIATIONS = ROOT / "pronunciations"

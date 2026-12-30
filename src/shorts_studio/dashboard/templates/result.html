@@ -11,6 +11,7 @@
 {% from "render.html" import show_render %}
 {% from "edit.html" import show_edit %}
 {% from "details.html" import show_details %}
+{% from "parts.html" import show_parts %}
 {% macro show_result(step, attempt, address, is_latest) %}
 {% set output = attempt.output %}
 {% set place = "%s/%s/%d"|format(address, step.name, attempt.number) %}
@@ -27,11 +28,12 @@
 {% elif step.name == "shot_list" %}
 {% if attempt.input.corrected_during %}<p>Corrected by Claude after the art director looked at the storyboard.</p>{% endif %}
 {{ show_shots(output) }}
-{% elif step.name == "preview" and output.video %}{{ show_preview(output, place ~ "/video") }}
+{% elif step.name == "preview" and output.video %}{{ show_preview(output, place ~ "/video", prefix) }}
 {% elif step.name == "render" and output.shots %}{{ show_render(output, place) }}
 {% elif step.name == "edit" and output.megabytes %}{{ show_edit(output, place ~ "/video") }}
 {% elif step.name == "details" and output.texts %}{{ show_details(output, prefix) }}
 {% elif step.name == "final_approval" and output.details.texts %}<p>The video of the Edit step, with the title “{{ output.details.title }}”.</p>
+{{ show_parts(output.kept, address, attempt.number, step.look == "done" and is_latest) }}
 {% else %}<pre tabindex="0">{{ output|pretty }}</pre>
 {% endif %}
 {% endmacro %}

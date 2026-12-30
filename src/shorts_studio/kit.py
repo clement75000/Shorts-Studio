@@ -1,5 +1,8 @@
 """What a concept can show: its places, models and lights, from `kit.toml`.
 
+Almost every concept starts from the neutral kit in `kits/neutral`, which shows no time and no
+country: Claude builds the real places and things of each story on top of it.
+
 The shot list uses only these names, and the 3D engine builds each of them.
 """
 
@@ -32,10 +35,13 @@ class Kit:
     lights: Mapping[str, str]
     places: Mapping[str, Place]
     models: Mapping[str, Model]
+    folder: Path  # with the code that builds them
+    neutral: bool = False  # the shot list must say what each place really is
 
 
-def load_kit(path: Path) -> Kit:
+def load_kit(path: Path, folder: Path) -> Kit:
     settings = Settings(path)
+    neutral = "neutral" in settings.values and settings.take("neutral", bool, "true or false")
     lights = _names(settings.section("lights"))
     places, models = {}, {}
     for name, part in _parts(settings.section("places")):
@@ -54,7 +60,7 @@ def load_kit(path: Path) -> Kit:
         models[name] = Model(part.text("description"), actions, tuple(only_at), credits, person)
         part.refuse_unknown()
     settings.refuse_unknown()
-    return Kit(lights, places, models)
+    return Kit(lights, places, models, folder, neutral)
 
 
 def _too_close(part: Settings, spots: Mapping[str, str]) -> tuple[tuple[str, str], ...]:

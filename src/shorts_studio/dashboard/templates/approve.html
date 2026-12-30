@@ -5,6 +5,7 @@
 {% from "storyboard.html" import show_storyboard, show_missing %}
 {% from "preview.html" import show_preview %}
 {% from "details.html" import show_details %}
+{% from "parts.html" import show_parts %}
 {% set output = to_approve.output %}
 {% set board = storyboards.get(to_approve.number) if current.name == "storyboard" %}
 <section class="panel needs_approval">
@@ -27,17 +28,18 @@
     {{ show_script(output, "approve") }}
     {% elif board %}
     <p>{% if board.result.looked %}The art director looked at every picture, and Claude corrected what it found. {% endif %}Judge the story, the places, the light and what the camera shows. People and materials are still simple: Claude gives them their real look in the next step, which takes much longer.</p>
-    {{ show_missing(board.plan) }}
+    {{ show_missing(board) }}
     {{ show_storyboard(board, address, longest_wish) }}
     {% elif current.name == "preview" and output.video %}
     <p>This is a quick, small version. Check the story, the movements and the captions, not the sharpness.</p>
-    {{ show_preview(output, "%s/preview/%d/video"|format(address, to_approve.number)) }}
+    {{ show_preview(output, "%s/preview/%d/video"|format(address, to_approve.number), "approve") }}
     {% elif to_approve.step == "final_approval" and output.details.texts %}
     {% if not confirms %}<p>This is what YouTube will get, with a short reference code added at the end of the description. Nothing is uploaded yet: you confirm the upload in the next step.</p>{% endif %}
     <div class="screening">
       <video controls playsinline preload="metadata" src="{{ address }}/final_approval/{{ to_approve.number }}/video"></video>
       <div class="notes">{{ show_details(output.details, "approve") }}</div>
     </div>
+    {% if not confirms %}{{ show_parts(output.kept, address, to_approve.number) }}{% endif %}
     {% elif current.name != "idea" and not confirms %}
     <pre tabindex="0">{{ output|pretty }}</pre>
     {% endif %}
@@ -49,7 +51,7 @@
     {% if confirms %}
     <h3>Your decision</h3>
     <p>Nothing is uploaded until you confirm. After publishing, the video can no longer be changed.</p>
-    <button class="yes">Upload to YouTube</button>
+    <button class="yes">{{ icon("publish") }}Upload to YouTube</button>
     {% else %}
     {% set again = redone_by.get(current.name, ()) %}
     <label for="note">{% if current.name == "idea" %}None of these? Say what you want instead{% elif board %}What should change in the whole video?{% else %}What should change?{% endif %}</label>
@@ -60,11 +62,11 @@
       {% for name in again %}<label><input type="radio" name="redo" value="{{ name }}"{% if loop.first %} checked{% endif %}> {{ redo_labels[name] }}</label>{% endfor %}
     </fieldset>
     {% endif %}
-    <button class="ask" formaction="{{ address }}/{{ current.name }}/{{ "ask" if board else "refuse" }}">{{ "Ask for other stories" if current.name == "idea" else "Ask Claude to change it" }}</button>
+    <button class="ask" formaction="{{ address }}/{{ current.name }}/{{ "ask" if board else "refuse" }}">{{ icon("ask") }}{{ "Ask for other stories" if current.name == "idea" else "Ask Claude to change it" }}</button>
     {% if board %}<p class="when">Notes that you wrote under the shots go with it. Only the shots that look different are drawn again.</p>
-    {% elif current.name == "final_approval" %}<p class="when">Claude writes the title and description again. To change the video itself, run an earlier step again from the list below.</p>{% endif %}
+    {% elif current.name == "final_approval" %}<p class="when">Claude writes the title and description again. To change the video itself, run an earlier step again from the Steps tab.</p>{% endif %}
     {% if current.name != "idea" %}
-    <button class="yes" formnovalidate>Approve</button>
+    <button class="yes" formnovalidate>{{ icon("yes") }}Approve</button>
     {% endif %}
     <p class="when">{% if current.name != "idea" %}You can approve with a note too. {% endif %}Your notes become <a href="/lessons">lessons</a> for later videos.</p>
     {% endif %}

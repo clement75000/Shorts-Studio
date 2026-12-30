@@ -8,5 +8,5 @@ The countdown ends at: $end_point
 Already known to be uncertain: $caution
 
 The most important claims are the event at the end of the countdown, its date and place, who was
-there, and each detail that the viewer sees or hears. If ancient accounts differ about one of them,
+there, and each detail that the viewer sees or hears. If old accounts differ about one of them,
 make a separate claim for each version and name its author, such as "Suetonius writes that ...".

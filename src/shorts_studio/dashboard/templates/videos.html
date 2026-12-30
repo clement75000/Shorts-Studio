@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% from "track.html" import track %}
+{% from "tabs.html" import tab %}
+{% from "icons.html" import icon %}
 {% block page %}
 {% for problem in problems %}<p class="alarm">{{ problem }}</p>{% endfor %}
 <h1 class="unseen">Videos</h1>
@@ -7,18 +9,22 @@
 <form method="post" action="/videos" class="new-video">
   <input type="hidden" name="form_token" value="{{ form_token }}">
   <label for="theme">What should the next video be about?</label>
-  <input id="theme" name="theme" required maxlength="{{ longest_theme }}" autocomplete="off" placeholder="ancient Rome">
+  <input id="theme" name="theme" required maxlength="{{ longest_theme }}" autocomplete="off" placeholder="great inventions">
   <select id="concept" name="concept" aria-label="Concept">
     {% for concept in concepts.values() %}<option value="{{ concept.id }}">{{ concept.name }}{% if concept.universe %} (universe: {{ concept.universe.name }}){% endif %}</option>{% endfor %}
   </select>
-  <button class="main">Find stories</button>
+  <button class="main">{{ icon("market_study") }}Find stories</button>
 </form>
 {% endif %}
-{% for name, videos in groups %}
-<section class="wall">
-  <h2>{{ name }}</h2>
+{% if groups|map(attribute="videos")|sum(start=[]) %}
+{% set first = (groups|selectattr("videos")|first).id %}
+<div class="tabs" role="tablist" aria-label="Videos">
+  {% for group in groups %}{{ tab(group.id, group.name, note=group.videos|length, first=group.id == first, marked=group.id == "waiting" and group.videos) }}{% endfor %}
+</div>
+{% for group in groups %}
+<section id="{{ group.id }}" role="tabpanel" aria-labelledby="tab-{{ group.id }}">
   <ul class="posters">
-    {% for video in videos %}
+    {% for video in group.videos %}
     <li>
       <a href="/videos/{{ video.project.id }}">
         <div class="poster{{ " bare" if not video.still }}">
@@ -26,17 +32,19 @@
           <h3>{{ video.project.title }}</h3>
         </div>
         {% if video.current %}
-        <p class="status {{ video.current.look }}">{{ video.current.status }}</p>
+        <p class="status {{ video.current.look }}">{{ icon(video.current.name) }}{{ video.current.status }}</p>
         {% else %}
-        <p class="status done">Finished</p>
+        <p class="status done">{{ icon("yes") }}Finished</p>
         {% endif %}
       </a>
       {{ track(video) }}
     </li>
     {% endfor %}
   </ul>
+  {% if not group.videos %}<p class="empty">{{ group.nothing }}</p>{% endif %}
 </section>
+{% endfor %}
 {% else %}
 <p class="empty">No videos yet. Type a theme above, and Claude will suggest stories for you to choose from.</p>
-{% endfor %}
+{% endif %}
 {% endblock %}

@@ -1,23 +1,31 @@
 {% extends "base.html" %}
 {% from "track.html" import track %}
+{% from "tabs.html" import tab %}
+{% from "icons.html" import icon %}
 {% from "skills.html" import show_skills %}
 {% block title %}{{ video.project.title }} – Shorts Studio{% endblock %}
-{% block tools %}<button id="chat-button" type="button" aria-controls="chat" aria-expanded="false">Claude's chat</button>{% endblock %}
+{% block tools %}<button id="chat-button" type="button" aria-controls="chat" aria-expanded="false">{{ icon("chat") }}Claude's chat</button>{% endblock %}
 {% block side %}{% include "chat.html" %}{% endblock %}
 {% block page %}
 {% set current = video.current %}
 {% set address = "/videos/%d"|format(video.project.id) %}
 <div class="heading">
   <h1>{{ video.project.title }}</h1>
-  <p>{% if video.project.theme and video.project.theme != video.project.title %}Theme: {{ video.project.theme }}. {% endif %}{{ video.finished_steps }} of {{ video.steps|length }} steps done</p>
+  <p>{% if video.project.theme and video.project.theme != video.project.title %}Theme: {{ video.project.theme }}. {% endif %}{% if concepts[video.project.concept] %}{{ concepts[video.project.concept].name }}{% endif %}</p>
 </div>
 {{ track(video, links=true) }}
+<div class="tabs" role="tablist" aria-label="This video">
+  {{ tab("now", "Now", "now", "Needs you" if video.needs_owner else "", first=true, marked=true) }}
+  {{ tab("steps", "Steps", "steps", "%d of %d"|format(video.finished_steps, video.steps|length)) }}
+  {% if skills %}{{ tab("skills", "Skills", "skills") }}{% endif %}
+</div>
+<div id="now" role="tabpanel" aria-labelledby="tab-now">
 {% if to_approve %}{% include "approve.html" %}{% else %}{% include "now.html" %}{% endif %}
+</div>
 {% include "steps.html" %}
 {% if skills %}
-<section class="records">
-  <h2>Skills at work</h2>
-  <p class="when">Who does what in this video, and what they delivered. The guides are part of the question that Claude gets; in the 3D work, Claude also opens them itself.</p>
+<section id="skills" class="records" role="tabpanel" aria-labelledby="tab-skills">
+  <p class="when">Skills at work: who does what in this video, and what they delivered. The guides are part of the question that Claude gets; in the 3D work, Claude also opens them itself.</p>
   {{ show_skills(skills) }}
 </section>
 {% endif %}

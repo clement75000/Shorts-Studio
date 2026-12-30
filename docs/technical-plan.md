@@ -56,7 +56,10 @@ VRAM is the graphics card's own memory. A scene that does not fit renders very s
 The owner judges pictures here, so the pages look like a grading room: neutral grey walls that do not change how colours are seen, in light and dark.
 
 - Colour is a pencil mark with one meaning. Yellow is the owner: what waits for them, and what they said. Blue is Claude: what it does, and what it corrected. Red is a problem. Nothing else has a colour.
-- The videos are posters, sorted by who has to act. A poster shows the first shot in its newest version, or only the title until there is a picture.
+- The bar at the top stays in view, and on the page of a video so does the timeline of its steps, under it. Tabs separate the videos by who has to act, and a video into Now, Steps and Skills. `tabs.js` runs them, and the address remembers the choice, such as `#step-voice`. What waits for the owner is always in the first tab.
+- Long lists fold: the attempts of a step, the lessons, what Claude did. A decision or a warning never does.
+- `icons.html` holds the icons, drawn for this app. Every step has one under its own name, and a word always goes with an icon, on the screen or for screen readers.
+- The videos are posters. A poster shows the first shot in its newest version, or only the title until there is a picture.
 - On a video's page, the result is on the left and the decision stays in view beside it: one text field, then "Ask Claude to change it" or "Approve".
 - Words that the viewer hears are in a serif typeface (Sitka); everything else is not. All typefaces come with Windows 11, so nothing is downloaded.
 - `video.html` puts the page together: `approve.html` is the decision, `now.html` every other state, `steps.html` the history, and `result.html` picks how the result of each step is shown.
@@ -74,7 +77,7 @@ These are all the steps the app knows. A concept declares which ones it uses (se
 | 5 | Script | Narration and on-screen text, line by line | Approve the script, with its facts and sources |
 | 6 | Voice | Audio and the time of each word | |
 | 7 | Shot list | Shots, camera, objects, and lengths taken from the voice | |
-| 8 | Storyboard | One quick picture per shot, from the app's own simple scenes | Approve the pictures, or ask Claude for changes |
+| 8 | Storyboard | One quick picture per shot, with simple versions of the places, clothes and things | Approve the pictures, or ask Claude for changes |
 | 9 | Preview | Low-resolution video with voice and captions | Approve the preview |
 | 10 | Full render | Image frames per shot, at full size | |
 | 11 | Edit | Final video with voice and captions | |
@@ -164,10 +167,13 @@ concepts/last_60_seconds/
   prompts/         one file per Claude step
   art_direction/   the style guide of each look, such as realistic.md
   scoring.toml     scoring criteria and weights
-  kit.toml         what the shots may show: places, models, actions, lights
-  kit/             the same in 3D: places.py, models.py, and moves.py for the actions
   template/        caption style, intro, ending, music rules
+kits/neutral/      shared by all concepts and universes
+  kit.toml         what the shots may show: places, models, actions, lights
+  places.py ...    the same in 3D: places, people and things, and moves.py for the actions
 ```
+
+A concept that needs parts of its own, such as a marble race, may have its own `kit.toml` and `kit/` instead.
 
 Each part is added by the pull request that first uses it: the prompts with the Claude steps, the kit and template in phase 2.
 
@@ -175,11 +181,27 @@ Each part is added by the pull request that first uses it: the prompts with the 
 
 **Where the people come from**
 
-- The Roman man is built on a MakeHuman body, which is free of rights (CC0). `tools/people/make_body.py` made the small file in the kit. His skin, hair and clothes are code.
-- The soldier is a model by Andy Woodhead, CC BY 4.0. His name must be in the description of every video that shows him; the publishing details step adds it. The file is about 44 MB and the repository is public, so it stays in `assets/`, which Git ignores.
-- `actors.py` moves both with the same poses, and `cloth.py` works out the toga again for each picture. It is not a simulation.
+- The man and the woman are built on MakeHuman bodies, which are free of rights (CC0). They are the average of MakeHuman's shapes, so they come from nowhere in particular. `tools/people/make_body.py` made the small files in the kit. Their skin, hair and plain gray clothes are code.
+- `actors.py` moves them with the poses of `moves.py`.
+- No downloaded model is used today. If a kit uses one, its author must be in the description of every video that shows it; the publishing details step adds it from `kit.toml`. The file stays in `assets/`, which Git ignores.
 
-**The kit** is mostly code, not Blender files: places and things are built from simple shapes when a shot is rendered, so they stay small and can be reviewed in a pull request. `moves.py` holds the movements as plain numbers and is tested without Blender. `src/shorts_studio/blender/shapes.py` has the modelling tools that all kits share, and `stage.py` builds one shot: it places the cast, then tries camera positions from the front to the back and keeps the best view that no wall or curtain hides. Someone who is hidden from the front turns a little toward the camera. Movements carry on from shot to shot: who knelt stays down, and an open curtain stays open.
+**The kit is neutral** (owner's decision, 30 December 2026). The first kit was made for a story about ancient Rome, but every story of the concept got it, so a story about London was planned and drawn with a toga and a palace. The Roman parts were deleted; Git's history has them.
+
+- `kits/neutral` shows no time and no country: a plain man and woman, two gray blocks, open ground, an empty room and four lights. They give positions, movements, sizes and light. A test refuses any word of a time or a place in what all stories share.
+- The shot list says in `sets` what each real place is, and in `who` what each person and thing is. The code refuses a shot whose set is not described.
+- Claude builds these before the storyboard (`rough_scenes.py`), then finishes them for the preview.
+- A shot list that was planned with an older kit is not drawn: the app asks to run the Shot list step again.
+
+**Parts of earlier videos** (owner's decision, 30 December 2026). The neutral kit alone would make Claude build London in 1923 again for each story. So the universe keeps good parts, in `universes/<id>/parts/<part>`: the code, a picture and a label.
+
+- The label has a country, a town (empty if the part was common in the whole country) and the first and last year, at most 100 years apart. The shot list gives the same for the story, as its `setting`. `parts.py` compares the two, not Claude. A part that does not match is never named in a prompt, so the Roman mistake cannot come back.
+- Before the final approval, `part_work.py` lets Claude take at most six parts out of the finished code, with the same permissions as the 3D work. The country and the town come from the shot list, never from Claude. Blender builds each part alone and makes a picture; what does not work after two repairs is left out.
+- The owner sees the pictures with the finished video. Approving the video saves the parts; one that exists is never replaced. If this work fails, the video goes on without it and the page says why.
+- Claude copies the code of a matching part into its own `scene.py`, for the storyboard and for the preview. So an old video never changes when a part does.
+- To forget a part, delete its folder. A concept without a universe keeps none.
+- **Not measured yet:** how good the parts are, and how much of the Claude plan this uses.
+
+**The kit** is mostly code, not Blender files: places and things are built from simple shapes when a shot is rendered, so they stay small and can be reviewed in a pull request. `moves.py` holds the movements as plain numbers and is tested without Blender. `src/shorts_studio/blender/shapes.py` has the modelling tools that all kits share, and `stage.py` builds one shot: it places the cast, then tries camera positions from the front to the back and keeps the best view that nothing hides. Someone who is hidden from the front turns a little toward the camera. Movements carry on from shot to shot: who knelt stays down.
 
 **Claude's 3D work** (owner's decision, 29 December 2026: Claude runs Blender with no restriction). If a concept says `claude_builds = true`, Claude improves the scenes before the preview:
 
@@ -235,7 +257,9 @@ The captions do not use it yet.
 
 **The storyboard** (added on 30 December 2026): the owner must see the pictures before the long work. Two previews took more than two hours each, and about 100 minutes of that was Claude's 3D work, which the owner only saw at the end.
 
-- After the shot list, Blender makes one picture from the middle of each shot, from the app's own simple scenes. The owner approves them before Claude starts on the 3D. They show the story, the places, the light and the camera, never the finished look, and the page says so. These scenes still never replace Claude's work.
+- After the shot list, Blender makes one picture from the middle of each shot, from simple scenes. The owner approves them before Claude starts on the 3D. They show the story, the places, the light and the camera, never the finished look, and the page says so. These scenes still never replace Claude's work.
+- **Claude first builds the story** (owner's decision, 30 December 2026): the kit is neutral, so its own pictures would tell the owner nothing. `rough_scenes.py` lets Claude write simple versions of the places, clothes and things in `data/scenes/<video>/rough`, with the same permissions as the 3D work, before the pictures and again after each correction of the shots. Code that stops Blender is repaired, three tries in all; then the step fails and says why, because pictures of gray blocks help nobody. The preview starts from this code. **Not measured yet:** how long this takes and how much of the Claude plan it uses.
+- The words under a picture always come from the shot list that it was drawn from, also while Claude corrects the shots.
 - Each shot says why Claude chose it, and the page lists what the pictures do not show yet.
 - **Claude finds and corrects the mistakes first.** The art director looks at the pictures, in a separate conversation that can only read files, and gets what Blender measured, such as two people in the same place. It gives at most six notes. Claude corrects the shot list under the same rules, and only the changed shots are drawn again. There are at most two corrections; the version with the fewest notes is used, and what is not solved is shown.
 - A corrected shot list becomes a new attempt of its own step, marked `corrected_during`, so that everything after it uses it (`Corrected` in `worker.py`).
@@ -247,9 +271,9 @@ The captions do not use it yet.
 
 **The preview** is the whole video at 40% of the size, with the voice, captions, a countdown and the source note. Pictures are kept in `data/frames`, in a folder named after everything that can change them: the shot, the kit's files, the look and the size. So a retry continues where it stopped, and a new shot list renders only the shots that changed. When the owner refuses a preview, their note goes to the step that they choose, which runs again by itself. FFmpeg comes with the `imageio-ffmpeg` package.
 
-**The shot list** uses only the names in `kit.toml`, so the 3D module never receives something it cannot build. Each place has named spots, and each model has a list of actions. The camera choices are the same for all concepts. Things tied to a spot, such as the curtain, must be in every shot of their place, or they would disappear. Claude also lists what it missed, which shows what to model next. The code takes the lengths from the voice: cuts fall in the silence before a word, each shot lasts 1 to 6 seconds, and lengths are counted in whole frames so that the pictures and the voice stay together. The last picture stays one second after the voice if the concept has room. Shots for a concept without a voice are not built yet.
+**The shot list** uses only the names in `kit.toml`, so the 3D module never receives something it cannot build. Each place has named spots, and each model has a list of actions. The camera choices are the same for all concepts. Things tied to a spot, such as a door, must be in every shot of their place, or they would disappear. Claude also lists what it missed, which shows what to model next. The code takes the lengths from the voice: cuts fall in the silence before a word, each shot lasts 1 to 6 seconds, and lengths are counted in whole frames so that the pictures and the voice stay together. The last picture stays one second after the voice if the concept has room. Shots for a concept without a voice are not built yet.
 
-The pipeline reads this folder and knows nothing about Rome. Each concept lists its steps:
+The pipeline reads this folder and knows nothing about its stories. Each concept lists its steps:
 
 ```toml
 # Last 60 Seconds
@@ -537,8 +561,8 @@ EEVEE stays the default. The full report is a comment on [pull request 4](https:
 1. Script, with every line linked or marked, and its approval page
 2. Voice module: edge-tts, cache, character count and pronunciation list
 3. Azure voice and the comparison: standard voice chosen
-4. Shot list with lengths taken from the voice, and the catalogue of the Roman kit
-5. Small Roman kit: the 3D models of that catalogue
+4. Shot list with lengths taken from the voice, and the catalogue of the kit
+5. Small kit: the 3D models of that catalogue. It was Roman; the neutral kit replaced it
 6. Blender module, low-resolution preview and its approval
 7. Full render, resumable overnight
 8. Edit with captions

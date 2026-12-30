@@ -4,7 +4,15 @@ from collections.abc import MutableMapping
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import art_direction, motion, skills, storytelling, universe_step, universe_tool
+from shorts_studio import (
+    art_direction,
+    motion,
+    part_work,
+    skills,
+    storytelling,
+    universe_step,
+    universe_tool,
+)
 from shorts_studio.blender_engine import Blender
 from shorts_studio.claude_code import ClaudeCode
 from shorts_studio.concepts import Concept, load_concept
@@ -61,6 +69,10 @@ def real_functions(
             concept = concepts[concept.id] = load_concept(concept.folder, universes)
         return concept
 
+    def final_approval(job: Job) -> Any:
+        concept = concept_of(job)
+        return ask_final_approval(job, concept) | {"kept": part_work.keep(job, concept)}
+
     return {
         "market_study": use_theme,
         "universe": lambda job: universe_step.propose_universe(job, concept_of(job)),
@@ -74,7 +86,7 @@ def real_functions(
         "render": lambda job: render_video(job, concept_of(job)),
         "edit": lambda job: edit_video(job, concept_of(job)),
         "details": lambda job: write_details(job, concept_of(job)),
-        "final_approval": lambda job: ask_final_approval(job, concept_of(job)),
+        "final_approval": final_approval,
     }
 
 

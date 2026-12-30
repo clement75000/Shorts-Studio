@@ -115,6 +115,25 @@ class Blender:
             *(("--code", str(Path(code).resolve())) if code else ()),
         ]
 
+    def part_command(self, kit: Path, style: str) -> list[str]:
+        """Starts Blender on one kept 3D part. The part, its kind and the picture must be added."""
+        return [
+            *(str(self._blender or find_blender()), "--background", "--factory-startup"),
+            *("--python-exit-code", "1", "--python", str(SCRIPTS / "part.py"), "--"),
+            *("--kit", str(kit.resolve()), "--style", style),
+            *("--ready", str((self._data / "models").resolve())),
+        ]
+
+    def show_part(self, part: Path, kind: str, kit: Path, style: str, picture: Path) -> None:
+        """Builds a part alone and makes a picture of it. Raises EngineError if it fails."""
+        command = [*self.part_command(kit, style), "--part", str(part.resolve())]
+        command += ["--kind", kind, "--picture", str(picture.resolve())]
+        log = picture.with_suffix(".txt")
+        with log.open("w", encoding="utf-8", errors="replace") as output, self._watch_memory():
+            code = self._run(command, output, part.stem)
+        if code or not picture.is_file():
+            raise EngineError(_explain(part.stem, log, 1))
+
     def check(self, shot: Shot, folder: Path) -> None:
         """Builds a shot without making pictures. Raises EngineError if its code does not run."""
         folder.mkdir(parents=True, exist_ok=True)
@@ -226,7 +245,8 @@ def _what_matters(shot: Shot) -> Mapping[str, Any]:
     seen = {member["id"] for member in mine["cast"]}
     return {
         "style": shot.scene["style"],
-        "view": {name: mine[name] for name in ("place", "light", "camera", "cast", "frames")},
+        "view": {name: mine[name] for name in ("place", "light", "camera", "cast", "frames")}
+        | {"set": mine.get("set", "")},
         "cast": [member for member in plan["cast"] if member["id"] in seen],
         # Movements carry on from the earlier shots.
         "before": [

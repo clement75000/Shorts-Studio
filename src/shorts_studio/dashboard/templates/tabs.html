@@ -1,0 +1,6 @@
+{# Tabs that tabs.js brings to life. Each panel needs the id of its tab, role="tabpanel" and
+   aria-labelledby="tab-<id>". Without JavaScript, the panels simply follow each other. #}
+{% from "icons.html" import icon %}
+{% macro tab(id, name, picture="", note="", first=false, marked=false) %}
+<a role="tab" id="tab-{{ id }}" href="#{{ id }}" aria-controls="{{ id }}"{% if first %} data-first{% endif %}>{% if picture %}{{ icon(picture) }}{% endif %}{{ name }}{% if note != "" %} <span class="tab-note{{ " marked" if marked }}">{{ note }}</span>{% endif %}</a>
+{% endmacro %}

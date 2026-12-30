@@ -1,23 +1,26 @@
 <!doctype html>
 <html lang="en">
+{% from "icons.html" import icon %}
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Shorts Studio{% endblock %}</title>
   <link rel="stylesheet" href="/static/style.css">
   <link rel="icon" href="/static/icon.svg">
+  <script src="/static/tabs.js" defer></script>
   <script src="/static/refresh.js" defer></script>
-  <script src="/static/steps.js" defer></script>
 </head>
 <body>
   {% if demo %}<p class="notice">Demo: fake tools and pretend videos. Everything is deleted when you stop the app.</p>{% endif %}
   <header class="top">
-    <a class="home" href="/">Shorts Studio</a>
-    <nav aria-label="Pages">
-      <a href="/"{% if request.url.path == "/" %} aria-current="page"{% endif %}>Videos</a>
-      <a href="/lessons"{% if request.url.path == "/lessons" %} aria-current="page"{% endif %}>Lessons</a>
-    </nav>
-    {% block tools %}{% endblock %}
+    <div class="bar">
+      <a class="home" href="/"><img src="/static/icon.svg" alt="" width="24" height="24"><span>Shorts Studio</span></a>
+      <nav aria-label="Pages">
+        <a href="/"{% if request.url.path == "/" %} aria-current="page"{% elif request.url.path.startswith("/videos") %} class="inside"{% endif %}>{{ icon("videos") }}Videos</a>
+        <a href="/lessons"{% if request.url.path == "/lessons" %} aria-current="page"{% endif %}>{{ icon("lessons") }}Lessons</a>
+      </nav>
+      {% block tools %}{% endblock %}
+    </div>
   </header>
   <main id="page">
     {% if not worker_is_on() %}
