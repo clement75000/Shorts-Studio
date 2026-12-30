@@ -166,6 +166,25 @@ def make_video(
     problems.unlink()
 
 
+def make_strip(pictures: Sequence[Path], strip: Path, width: int = 216, across: int = 5) -> None:
+    """Puts small copies of the pictures side by side, in reading order."""
+    across = min(across, len(pictures))
+    down = -(-len(pictures) // across)
+    command = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error"]
+    command += ["-f", "image2pipe", "-c:v", "png", "-i", "-"]
+    command += ["-vf", f"scale={width}:-2,tile={across}x{down}:padding=6:color=white"]
+    command += ["-frames:v", "1", "-update", "1", str(strip.resolve())]
+    done = subprocess.run(  # noqa: S603 - our own command, without a shell
+        command,
+        input=b"".join(picture.read_bytes() for picture in pictures),
+        capture_output=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    if done.returncode or not strip.is_file():
+        said = done.stderr.decode("utf-8", "replace").strip()[-300:]
+        raise VideoError(f"The pictures could not be put side by side: {said}")
+
+
 @dataclass(frozen=True)
 class Measured:
     """What a finished video really contains."""

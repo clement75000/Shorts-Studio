@@ -9,17 +9,26 @@ import pytest
 from starlette.testclient import TestClient
 from test_scene_work import CONCEPT, Artist, Engine, Studio
 
-from shorts_studio.art_direction import CRITERIA, LOOKS, MOST_FIXES, PASS_MARK, SCORECARD, _read
+from shorts_studio.art_direction import (
+    CRITERIA,
+    LOOKS,
+    MOST_FIXES,
+    PASS_MARK,
+    SCORECARD,
+    SCORES,
+    _read,
+)
 from shorts_studio.concepts import ConceptError, load_concept
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
+from shorts_studio.fakes import _plain_png
 from shorts_studio.modules import PlanLimit
 
 LESSON = "Keep a rim of light behind people in dark rooms"
 
 
 def answer(score: int = 5, *, light: int | None = None, lessons=(), fixes=None, plan=()) -> dict:
-    scores = dict.fromkeys(CRITERIA, score) | ({"light": light} if light else {})
+    scores = dict.fromkeys(SCORES, score) | ({"light": light} if light else {})
     weak = {
         "shot": "shot-01",
         "criterion": "light",
@@ -52,7 +61,7 @@ class Camera(Engine):
         folder.mkdir(parents=True, exist_ok=True)
         made = [folder / f"frame_{number:04}.png" for number in frames]
         for picture in made:
-            picture.write_bytes(b"picture")
+            picture.write_bytes(_plain_png(108, 192, b"\x40\x20\x10"))
         return made
 
 
@@ -86,9 +95,11 @@ def test_good_pictures_are_approved_at_once(studio: Studio) -> None:
     [prompt] = team.judged
     assert "THE STYLE GUIDE" in prompt
     assert "# Scorecard" in prompt
-    names = ["frame_0001.png", "frame_0003.png", "frame_0006.png"]
-    assert team.seen == [[f"shot-0{n}/{name}" for n in (1, 2) for name in names]]
-    assert f"shot-02/{names[2]}" in prompt
+    names = ["frame_0001.png", "frame_0003.png", "frame_0006.png", "strip.png"]
+    assert {f"shot-0{n}/{name}" for n in (1, 2) for name in names} <= set(team.seen[0])
+    assert f"shot-02, 0.2 s: {', '.join(f'shot-02/{name}' for name in names)}" in prompt
+    assert "# Cinematography and camera motion" in prompt
+    assert "Camera: does not move." in prompt
     assert "Added dust" not in prompt  # it does not know what the artist claims
 
 
@@ -100,6 +111,16 @@ def test_the_artist_makes_the_fixes(studio: Studio) -> None:
     assert team.found[1] == "one"  # it goes on from its own work
     assert used(done) == "two"
     assert studio.engine.used == ["two", "two"]
+
+
+def test_bad_movement_is_sent_back(studio: Studio) -> None:
+    first = answer()
+    first["scores"]["motion"] = 2
+    fix = {"shot": "shot-02", "criterion": "motion", "problem": "He slides.", "fix": "Plant him."}
+    first["fixes"] = [fix]
+    team = Team(["one", "two"], [first, answer()])
+    assert used(studio.run(team, Camera())) == "two"
+    assert "shot-02 (motion): He slides. Do this: Plant him." in team.prompts[1]
 
 
 def test_corrections_stop_and_the_best_version_is_used(studio: Studio) -> None:
