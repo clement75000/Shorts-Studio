@@ -236,7 +236,7 @@ def _question(
     parts = [
         PROMPT,
         art_direction.SKILL.page(art_direction.SCORECARD),
-        storytelling.for_shots(),
+        storytelling.for_shots(concept.real_events),
         concept.style_guide,
         concept.world(universe.PICTURES),
         for_prompt(job.lessons),

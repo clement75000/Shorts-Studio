@@ -13,36 +13,41 @@ FOR_EDITOR = ("script-review", "short-form-storytelling")
 FOR_SHOTS = ("visual-storytelling",)
 FOR_DETAILS = ("short-form-storytelling",)
 
-LIMITS = """\
+ADVICE = """\
 This is general advice from a screenwriter. The rules, the style and the facts of this video win
 over it.
-
+"""
+REAL_EVENTS = """\
 - These are real events. Never add or change a fact, a motive, a feeling, an object or words of a
   real person to make the story better.
 - A real death or attack may be named, and is only suggested. Where the advice asks to replace
   violence by another event, ignore it: that would be false history.
 """
+INVENTED = """\
+- The story is invented. It shows no real person, and states nothing about the real world as true.
+"""
 
 
-def for_ideas() -> str:
-    return _guide("HOW TO FIND THE DRAMA IN A STORY", FOR_IDEAS)
+def for_ideas(real_events: bool) -> str:
+    return _guide("HOW TO FIND THE DRAMA IN A STORY", FOR_IDEAS, real_events)
 
 
-def for_script() -> str:
-    return _guide("HOW TO TELL A SHORT STORY", FOR_SCRIPT)
+def for_script(real_events: bool) -> str:
+    return _guide("HOW TO TELL A SHORT STORY", FOR_SCRIPT, real_events)
 
 
-def for_editor() -> str:
-    return _guide("HOW TO REVIEW A SCRIPT", FOR_EDITOR)
+def for_editor(real_events: bool) -> str:
+    return _guide("HOW TO REVIEW A SCRIPT", FOR_EDITOR, real_events)
 
 
-def for_shots() -> str:
-    return _guide("HOW PICTURES TELL A STORY", FOR_SHOTS)
+def for_shots(real_events: bool) -> str:
+    return _guide("HOW PICTURES TELL A STORY", FOR_SHOTS, real_events)
 
 
-def for_details() -> str:
-    return _guide("HOW TO MAKE SOMEONE WANT TO WATCH", FOR_DETAILS)
+def for_details(real_events: bool) -> str:
+    return _guide("HOW TO MAKE SOMEONE WANT TO WATCH", FOR_DETAILS, real_events)
 
 
-def _guide(title: str, names: tuple[str, ...]) -> str:
-    return f"{title}\n{LIMITS}\n{SKILL.pages(names)}"
+def _guide(title: str, names: tuple[str, ...], real_events: bool) -> str:
+    limits = REAL_EVENTS if real_events else INVENTED
+    return f"{title}\n{ADVICE}\n{limits}\n{SKILL.pages(names)}"

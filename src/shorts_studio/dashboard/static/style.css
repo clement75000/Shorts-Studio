@@ -21,7 +21,8 @@
 
 /* Elements */
 * { box-sizing: border-box; }
-html { scroll-padding-top: 4.5rem; }
+html { --stuck: 4.5rem; scroll-padding-top: var(--stuck); } /* the bars that stay in view, and a small space */
+html:has(.track.named) { --stuck: 9.75rem; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--wall); color: var(--ink); font: 1rem/1.5 var(--body); }
 h1, h2, h3, p, ul, ol, dl, dd, pre { margin: 0; }
@@ -108,7 +109,7 @@ main { padding-bottom: 5rem; container-type: inline-size; }
 .track .outdated { background: repeating-linear-gradient(135deg, var(--ink) 0 2px, var(--line) 2px 6px); }
 .track .running { background: linear-gradient(90deg, var(--claude) 50%, var(--line) 50%) 100% 0 / 200% 100%; animation: play 1.5s linear infinite; }
 @keyframes play { to { background-position: 0 0; } }
-.track.named { gap: 3px; }
+.track.named { position: sticky; top: 3.5rem; z-index: 1; gap: 3px; padding-top: 0.5rem; background: var(--wall); }
 .track.named li { height: auto; background: none; animation: none; }
 .track.named .icon { display: block; margin-bottom: 0.25rem; }
 .track.named a { display: block; height: 100%; padding: 0.4rem 0.25rem 0.4rem 0; border-top: 8px solid var(--line); color: var(--soft); font-size: 0.8125rem; line-height: 1.2; text-decoration: none; }
@@ -275,7 +276,7 @@ article > details > summary h3 { display: inline; }
 }
 @container (min-width: 48rem) {
   .panel.needs_approval { grid-template-columns: minmax(0, 1fr) 17rem; }
-  .decision { position: sticky; top: 4.5rem; align-self: start; max-height: calc(100vh - 5.5rem); overflow-y: auto; }
+  .decision { position: sticky; top: var(--stuck); align-self: start; max-height: calc(100vh - var(--stuck) - 1rem); overflow-y: auto; }
 }
 @container (min-width: 60rem) {
   .panel.needs_approval { grid-template-columns: minmax(0, 1fr) 19rem; gap: 2.5rem; }

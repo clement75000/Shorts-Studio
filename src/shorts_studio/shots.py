@@ -230,7 +230,7 @@ def _prompt(job: Job, concept: Concept, lines) -> str:
         request(job),
         concept.style_guide,
         concept.world(universe.CAMERA),
-        storytelling.for_shots(),
+        storytelling.for_shots(concept.real_events),
         motion.for_shots(),
         "KIT",
         _show_kit(concept.kit),

@@ -1,0 +1,26 @@
+# How story ideas are scored. Claude marks each question from 0 (no) to 10 (yes).
+# A weight of 2 counts twice as much as a weight of 1.
+
+[opening]
+question = "Can the first second make people stop scrolling?"
+weight = 3
+
+[clear]
+question = "Would someone understand the story without the sound?"
+weight = 3
+
+[ending]
+question = "Is the ending surprising, and does it make people smile?"
+weight = 3
+
+[buildable]
+question = "Can the existing 3D kit show it, without any new model or movement?"
+weight = 3
+
+[short]
+question = "Does it fit in the few seconds of the video without hurrying?"
+weight = 2
+
+[original]
+question = "Is it clearly different from the videos already made?"
+weight = 2

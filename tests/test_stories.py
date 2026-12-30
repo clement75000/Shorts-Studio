@@ -153,7 +153,7 @@ def test_bad_answer_fails_the_step_and_can_be_retried(studio: Studio) -> None:
 
 
 def test_claude_is_told_every_question() -> None:
-    item = schema(CONCEPT.scoring)["properties"]["ideas"]["items"]
+    item = schema(CONCEPT)["properties"]["ideas"]["items"]
     assert set(item["required"]) == {*TEXTS, "marks"}
     assert set(item["properties"]["marks"]["required"]) == {c.name for c in CONCEPT.scoring}
 

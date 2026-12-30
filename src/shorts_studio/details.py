@@ -29,18 +29,24 @@ MOST_SENTENCES = 5
 HASHTAGS = (2, 5)
 MOST_SOURCES = 8
 
-RULES = f"""
-Rules:
-
+FACTS_ONLY = """\
 - Use only the numbered facts below. The working title and the script are only a direction: leave
   out anything that is not in the facts.
-- The title has at most {SHOWN_TITLE} characters.
-- The description has 1 to {MOST_SENTENCES} sentences.
 - The title and every sentence give the numbers of all the facts they rely on. If one states
   nothing about the real world that could be false, give no number and explain in
   "not_a_fact_because" why nothing in it could be false.
 - A fact with a "must say" text: exactly those words must be in the description.
-- Never invent quotes. Use quotation marks only for words copied exactly from a passage.
+- Never invent quotes. Use quotation marks only for words copied exactly from a passage."""
+INVENTED = """\
+- The story is invented, and there are no facts. "facts" is always empty. In "not_a_fact_because",
+  say in a few words why the text states nothing about the real world.
+- Never present the story as true. Use no real person or brand, and no quotation marks."""
+RULES = f"""
+Rules:
+
+{{truth}}
+- The title has at most {SHOWN_TITLE} characters.
+- The description has 1 to {MOST_SENTENCES} sentences.
 - No wounds, blood or description of killing.
 - {HASHTAGS[0]} to {HASHTAGS[1]} hashtags, without the # sign: single words of letters and
   digits that people really search for.
@@ -54,6 +60,14 @@ passages. Report a text if it says something that they do not prove, if it sound
 they are, if it is marked as "not a fact" but could be false, if it promises something that the
 script does not show, or if it describes violence openly. Do not report style. Report nothing if
 everything is right.
+"""
+
+STORY_REVIEW = """
+You check the title and description of a short invented story before it is published. The characters
+and what they do are invented, and that is fine. Report a text only if a viewer would take it for a
+true statement about the real world, if it names a real person, a brand or a character of someone
+else's work, if it promises something that the script does not show, or if it describes violence.
+Do not report style. Report nothing if everything is right.
 """
 
 ALTERED = {
@@ -88,7 +102,7 @@ def _write(job: Job, concept: Concept) -> dict[str, Any]:
         title, sentences, hashtags = _read(job.modules.claude.ask(prompt, _schema()))
         problems = find_problems(title, sentences, hashtags, facts, script["source_note"])
         if not problems:
-            flags = _review(job, script, [title, *sentences], facts)
+            flags = _review(job, concept, script, [title, *sentences], facts)
             if not flags or draft == DRAFTS:
                 return _result(job, concept, title, sentences, hashtags, facts, flags)
             problems = list(flags.values())
@@ -120,7 +134,9 @@ def missing_notices(description: str, notices: Sequence[str]) -> list[str]:
 
 def _prompt(job: Job, concept: Concept, script: Mapping[str, Any], facts) -> str:
     story = job.results["idea"]["ideas"][job.choices["idea"]]
-    parts = [concept.prompt("details", title=story["title"]), RULES, storytelling.for_details()]
+    rules = RULES.format(truth=FACTS_ONLY if concept.real_events else INVENTED)
+    guide = storytelling.for_details(concept.real_events)
+    parts = [concept.prompt("details", title=story["title"]), rules, guide]
     if facts:
         parts += ["FACTS", show_facts(facts)]
     spoken = "\n".join(line["spoken"] for line in script["lines"])
@@ -187,12 +203,13 @@ def find_problems(
     return problems
 
 
-def _review(job: Job, script, items, facts) -> dict[int, str]:
+def _review(job: Job, concept: Concept, script, items, facts) -> dict[int, str]:
     """What a second look finds, by position: 0 is the title."""
     spoken = "\n".join(line["spoken"] for line in script["lines"])
-    prompt = "\n".join(
-        [REVIEW, "FACTS", show_facts(facts), "THE SCRIPT", spoken, "TEXTS", _show(items)]
-    )
+    parts = [REVIEW if concept.real_events else STORY_REVIEW]
+    if facts:
+        parts += ["FACTS", show_facts(facts)]
+    prompt = "\n".join([*parts, "THE SCRIPT", spoken, "TEXTS", _show(items)])
     problem = fields({"text": {"type": "integer"}, "problem": TEXT})
     answer = job.modules.claude.ask(prompt, fields({"problems": list_of(problem)}))
     try:

@@ -69,6 +69,11 @@ class Concept:
     kit: Kit
 
     @property
+    def real_events(self) -> bool:
+        """Whether its stories really happened. The others are invented, and state no fact."""
+        return "fact_check" in self.steps
+
+    @property
     def style_guide(self) -> str:
         """The look and its style guide, for the prompts about pictures."""
         guide = f"\nTHE STYLE GUIDE\n{self.art_direction}\n" if self.art_direction else ""
@@ -78,7 +83,7 @@ class Concept:
         """What the universe says about a kind of work, for a prompt. Empty without a universe."""
         if self.universe is None:
             return ""
-        return self.universe.text(work, real_events="fact_check" in self.steps)
+        return self.universe.text(work, real_events=self.real_events)
 
     def prompt(self, step: str, **values: Any) -> str:
         """The concept's own instructions for Claude, with $names replaced by their values."""

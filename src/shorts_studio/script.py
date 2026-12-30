@@ -57,6 +57,20 @@ Rules:
   a date or a place, in at most {MOST_EXTRA_TEXTS} lines.
 """
 
+# For a concept without a fact check: its stories are invented.
+STORY_RULES = f"""
+Rules:
+
+- The story is invented, and there are no facts. "facts" is empty in every line. In
+  "not_a_fact_because", say in a few words why the line states nothing about the real world.
+- Never state anything about the real world as true, and use no real person, brand or event.
+- "source_note" is empty.
+- Never show or describe violence, wounds or anything that would frighten a child.
+- "spoken" is the narration, which also appears as captions. "on_screen" is an extra text of at
+  most 8 words, and is almost always empty. Use it in at most {MOST_EXTRA_TEXTS} lines.
+- Do not use quotation marks. The narrator tells what someone says.
+"""
+
 REVIEW = """
 You check the script of a history video before it is made. Be suspicious: the viewers will believe
 every word.
@@ -76,18 +90,36 @@ Report a line if:
 Do not report style. Report nothing if everything is proven.
 """
 
+STORY_REVIEW = """
+You check the script of a short invented story before it is made. The characters and what they do
+are invented, and that is fine. Report a line only if:
+
+- a viewer would take it for a true statement about the real world, such as science, health,
+  history or an animal's real behavior;
+- it names or clearly means a real person, a brand, or a character of someone else's work;
+- it describes violence, or would frighten a child.
+
+Do not report style. Report nothing if everything is right.
+"""
+
 EDITOR = f"""
 You are the script editor of a series of short videos. Another writer wrote the script below, and
-its facts are already checked. Judge only the story, as someone who scrolls past on a phone.
+it already passed its checks. Judge only the story, as someone who scrolls past on a phone.
 
 - Give at most {MOST_NOTES} notes, the most important first, and only for a problem that a viewer
   would feel. If the script works, give none. Do not look for faults to seem useful.
 - Each note names the line, or 0 for the whole script, says what the viewer feels there, and gives
   one change that the writer can make.
-- The writer can only use the facts below. Never ask for something that they do not say, and never
-  ask to make something sound more certain. A question or an atmosphere may rest on no fact.
+{{truth}}
 - The brief, the source note and the number of words are fixed.
 """
+
+
+EDITOR_FACTS = """\
+- The writer can only use the facts below. Never ask for something that they do not say, and never
+  ask to make something sound more certain. A question or an atmosphere may rest on no fact."""
+EDITOR_INVENTED = """\
+- The story is invented, so there are no facts. Never ask for a statement about the real world."""
 
 
 class BadScript(Exception):
@@ -96,18 +128,22 @@ class BadScript(Exception):
 
 def write_script(job: Job, concept: Concept) -> Any:
     story = job.results["idea"]["ideas"][job.choices["idea"]]
-    facts = usable_facts(job.results["fact_check"], job.confirmed_by_owner)
+    facts = {}
+    if concept.real_events:
+        facts = usable_facts(job.results["fact_check"], job.confirmed_by_owner)
     limits = word_limits(concept)
     base = _writing_prompt(job, concept, story, facts, limits)
     with at_work(job, "script", concept) as delivery:
-        note, lines, flags = _proven_draft(job, base, facts, limits, DRAFTS)
+        note, lines, flags = _proven_draft(job, concept, base, facts, limits, DRAFTS)
         delivery.says(_summary(lines))
     if not flags and (wishes := _edit(job, concept, story, note, lines, facts)):
         again = [base, "Your last draft:", _show(lines, note)]
         again += ["The script editor asks for these changes. Keep what already works:", wishes]
         try:
             with at_work(job, "script", concept) as delivery:
-                better = _proven_draft(job, "\n".join(again), facts, limits, DRAFTS_AFTER_EDITOR)
+                better = _proven_draft(
+                    job, concept, "\n".join(again), facts, limits, DRAFTS_AFTER_EDITOR
+                )
                 delivery.says(
                     "Not used: a line of the new version may lack a proof"
                     if better[2]
@@ -126,7 +162,12 @@ def _summary(lines: Sequence[Mapping[str, Any]]) -> str:
 
 
 def _proven_draft(
-    job: Job, base: str, facts: dict[int, dict], limits: tuple[int, int], drafts: int
+    job: Job,
+    concept: Concept,
+    base: str,
+    facts: dict[int, dict],
+    limits: tuple[int, int],
+    drafts: int,
 ) -> tuple[str, list[dict[str, Any]], dict[int, str]]:
     """A draft that follows the rules, with the lines that may still lack a proof."""
     prompt, problems = base, []
@@ -135,7 +176,7 @@ def _proven_draft(
         problems = find_problems(lines, facts, limits, note)
         flags: dict[int, str] = {}
         if not problems:
-            flags = _review(job, note, lines, facts)
+            flags = _review(job, concept, note, lines, facts)
             if not flags or draft == drafts:
                 return note, lines, flags
             problems = [f"Line {number}: {problem}" for number, problem in flags.items()]
@@ -175,12 +216,11 @@ def word_limits(concept: Concept) -> tuple[int, int]:
 def _writing_prompt(job: Job, concept: Concept, story, facts, limits) -> str:
     parts = [
         _brief(concept, story),
-        RULES,
-        storytelling.for_script(),
+        RULES if concept.real_events else STORY_RULES,
+        storytelling.for_script(concept.real_events),
         f"- Write 4 to {MOST_LINES} lines, with {limits[0]} to {limits[1]} spoken words in all.\n",
         request(job),
-        "FACTS",
-        show_facts(facts),
+        *_fact_list(facts),
     ]
     parts.append(for_prompt(job.lessons))
     if job.feedback:
@@ -193,6 +233,10 @@ def _writing_prompt(job: Job, concept: Concept, story, facts, limits) -> str:
     return "\n".join(parts)
 
 
+def _fact_list(facts: Mapping[int, Mapping[str, Any]]) -> list[str]:
+    return ["FACTS", show_facts(facts)] if facts else []
+
+
 def _brief(concept: Concept, story: Mapping[str, Any]) -> str:
     details = {name: story[name] for name in ("title", "story", "opening", "end_point")}
     return f"{concept.prompt('script', **details)}\n{concept.world(universe.WRITING)}"
@@ -200,9 +244,10 @@ def _brief(concept: Concept, story: Mapping[str, Any]) -> str:
 
 def _edit(job: Job, concept: Concept, story, note: str, lines, facts) -> str:
     """The changes that the script editor asks for, or nothing."""
-    parts = [EDITOR, storytelling.for_editor()]
+    truth = EDITOR_FACTS if concept.real_events else EDITOR_INVENTED
+    parts = [EDITOR.format(truth=truth), storytelling.for_editor(concept.real_events)]
     parts += ["THE BRIEF THAT THE WRITER GOT", _brief(concept, story)]
-    parts += ["FACTS", show_facts(facts), "SCRIPT", _show(lines, note), for_prompt(job.lessons)]
+    parts += [*_fact_list(facts), "SCRIPT", _show(lines, note), for_prompt(job.lessons)]
     if job.feedback:
         parts.append(f"The owner asked for this, which wins over your notes:\n{job.feedback}\n")
     wish = fields({"line": {"type": "integer"}, "problem": TEXT, "change": TEXT})
@@ -229,8 +274,15 @@ def _notes(answer: Any, lines: int) -> list[str]:
     ][:MOST_NOTES]
 
 
-def _review(job: Job, note: str, lines: Sequence[Mapping[str, Any]], facts) -> dict[int, str]:
-    prompt = "\n".join([REVIEW, "FACTS", show_facts(facts), "SCRIPT", _show(lines, note)])
+def _review(job: Job, concept: Concept, note: str, lines, facts) -> dict[int, str]:
+    prompt = "\n".join(
+        [
+            REVIEW if concept.real_events else STORY_REVIEW,
+            *_fact_list(facts),
+            "SCRIPT",
+            _show(lines, note),
+        ]
+    )
     problem = fields({"line": {"type": "integer"}, "problem": TEXT})
     answer = job.modules.claude.ask(prompt, fields({"problems": list_of(problem)}))
     try:

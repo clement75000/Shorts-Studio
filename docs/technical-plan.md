@@ -56,7 +56,7 @@ VRAM is the graphics card's own memory. A scene that does not fit renders very s
 The owner judges pictures here, so the pages look like a grading room: neutral grey walls that do not change how colours are seen, in light and dark.
 
 - Colour is a pencil mark with one meaning. Yellow is the owner: what waits for them, and what they said. Blue is Claude: what it does, and what it corrected. Red is a problem. Nothing else has a colour.
-- The bar at the top stays in view. Tabs separate the videos by who has to act, and a video into Now, Steps and Skills. `tabs.js` runs them, and the address remembers the choice, such as `#step-voice`. What waits for the owner is always in the first tab.
+- The bar at the top stays in view, and on the page of a video so does the timeline of its steps, under it. Tabs separate the videos by who has to act, and a video into Now, Steps and Skills. `tabs.js` runs them, and the address remembers the choice, such as `#step-voice`. What waits for the owner is always in the first tab.
 - Long lists fold: the attempts of a step, the lessons, what Claude did. A decision or a warning never does.
 - `icons.html` holds the icons, drawn for this app. Every step has one under its own name, and a word always goes with an icon, on the screen or for screen readers.
 - The videos are posters. A poster shows the first shot in its newest version, or only the title until there is a picture.
@@ -286,7 +286,7 @@ When a concept loads, the app checks its settings and names the file and the mis
 - Steps run in the order of section 3. A concept can leave steps out, not reorder them.
 - `idea`, `shot_list`, `preview`, `render`, `edit`, `details`, `final_approval` and `publish` are always required, so no concept can skip an approval of the video.
 - `voice` needs `script`.
-- Without `fact_check`, no script line and no publishing detail may state a fact about the real world.
+- Without `fact_check`, no script line and no publishing detail may state a fact about the real world. The stories are then invented: `Concept.real_events` is false, Claude writes and reviews with other rules, and no line can point to a proof.
 
 ### Universes
 
@@ -305,9 +305,19 @@ A **universe** is a world with its own rules: shapes, light, movement, sound and
 - Not tested yet: how good the proposals of the real Claude are.
 - Not built yet: what a video adds to its world does not go back into the universe by itself.
 
+### The second concept: Tiny Stories
+
+Added on 30 December 2026, at the owner's request, to test the whole pipeline with a very short video. It comes earlier than phase 5, without a market study.
+
+- A small cartoon creature has one problem and a surprising end, in 8 to 10 seconds. The stories are invented, so there is no fact check, no source note and no countdown.
+- Its kit is in the `stylized` look only: one creature with ten actions, a flower, a little cloud, a star, and one garden with three lights. Everything is made with code, so nothing is downloaded.
+- `claude_builds` is off, to keep the test short: the videos use the scenes of the kit as they are. With `claude_builds = true`, Claude improves them before the preview, which can take hours.
+- It needed one change to the pipeline: the script step always asked for checked facts. Nothing in this change is about Tiny Stories.
+- Not tested yet: a whole video with the real Claude.
+
 ### Check on paper: a physics marble race
 
-This is a test of the design, not the chosen second concept.
+This is a test of the design, not a real concept.
 
 ```toml
 steps = ["market_study", "idea", "shot_list", "preview", "render", "edit",
@@ -322,7 +332,7 @@ steps = ["market_study", "idea", "shot_list", "preview", "render", "edit",
 | Is there on-screen text? | Yes, such as marble names, from the concept's template and the text file |
 | Does the pipeline need special code? | No. The race lives in the concept's kit |
 
-The automated tests send this race through the pipeline, from `tests/concepts/marble_race`. Adding the real second concept in phase 5 without editing the pipeline is the final test.
+The automated tests send this race through the pipeline, from `tests/concepts/marble_race`. The first concept without facts, Tiny Stories, still needed one change to the script step.
 
 Starting scoring criteria for Last 60 Seconds: clear countdown, strong first two seconds, quality of sources, can be built from the kit, distance from existing videos, can be told without showing violence.
 
