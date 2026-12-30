@@ -165,7 +165,7 @@ Large files go in a `data/` folder that Git ignores, and the database stores the
 concepts/last_60_seconds/
   concept.toml     name, summary, look, steps, length limits, format
   prompts/         one file per Claude step
-  art_direction/   the style guide of each look, such as realistic.md
+  art_direction/   the style guide of the look, such as stylized.md
   scoring.toml     scoring criteria and weights
   template/        caption style, intro, ending, music rules
 kits/neutral/      shared by all concepts and universes
@@ -177,7 +177,7 @@ A concept that needs parts of its own, such as a marble race, may have its own `
 
 Each part is added by the pull request that first uses it: the prompts with the Claude steps, the kit and template in phase 2.
 
-**The look** is a setting of each concept, `style`: `stylized` (toys with big heads) or `realistic`. The owner chose realistic people for Last 60 Seconds on 29 December 2026. Each look has its own file in the kit, `stylized.py` or `realistic.py`, with the same models and actions, so a shot list works with both. Choosing the look in the dashboard is not built yet.
+**The look** is a setting of each concept, `style`: `stylized` (toys with big heads) or `realistic`. The owner chose realistic people for Last 60 Seconds on 29 December 2026, then a cartoon look (`stylized`) on 30 December 2026. Its universe says so since version 2.0.0. Only the drawing is a cartoon: places, clothes and things stay true to the facts. Each look has its own file in the kit, `stylized.py` or `realistic.py`, with the same models and actions, so a shot list works with both. Choosing the look in the dashboard is not built yet.
 
 **Where the people come from**
 

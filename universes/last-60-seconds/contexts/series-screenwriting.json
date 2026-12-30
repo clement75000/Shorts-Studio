@@ -12,9 +12,9 @@
   "universe": {
     "id": "last-60-seconds",
     "name": "Last 60 Seconds",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "released": true,
-    "digest": "7aedef8328f18c5b"
+    "digest": "4b6f44807772e9ef"
   },
   "request": {
     "for": "screenwriting",
@@ -32,10 +32,10 @@
     "identity": {
       "premise": "One minute before history happens, the room goes still, one thing after another, until a single thing is left moving.",
       "concept": "Time is measured by what still moves: from picture to picture fewer things move, and in the last picture only one does.",
-      "vision": "The viewer feels like a silent witness who stands in the room and starts to hold their breath. It must never look like a toy, a cartoon, an advertisement, a frozen statue scene or an action trailer.",
+      "vision": "The viewer feels like a silent witness who stands in the room and starts to hold their breath. It looks like an animated film that takes its story seriously. It must never look like a cheap game, a joke about the event, an advertisement, a frozen statue scene or an action trailer.",
       "philosophy": "Stillness makes the tension, so nothing is added to create it. Framing, light, camera and voice all remove something as the end comes closer. Stillness comes from the choice of what to frame, never from changing what happened.",
       "audience": "Curious teenagers and adults who watch on a phone, often without knowing the event, and who trust what they see.",
-      "genre": "Historical countdown, told as a tense close-up documentary in realistic 3D.",
+      "genre": "Historical countdown, told as a tense close-up animated film in cartoon 3D.",
       "tone": "Calm, exact and close. Serious without being solemn.",
       "emotion": "Held breath: from curiosity in the first two seconds to full attention in the last two.",
       "distinctive": [
@@ -151,14 +151,24 @@
         "negative": "flat lighting, front flash, even studio light"
       },
       "new-and-glossy": {
-        "rule": "Nothing looks new, polished or like plastic.",
-        "why": "It would look like a toy or an advertisement.",
-        "negative": "plastic, glossy, toy, cartoon, product shot"
+        "rule": "Nothing shines like plastic, and nothing looks like a product in an advertisement.",
+        "why": "It would look cheap, and take the danger away.",
+        "negative": "glossy plastic, product shot, cheap game graphics"
       },
       "restless-camera": {
         "rule": "No shaking, circling, flying or fast zooming camera.",
         "why": "The viewer is a witness who stands still, and camera noise hides the stillness.",
         "negative": "handheld shake, orbit shot, drone shot, crash zoom, whip pan"
+      },
+      "half-real-people": {
+        "rule": "No realistic skin, pores, wrinkles or single hairs on the cartoon people.",
+        "why": "A face that is half real and half cartoon looks strange.",
+        "negative": "photorealistic skin, pores, realistic human, uncanny face"
+      },
+      "event-as-joke": {
+        "rule": "No gag, funny fall or face pulled for a laugh.",
+        "why": "The drawing is a cartoon, but the event is real.",
+        "negative": "slapstick, goofy face, gag"
       }
     },
     "variables": {
@@ -226,17 +236,17 @@
       },
       "characterDesign": {
         "unit": "1 is one meter",
-        "construction": "Realistic adults with normal proportions and natural weight. The same person keeps the same face, clothes and dirt in every picture.",
-        "faces": "Pores, small asymmetries, varied skin colors, moist eyes. A face is lit from the side and readable on a phone in daylight. If no reliable likeness is known, prefer hands, feet or a back to an invented portrait.",
+        "construction": "Animated adults, 4 to 5 heads tall, with large eyes, strong separate brows, a simple nose and simple hands with four fingers and a thumb. Their weight is felt in every pose. The same person keeps the same face, proportions and clothes in every picture.",
+        "faces": "Smooth skin in varied colors, large eyes with a clear pupil, and brows that move. A face is lit from the side and readable on a phone in daylight. If no reliable likeness is known, design a simple face from the role and the age, and do not present it as a portrait.",
         "population": "Two people in the same picture differ in at least two of these: height, build, outline of the clothes, posture. At most 3 people are sharp enough to recognize.",
-        "expression": "Small: eyes, jaw, breath and fingers. No open-mouthed shock unless the facts support it.",
+        "expression": "Clear and held: eyes, brows, mouth and shoulders show one feeling at a time. No grimace, and no open-mouthed shock unless the facts support it.",
         "acting": "People listen, wait, work or look at something. Nobody poses or looks into the lens. When people stop, they keep breathing and blinking.",
         "naming": "Use only the names or roles that the facts give. A person without a known name is called by a role."
       },
       "environment": {
         "geography": "Any real place that the facts give. Show only the part where the minute is felt.",
         "climate": "As the facts give it. If it is unknown, choose calm, neutral conditions and do not mention them.",
-        "architecture": "Correct for the place and period, built from a few heavy pieces with worn edges.",
+        "architecture": "Correct for the place and period, built from a few heavy pieces with rounded, simplified edges.",
         "proportions": "Real sizes. A door, a step or a hand gives the scale in any picture that shows a place.",
         "interiors": "Dim, with one bright opening or lamp. The light stops before it reaches the far wall.",
         "vegetation": "Only where the facts support it. It counts as a mover when it sways more than 22 pixels.",
@@ -274,8 +284,10 @@
       "No object, garment, building or person that the facts of the video do not support.",
       "Nobody makes a raised-arm salute.",
       "No main light from the direction of the camera and no evenly lit picture.",
-      "Nothing looks new, polished or like plastic.",
-      "No shaking, circling, flying or fast zooming camera."
+      "Nothing shines like plastic, and nothing looks like a product in an advertisement.",
+      "No shaking, circling, flying or fast zooming camera.",
+      "No realistic skin, pores, wrinkles or single hairs on the cartoon people.",
+      "No gag, funny fall or face pulled for a laugh."
     ],
     "references": [],
     "variations": {},
@@ -294,8 +306,10 @@
       "Is this respected: No object, garment, building or person that the facts of the video do not support.",
       "Is this respected: Nobody makes a raised-arm salute.",
       "Is this respected: No main light from the direction of the camera and no evenly lit picture.",
-      "Is this respected: Nothing looks new, polished or like plastic.",
-      "Is this respected: No shaking, circling, flying or fast zooming camera."
+      "Is this respected: Nothing shines like plastic, and nothing looks like a product in an advertisement.",
+      "Is this respected: No shaking, circling, flying or fast zooming camera.",
+      "Is this respected: No realistic skin, pores, wrinkles or single hairs on the cartoon people.",
+      "Is this respected: No gag, funny fall or face pulled for a laugh."
     ]
   },
   "omitted": {

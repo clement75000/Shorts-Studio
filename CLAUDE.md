@@ -2,7 +2,7 @@
 
 App that manages 3D YouTube Shorts end to end: market study → universe (once per concept) → idea → fact check → script → voice → shot list → preview → 3D render → edit → publishing details → approval → publish → analytics → back to ideas.
 
-First concept: **Last 60 Seconds**, the final minute before a famous historical event. Its stories come from any time and place. Videos are 15 to 35 seconds, 9:16, with realistic, cinematic 3D people, in English first. The look is a setting of each concept.
+First concept: **Last 60 Seconds**, the final minute before a famous historical event. Its stories come from any time and place. Videos are 15 to 35 seconds, 9:16, with cinematic cartoon 3D people, in English first. The look is a setting of each concept.
 
 Read `docs/technical-plan.md` before designing or building anything. It holds the design, the build order and the open questions. If a change departs from it, update it in the same pull request.
 
