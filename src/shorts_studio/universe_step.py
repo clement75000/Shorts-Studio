@@ -10,6 +10,7 @@ import re
 import shutil
 import tempfile
 from collections.abc import Mapping
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ from shorts_studio.concepts import Concept, universe_id
 from shorts_studio.lessons import for_prompt
 from shorts_studio.schemas import TEXT, fields, list_of, one_of
 from shorts_studio.skill_log import at_work
+from shorts_studio.universe import LOOK, Look
 from shorts_studio.universe_tool import SKILL
 from shorts_studio.worker import Job
 
@@ -56,7 +58,7 @@ that make every video recognizable, whatever its story. The guides below explain
 - The pictures hold no text: captions are added later. The series has no music and no sound
   effects, so for sound only decide how a narrator speaks, or say that it does not apply.
 - The look and the style guide of the series win over the guides. The universe adds to them and
-  never contradicts them.
+  never contradicts them. Only a wish of the owner, at the end, wins over them.
 - You have no tools here. The app saves the records and runs the commands that the guides name.
 - "why" tells the owner in two or three plain sentences what viewers will recognize. Use plain
   English everywhere.
@@ -70,6 +72,23 @@ person, place, date or event. "records" must be an empty list.
 INVENTED = """
 "records" holds the few characters, places and objects that come back in every video, each as JSON
 text in the form of its template. Leave it empty if the stories bring their own.
+"""
+WISH = """
+THE OWNER ASKED FOR THIS. It wins over the look, the style guide and the refused universe. Never
+keep something that goes against it, and never do only half of it. Only the rules about real
+events, violence, texts in the picture and what Blender can build still win. Change what it needs,
+and keep the rest unless they want something else entirely:
+{wish}
+
+"new_look" says whether this wish changes the style of the series, such as cartoon instead of
+realistic, or other shapes, materials or people than the look and the style guide describe.
+
+- If it does, "changed" is true. The later steps then use your "look" and "guide" instead of the
+  ones above, so write both again, complete and without anything that goes against the wish. "look"
+  is one sentence. "guide" has the same headings as the style guide above, in Markdown.
+- "style" is the kind of people that the 3D kit starts from: "stylized" is a cartoon, "realistic"
+  is a real human body. Choose the one closest to the wish.
+- If the look and the style guide can stay as they are, "changed" is false and the texts are empty.
 """
 
 
@@ -89,23 +108,51 @@ def propose_universe(job: Job, concept: Concept) -> dict[str, Any]:
 
 
 def _propose(job: Job, concept: Concept) -> dict[str, Any]:
+    # A style that the owner asked for earlier stays, whatever they ask for now.
+    look = _earlier_look(job)
+    if look:
+        concept = concept.with_look(look)
     base = _prompt(job, concept)
     prompt, problems = base, []
     for draft in range(1, DRAFTS + 1):
-        answer = job.modules.claude.ask(prompt, _schema())
+        answer = job.modules.claude.ask(prompt, _schema(concept if job.feedback else None))
         folder = job.folder / f"draft-{draft}" / universe_id(concept.id)
         problems = _write(folder, answer, real_events=concept.real_events)
         advice: list[str] = []
+        wanted = _new_look(answer) or look
+        if wanted and not all(text.strip() for text in asdict(wanted).values()):
+            problems.append("new_look is changed, so its look and its guide cannot be empty")
         if not problems:
             problems, advice = universe_tool.check(folder)
         if not problems:
             universe_tool.publish(folder, f"First version, made for {concept.name}")
-            return _result(folder, answer["why"], answer["others"], advice)
+            result = _result(folder, answer["why"], answer["others"], advice)
+            if wanted is None:
+                return result
+            saved = asdict(wanted)
+            (folder / LOOK).write_text(
+                json.dumps(saved, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            return result | {"new_look": saved}
         parts = [base, "Your last draft:", answer["universe"]]
         parts += [json.dumps(answer["records"], ensure_ascii=False)]
+        if "new_look" in answer:
+            parts += [json.dumps(answer["new_look"], ensure_ascii=False)]
         parts += ["Correct these problems, and give everything again:"]
         prompt = "\n".join([*parts, *(f"- {problem}" for problem in problems)])
     raise BadUniverse(f"The universe still breaks a rule: {problems[0]}. Try again")
+
+
+def _earlier_look(job: Job) -> Look | None:
+    earlier = job.history[-1].get("new_look") if job.history else None
+    return Look(**earlier) if earlier else None
+
+
+def _new_look(answer: Mapping[str, Any]) -> Look | None:
+    given = answer.get("new_look")
+    if not given or not given["changed"]:
+        return None
+    return Look(given["style"], given["look"], given["guide"])
 
 
 def _write(folder: Path, answer: Mapping[str, Any], real_events: bool) -> list[str]:
@@ -212,10 +259,7 @@ def _prompt(job: Job, concept: Concept) -> str:
     if job.feedback:
         if job.history:
             parts.append(f"The owner refused this universe:\n{_last(job.history[-1])}\n")
-        parts.append(
-            "The owner asked for this. Change what it needs, and keep the rest unless they want"
-            f" something else entirely:\n{job.feedback}"
-        )
+        parts.append(WISH.format(wish=job.feedback))
     return "\n".join(parts)
 
 
@@ -232,9 +276,13 @@ def _last(output: Mapping[str, Any]) -> str:
     return "\n".join(texts) or json.dumps(output, ensure_ascii=False)
 
 
-def _schema() -> dict[str, Any]:
+def _schema(restyled: Concept | None) -> dict[str, Any]:
+    """The format of the answer. After a wish of the owner, `restyled` may get another look."""
     record = fields({"kind": one_of(ENTITIES), "id": TEXT, "json": TEXT})
     other = fields({"name": TEXT, "law": TEXT, "why_not": TEXT})
-    return fields(
-        {"universe": TEXT, "records": list_of(record), "why": TEXT, "others": list_of(other)}
-    )
+    answer = {"universe": TEXT, "records": list_of(record), "why": TEXT, "others": list_of(other)}
+    if restyled:
+        style = one_of(restyled.styles or [restyled.style])
+        look = {"changed": {"type": "boolean"}, "style": style, "look": TEXT, "guide": TEXT}
+        answer["new_look"] = fields(look)
+    return fields(answer)

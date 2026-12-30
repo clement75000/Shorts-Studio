@@ -20,3 +20,5 @@
   places or events, because viewers would believe them.
 - **Look:** a concept with a universe still has `art_direction/<style>.md`. Keep in it only what the
   universe does not say.
+  If `universes/<id>/look.json` exists, the owner asked for another style in the app. It replaces
+  the style, the look and the style guide of the concept. Keep it in line with the universe.

@@ -144,13 +144,16 @@ class Store:
         return row["note"] if row and not row["approved"] else None
 
     def feedback(self, project_id: int, step: str) -> str | None:
-        """What the owner wants changed when this step runs again, from their latest refusal."""
+        """What the owner wants changed when this step runs again, from their latest refusal.
+
+        It counts until there is a new result: a try that failed or had to wait keeps the note.
+        """
         sources = [name for name, steps in REDONE_BY.items() if step in steps] or [step]
         found = []
         for source in sources:
             row = self._db.execute(
                 "SELECT id, approved, note, redo FROM approvals WHERE attempt_id = ("
-                " SELECT max(id) FROM attempts WHERE project_id = ? AND step = ?"
+                " SELECT max(id) FROM attempts WHERE project_id = ? AND step = ? AND state = 'done'"
                 ") AND step = ? ORDER BY id DESC LIMIT 1",
                 (project_id, source, source),
             ).fetchone()

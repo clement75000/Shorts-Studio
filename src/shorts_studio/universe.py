@@ -12,6 +12,7 @@ from typing import Any, NoReturn
 from shorts_studio.settings import ConceptError
 
 FORMAT = "universe-context/1"
+LOOK = "look.json"  # only if the owner asked for another style than the concept's settings
 # The work it is for, and the steps that get it:
 WRITING = "screenwriting"  # ideas and script
 CAMERA = "motion"  # shot list
@@ -31,12 +32,22 @@ a source: never take a person, an object, a place or an event from it.
 
 
 @dataclass(frozen=True)
+class Look:
+    """The style that the owner asked for. It replaces the one in the concept's settings."""
+
+    style: str  # the kit's file with the people
+    look: str
+    guide: str
+
+
+@dataclass(frozen=True)
 class Universe:
     id: str
     name: str
     version: str
     packages: dict[str, str]  # JSON, by kind of work
     folder: Path
+    look: Look | None = None
 
     def text(self, work: str, real_events: bool) -> str:
         rules = RULES + (REAL_EVENTS if real_events else "")
@@ -63,8 +74,23 @@ def load_universe(folder: Path) -> Universe:
     if len(seen) > 1:
         _fail(folder, "contexts", "the packages come from different versions. Make them again")
     return Universe(
-        folder.name, str(canon.get("name")), str(canon.get("version")), packages, folder
+        folder.name,
+        str(canon.get("name")),
+        str(canon.get("version")),
+        packages,
+        folder,
+        _look(folder),
     )
+
+
+def _look(folder: Path) -> Look | None:
+    if not (folder / LOOK).is_file():
+        return None
+    given = _read(folder, LOOK)
+    texts = [given.get(name) for name in ("style", "look", "guide")]
+    if len(given) != len(texts) or not all(isinstance(t, str) and t.strip() for t in texts):
+        _fail(folder, LOOK, "it must have a style, a look and a guide, and nothing else")
+    return Look(*texts)
 
 
 def _read(folder: Path, name: str) -> dict[str, Any]:
