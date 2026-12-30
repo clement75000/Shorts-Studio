@@ -215,8 +215,8 @@ def test_a_concept_without_a_style_guide_still_works(studio: Studio) -> None:
 
 def test_an_empty_style_guide_is_a_mistake(tmp_path: Path) -> None:
     folder = CONCEPT.folder.copy(tmp_path / CONCEPT.id)
-    (folder / "art_direction" / "realistic.md").write_text(" ", encoding="utf-8")
-    with pytest.raises(ConceptError, match="realistic.md: this file is empty"):
+    (folder / "art_direction" / "stylized.md").write_text(" ", encoding="utf-8")
+    with pytest.raises(ConceptError, match="stylized.md: this file is empty"):
         load_concept(folder)
 
 

@@ -12,9 +12,9 @@
   "universe": {
     "id": "last-60-seconds",
     "name": "Last 60 Seconds",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "released": true,
-    "digest": "7aedef8328f18c5b"
+    "digest": "4b6f44807772e9ef"
   },
   "request": {
     "for": "motion",
@@ -32,10 +32,10 @@
     "identity": {
       "premise": "One minute before history happens, the room goes still, one thing after another, until a single thing is left moving.",
       "concept": "Time is measured by what still moves: from picture to picture fewer things move, and in the last picture only one does.",
-      "vision": "The viewer feels like a silent witness who stands in the room and starts to hold their breath. It must never look like a toy, a cartoon, an advertisement, a frozen statue scene or an action trailer.",
+      "vision": "The viewer feels like a silent witness who stands in the room and starts to hold their breath. It looks like an animated film that takes its story seriously. It must never look like a cheap game, a joke about the event, an advertisement, a frozen statue scene or an action trailer.",
       "philosophy": "Stillness makes the tension, so nothing is added to create it. Framing, light, camera and voice all remove something as the end comes closer. Stillness comes from the choice of what to frame, never from changing what happened.",
       "audience": "Curious teenagers and adults who watch on a phone, often without knowing the event, and who trust what they see.",
-      "genre": "Historical countdown, told as a tense close-up documentary in realistic 3D.",
+      "genre": "Historical countdown, told as a tense close-up animated film in cartoon 3D.",
       "tone": "Calm, exact and close. Serious without being solemn.",
       "emotion": "Held breath: from curiosity in the first two seconds to full attention in the last two.",
       "distinctive": [
@@ -160,14 +160,24 @@
         "negative": "flat lighting, front flash, even studio light"
       },
       "new-and-glossy": {
-        "rule": "Nothing looks new, polished or like plastic.",
-        "why": "It would look like a toy or an advertisement.",
-        "negative": "plastic, glossy, toy, cartoon, product shot"
+        "rule": "Nothing shines like plastic, and nothing looks like a product in an advertisement.",
+        "why": "It would look cheap, and take the danger away.",
+        "negative": "glossy plastic, product shot, cheap game graphics"
       },
       "restless-camera": {
         "rule": "No shaking, circling, flying or fast zooming camera.",
         "why": "The viewer is a witness who stands still, and camera noise hides the stillness.",
         "negative": "handheld shake, orbit shot, drone shot, crash zoom, whip pan"
+      },
+      "half-real-people": {
+        "rule": "No realistic skin, pores, wrinkles or single hairs on the cartoon people.",
+        "why": "A face that is half real and half cartoon looks strange.",
+        "negative": "photorealistic skin, pores, realistic human, uncanny face"
+      },
+      "event-as-joke": {
+        "rule": "No gag, funny fall or face pulled for a laugh.",
+        "why": "The drawing is a cartoon, but the event is real.",
+        "negative": "slapstick, goofy face, gag"
       }
     },
     "variables": {
@@ -208,13 +218,13 @@
     },
     "rules": {
       "motion": {
-        "technique": "Realistic 3D animation built with code: simple body poses with small moves, cloth moved by shape or bone, and few simulations.",
-        "frameRate": "30 frames per second, with new positions on every frame for both things and camera.",
+        "technique": "Cartoon 3D animation built with code: clear poses, a small preparation before each movement and a small settling after it, cloth moved by shape or bone, and few simulations.",
+        "frameRate": "24 frames per second, with new positions on every frame for both things and camera.",
         "movement": "Each movement has a physical cause: a hand, a step, air, weight. Bodies move in small arcs.",
-        "exaggeration": "None. Tension comes from fewer movements, not from bigger ones.",
+        "exaggeration": "Small, in people only: poses and looks are clearer than in life. No gags. Tension comes from fewer movements, not from bigger ones.",
         "timing": "A small gesture lasts 0.6 to 1.5 seconds. Coming to rest takes 0.4 to 1.2 seconds. The last movement lasts 2 to 4 seconds and finishes or settles during the last second.",
         "easing": "Things start gently and settle with weight. Exception: a startled eye or finger may move in 0.15 seconds.",
-        "squash": "No, except the natural pressure of skin and cloth.",
+        "squash": "Slight, in faces and soft bodies, at most 8 percent. Never in objects or buildings.",
         "secondary": "Cloth follows the body 0.1 to 0.3 seconds late and settles within 1 second.",
         "environment": "Dust drifts slowly and never leads the eye. A flame flickers by less than 22 pixels unless it is a counted mover.",
         "realism": "All physical laws hold, at real speed. Things come to rest or stay outside the frame. Nothing freezes in the air. If the facts say that something kept moving, never show it stopped: frame closer instead."
@@ -274,8 +284,10 @@
       "No object, garment, building or person that the facts of the video do not support.",
       "Nobody makes a raised-arm salute.",
       "No main light from the direction of the camera and no evenly lit picture.",
-      "Nothing looks new, polished or like plastic.",
-      "No shaking, circling, flying or fast zooming camera."
+      "Nothing shines like plastic, and nothing looks like a product in an advertisement.",
+      "No shaking, circling, flying or fast zooming camera.",
+      "No realistic skin, pores, wrinkles or single hairs on the cartoon people.",
+      "No gag, funny fall or face pulled for a laugh."
     ],
     "references": [],
     "variations": {},
@@ -295,8 +307,10 @@
       "Is this respected: No object, garment, building or person that the facts of the video do not support.",
       "Is this respected: Nobody makes a raised-arm salute.",
       "Is this respected: No main light from the direction of the camera and no evenly lit picture.",
-      "Is this respected: Nothing looks new, polished or like plastic.",
-      "Is this respected: No shaking, circling, flying or fast zooming camera."
+      "Is this respected: Nothing shines like plastic, and nothing looks like a product in an advertisement.",
+      "Is this respected: No shaking, circling, flying or fast zooming camera.",
+      "Is this respected: No realistic skin, pores, wrinkles or single hairs on the cartoon people.",
+      "Is this respected: No gag, funny fall or face pulled for a laugh."
     ]
   },
   "omitted": {
