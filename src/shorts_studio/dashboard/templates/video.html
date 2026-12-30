@@ -17,7 +17,7 @@
 <div class="tabs" role="tablist" aria-label="This video">
   {{ tab("now", "Now", "now", "Needs you" if video.needs_owner else "", first=true, marked=true) }}
   {{ tab("steps", "Steps", "steps", "%d of %d"|format(video.finished_steps, video.steps|length)) }}
-  {% if skills %}{{ tab("skills", "Skills at work", "skills") }}{% endif %}
+  {% if skills %}{{ tab("skills", "Skills", "skills") }}{% endif %}
 </div>
 <div id="now" role="tabpanel" aria-labelledby="tab-now">
 {% if to_approve %}{% include "approve.html" %}{% else %}{% include "now.html" %}{% endif %}
@@ -25,7 +25,7 @@
 {% include "steps.html" %}
 {% if skills %}
 <section id="skills" class="records" role="tabpanel" aria-labelledby="tab-skills">
-  <p class="when">Who does what in this video, and what they delivered. The guides are part of the question that Claude gets; in the 3D work, Claude also opens them itself.</p>
+  <p class="when">Skills at work: who does what in this video, and what they delivered. The guides are part of the question that Claude gets; in the 3D work, Claude also opens them itself.</p>
   {{ show_skills(skills) }}
 </section>
 {% endif %}

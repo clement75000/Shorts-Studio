@@ -40,6 +40,9 @@
 {% macro show_missing(plan) %}
 {% if plan.missing %}
 <p><strong>Not in these pictures yet.</strong> Claude builds this next:</p>
+<details class="fold" id="approve-missing">
+<summary>{{ plan.missing|length }} thing{{ "s" if plan.missing|length != 1 }} to build</summary>
 <ul>{% for thing in plan.missing %}<li>{{ thing }}</li>{% endfor %}</ul>
+</details>
 {% endif %}
 {% endmacro %}
