@@ -20,9 +20,9 @@ __pycache__/
 .ruff_cache/
 build/
 dist/
-# Videos, audio, frames and the database made by the app
+# What the app made here before the owner could choose a folder
 /data/
-# The same kinds of files, if a tool or Blender saves one outside data/.
+# The same kinds of files, if a tool or Blender saves one here.
 # Pictures are not listed: a universe or the documentation may need to share some
 *.mp4
 *.mov
@@ -42,8 +42,9 @@ dist/
 /assets/*
 !/assets/README.md
 
-# A universe that is being copied to its place
-/universes/.new-*/
+# Series that the app makes are in the owner's folder. Before 2027 they were here
+/concepts/
+/universes/
 
 # The packages of Remotion, and its browser
 node_modules/

@@ -8,7 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from library import CONCEPTS, NO_UNIVERSES
+from library import CONCEPTS, NO_UNIVERSES, UNIVERSES
 from starlette.testclient import TestClient
 
 from shorts_studio import folders, storyboard
@@ -18,7 +18,6 @@ from shorts_studio.dashboard.app import LABELS, LESSON_GROUPS, create_app
 from shorts_studio.dashboard.run import hide_closed_connections, worker_thread
 from shorts_studio.database import open_database
 from shorts_studio.demo import FUNCTIONS, add_demo_video, demo_modules
-from shorts_studio.paths import ROOT
 from shorts_studio.steps import CONCEPT_STEPS, STEPS
 from shorts_studio.store import Store
 from shorts_studio.universe import load_universe
@@ -429,7 +428,7 @@ def test_worker_runs_beside_the_dashboard(store, tmp_path) -> None:
 
 def test_a_video_leads_to_its_universe(store, tmp_path) -> None:
     concept = LAST_60["last_60_seconds"]
-    world = load_universe(ROOT / "universes" / "tiny-stories")
+    world = load_universe(UNIVERSES / "tiny-stories")
     video = store.create_project(concept.id, "Inventions", ("market_study", "idea"))
     concepts = {concept.id: replace(concept, universe=world)}
     with TestClient(make_app(tmp_path, concepts=concepts), base_url=SITE) as browser:
