@@ -497,7 +497,7 @@ def actions(app, store, worker) -> list[str]:
     run_until_needed(worker)
     store.add_lesson("last_60_seconds", "script", "Keep the ending for the end")
     paths = [route.path for route in app.app.routes if "POST" in getattr(route, "methods", ())]
-    assert len(paths) == 12  # a new button must be covered here too
+    assert len(paths) == 13  # a new button must be covered here too
     known = {"{video}": str(video), "{step}": "idea", "{lesson}": "1"}
     for name, value in known.items():
         paths = [path.replace(name, value) for path in paths]
@@ -515,7 +515,7 @@ def everything(store: Store) -> list:
 )
 def test_forged_requests_are_refused(browser, store, actions, problem) -> None:
     form = {"form_token": token(browser), "attempt": "2", "note": "Forged", "choice": "0"}
-    form |= {"step": "script", "text": "Forged"}
+    form |= {"step": "script", "text": "Forged", "version": "1"}
     form |= {"claim": "3", "concept": "last_60_seconds", "theme": "Forged"}
     headers = {"Origin": SITE}
     send = {"data": form}

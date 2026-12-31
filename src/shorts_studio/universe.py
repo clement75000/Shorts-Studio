@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn
 
+from shorts_studio import styles
 from shorts_studio.settings import ConceptError
 
 FORMAT = "universe-context/1"
@@ -18,6 +19,10 @@ LOOK = "look.json"  # only if the owner asked for another style than the concept
 WRITING = "screenwriting"  # ideas and script
 CAMERA = "motion"  # shot list
 PICTURES = "video"  # 3D work and art director
+OTHER_STYLE = """\
+This video has another style than the one that the visual rules of this universe were written for.
+The look and the style guide of the task win over those rules.
+"""
 PACKAGES = (WRITING, CAMERA, PICTURES)
 
 BIBLE = "BIBLE.md"  # every rule in words, made by the skill
@@ -52,6 +57,7 @@ class Universe:
     packages: dict[str, str]  # JSON, by kind of work
     folder: Path
     look: Look | None = None
+    rules_for: int | None = None  # the saved style that its visual rules were written for
 
     def text(self, work: str, real_events: bool) -> str:
         rules = RULES + (REAL_EVENTS if real_events else "")
@@ -84,6 +90,7 @@ def load_universe(folder: Path) -> Universe:
         packages,
         folder,
         _look(folder),
+        styles.rules_note(folder).get("style"),
     )
 
 

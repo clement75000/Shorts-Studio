@@ -161,6 +161,7 @@ def seen_by(step: str, concept: Concept, folder: Path, monkeypatch, **job) -> Co
     given = {"results": {}, "history": []} | job
     project = SimpleNamespace(concept=concept.id)
     place = folder / "videos" / "1" / step / "1"
+    monkeypatch.setattr(real_steps.style_rules, "match", lambda job, concept: False)
     steps = real_steps.real_functions({concept.id: concept})
     steps[step](SimpleNamespace(step=step, project=project, folder=place, **given))
     return got[0]
