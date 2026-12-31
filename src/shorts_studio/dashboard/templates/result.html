@@ -22,7 +22,7 @@
 {% if step.name == "storyboard" and storyboards.get(attempt.number) %}{{ show_storyboard(storyboards[attempt.number], address) }}
 {% elif output is none %}
 {% elif step.name == "concept" %}{{ show_concept(output, prefix) }}
-{% elif step.name == "universe" %}{{ show_universe(output) }}
+{% elif step.name == "universe" %}{{ show_universe(output, prefix) }}
 {% elif step.name == "idea" and output.ideas %}{{ show_ideas(output.ideas, prefix) }}
 {% elif step.name == "fact_check" %}
 {% set can_confirm = is_latest and step.look == "done" and step.can_retry %}
@@ -32,7 +32,7 @@
 {% elif step.name == "shot_list" %}
 {% if attempt.input.corrected_during %}<p>Corrected by Claude after the art director looked at the storyboard.</p>{% endif %}
 {{ show_shots(output) }}
-{% elif step.name == "texts" and output.pictures %}{{ show_texts(output, place) }}
+{% elif step.name == "texts" and output.pictures %}{{ show_texts(output, place, prefix) }}
 {% elif step.name == "soundtrack" and output.audio %}{{ show_soundtrack(output, place ~ "/sound") }}
 {% elif step.name == "preview" and output.video %}{{ show_preview(output, place ~ "/video", prefix) }}
 {% elif step.name == "render" and output.shots %}{{ show_render(output, place) }}

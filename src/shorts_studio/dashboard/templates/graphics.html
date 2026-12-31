@@ -1,9 +1,9 @@
 {% from "facts.html" import show_sources %}
 {# The dates, timelines, sizes and maps of a video, with the facts that prove them. #}
-{% macro show_graphics(texts) %}
+{% macro show_graphics(texts, prefix) %}
 {% if texts.graphics_problem %}<p class="error">{{ texts.graphics_problem }}</p>{% endif %}
 {% if texts.graphics %}
-<details class="fold">
+<details class="fold" id="{{ prefix }}-graphics">
 <summary>Graphics and the facts that prove them</summary>
 <ol class="facts">
   {% for item in texts.graphics %}

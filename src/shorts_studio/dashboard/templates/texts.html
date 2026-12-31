@@ -1,13 +1,13 @@
 {% from "preview.html" import show_scores %}
 {% from "graphics.html" import show_graphics, show_trial %}
 {# The texts of the video over its storyboard. The words are those that the owner approved. #}
-{% macro show_texts(texts, address) %}
+{% macro show_texts(texts, address, prefix) %}
 {% if texts.problem %}<p class="error">{% if not texts.design %}These are the app's own texts, because Claude's design could not be used. {% endif %}{{ texts.problem }}</p>{% endif %}
 {% if texts.design %}<p>{{ texts.summary }}</p>
 {% elif not texts.problem %}<p>These are the app's own texts.</p>{% endif %}
 {{ show_trial(texts.trial) }}
 {% if texts.review and texts.review.scores %}{{ show_scores(texts.review, "texts") }}{% endif %}
-{{ show_graphics(texts) }}
+{{ show_graphics(texts, prefix) }}
 <ol class="pictures">
   {% for name in texts.pictures if name != "strip" %}
   <li><a href="{{ address }}/{{ name }}"><img src="{{ address }}/{{ name }}" alt="{{ name|shot_name }} with its texts" loading="lazy" width="432" height="768"></a></li>

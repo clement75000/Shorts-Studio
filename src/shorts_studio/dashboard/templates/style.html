@@ -1,5 +1,5 @@
 {% if new_style %}
-<details class="record"><summary>This video does not have the new style of its series, {{ new_style.name }}</summary>
+<details class="record" id="new-style"><summary>This video does not have the new style of its series, {{ new_style.name }}</summary>
   <p>{{ new_style.look }}</p>
   <form method="post" action="{{ address }}/style" class="again">
     <input type="hidden" name="form_token" value="{{ form_token }}">

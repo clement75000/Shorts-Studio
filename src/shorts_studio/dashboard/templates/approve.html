@@ -27,7 +27,7 @@
     {{ show_concept(output, "approve") }}
     {% elif current.name == "universe" %}
     <p>This is the world that all the videos of this concept will share, so you decide it once.{% if output.others %} Claude compared three directions and built the best one.{% endif %}</p>
-    {{ show_universe(output) }}
+    {{ show_universe(output, "approve") }}
     {% elif current.name == "script" %}
     <p>Read it aloud once. Lines marked “Not a fact” need your attention: nothing in them may be false.</p>
     {{ show_script(output, "approve") }}
