@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from library import CONCEPTS, NO_UNIVERSES
+from library import CONCEPTS, NO_UNIVERSES, UNIVERSES
 from starlette.testclient import TestClient
 from test_script import CHECKED, CLEAN, FACTS, FINE, PASSAGE, line
 from test_shots import LENGTH, LINES, PLAN
@@ -21,7 +21,6 @@ from shorts_studio.demo import FUNCTIONS, add_demo_video, demo_modules
 from shorts_studio.details import _notices
 from shorts_studio.fakes import FakeClaude, FakeVoice
 from shorts_studio.narration import NarrationError, narrate
-from shorts_studio.paths import ROOT
 from shorts_studio.settings import ConceptError
 from shorts_studio.store import Store
 from shorts_studio.video import write_texts
@@ -90,7 +89,7 @@ def test_characters_speak_in_both_concepts():
 
 def test_a_character_of_the_universe_keeps_its_voice():
     """Its id is the name of its file, and the script must use the same one."""
-    world = SimpleNamespace(folder=ROOT / "universes" / "tiny-stories")
+    world = SimpleNamespace(folder=UNIVERSES / "tiny-stories")
     assert casting._recurring(SimpleNamespace(universe=world)) == {"narrator", "dib"}
     assert "keeps the id" in script._rules(STORY) and "keeps the id" in script._rules(HISTORY)
 

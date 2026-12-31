@@ -242,6 +242,17 @@ def test_the_first_folder_can_be_refused(project: Path) -> None:
     assert moving.ready().data == other
 
 
+def test_what_an_unfinished_copy_already_holds_is_kept(project: Path) -> None:
+    ready = folders.FIRST_CHOICE / "concepts" / "earlier" / "a.toml"
+    ready.parent.mkdir(parents=True)
+    ready.write_bytes(b"earlier")
+    (folders.FIRST_CHOICE / folders.MARKER).write_bytes(b"")
+    found = moving.ready()
+    assert ready.read_bytes() == b"earlier"
+    assert (found.concepts / "mine").is_dir()
+    assert not (found.data / folders.MARKER).exists()
+
+
 def test_a_new_computer_starts_empty() -> None:
     found = moving.ready()
     assert [path.name for path in found.data.iterdir()] == ["concepts"]

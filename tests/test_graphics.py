@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
-from library import NO_UNIVERSES
+from library import CONCEPTS, NO_UNIVERSES
 
 from shorts_studio import graphics, world_map
 from shorts_studio.concepts import GRAPHICS, load_concept
@@ -90,7 +90,7 @@ def test_two_texts_never_show_at_once() -> None:
 
 
 def test_only_a_series_about_real_events_may_have_graphics(tmp_path: Path) -> None:
-    source = Path("concepts/tiny_stories")
+    source = CONCEPTS / "tiny_stories"
     folder = tmp_path / "pretend"
     for path in source.rglob("*"):
         if path.is_file() and "__pycache__" not in path.parts:
