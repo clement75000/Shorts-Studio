@@ -1,5 +1,14 @@
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from "remotion";
-import { at, clearTop, FONTS, outline, Text, type Texts } from "texts-kit";
+import {
+  at,
+  clearTop,
+  FONTS,
+  Graphic,
+  graphicHeight,
+  outline,
+  Text,
+  type Texts,
+} from "texts-kit";
 
 /** The app's own design. It is used when a video has no design by Claude that passes the checks. */
 
@@ -18,7 +27,10 @@ const Caption = ({ texts }: { texts: Texts }) => {
   if (!caption) {
     return null;
   }
-  const top = clearTop(texts, caption, { height: LINES }, [1360 - LINES, 960, 760, 540]);
+  // A graphic stands higher, so the caption cannot go up while there is one.
+  const under = texts.graphics.some((one) => one.from < caption.to && caption.from < one.to);
+  const tops = under ? [1360 - LINES, 1430 - LINES] : [1360 - LINES, 960, 760, 540];
+  const top = clearTop(texts, caption, { height: LINES }, tops);
   const color = SPEAKERS[caption.speaker] ?? SPEAKERS[0];
   const enters = interpolate(frame, [caption.from, caption.from + 4], [0, 1], {
     extrapolateRight: "clamp",
@@ -130,6 +142,17 @@ const Extra = ({ texts }: { texts: Texts }) => {
   );
 };
 
+const LOOK = { ink: "#ffffff", accent: SPOKEN_NOW, paper: "rgba(10, 12, 16, 0.82)", quiet: "#8a94a6" };
+
+const Graphics = ({ texts }: { texts: Texts }) => {
+  const item = at(texts.graphics, useCurrentFrame());
+  if (!item) {
+    return null;
+  }
+  const top = clearTop(texts, item, { height: graphicHeight(item) }, [330, 560]);
+  return <Graphic item={item} look={LOOK} style={{ left: 160, top }} />;
+};
+
 export default function Design({ texts }: { texts: Texts }) {
   return (
     <AbsoluteFill>
@@ -155,6 +178,7 @@ export default function Design({ texts }: { texts: Texts }) {
         </Text>
       ) : null}
       <Extra texts={texts} />
+      <Graphics texts={texts} />
       <Caption texts={texts} />
     </AbsoluteFill>
   );

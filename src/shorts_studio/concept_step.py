@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from shorts_studio import storytelling
-from shorts_studio.concepts import PROMPTS, load_concept, universe_id
+from shorts_studio.concepts import GRAPHICS, PROMPTS, load_concept, universe_id
 from shorts_studio.kit import load_kit
 from shorts_studio.lessons import for_prompt
 from shorts_studio.neutral import words_of_one_story
@@ -331,6 +331,9 @@ def _write(folder: Path, made: Mapping[str, Any]) -> None:
 
 def _settings(made: Mapping[str, Any]) -> str:
     steps = "".join(f"  {_toml(step)},\n" for step in made["steps"])
+    graphics = ""
+    if {"fact_check", "texts"} <= set(made["steps"]):
+        graphics = f"graphics = {json.dumps(GRAPHICS)} # Claude may show some, from checked facts\n"
     return f"""\
 # {made["name"]}: proposed by Claude, approved by the owner.
 
@@ -341,7 +344,7 @@ style = {_toml(STYLE)}
 dialogue = {_toml(made["dialogue"])}
 for_children = {_toml(made["for_children"])}
 claude_builds = true # Claude improves the scenes with its own Blender code, without restriction
-
+{graphics}
 steps = [
 {steps}]
 

@@ -22,7 +22,8 @@
     "@remotion/rough-notation": "4.0.553",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "remotion": "4.0.553"
+    "remotion": "4.0.553",
+    "world-atlas": "2.0.2"
   },
   "devDependencies": {
     "@types/react": "19.3.4",

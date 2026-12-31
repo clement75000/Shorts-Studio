@@ -28,6 +28,18 @@ export type Track = {
 /** Left, top, right and bottom, in pixels. */
 export type Box = [number, number, number, number];
 
+/** A graphic from checked facts. Draw it with `Graphic`, which knows what each kind needs. */
+export type GraphicItem = {
+  id: string;
+  kind: "date" | "timeline" | "size" | "map";
+  from: number;
+  to: number;
+  /** All its words, in the order in which they are read. */
+  text: string;
+  items: { name: string; figure: string; at?: number; part?: number }[];
+  map?: { shapes: string[]; width: number; height: number };
+};
+
 export type Texts = {
   width: number;
   height: number;
@@ -41,6 +53,8 @@ export type Texts = {
   note: string;
   /** Extra words on the screen, such as a place and a year. */
   extras: Timed[];
+  /** Dates, timelines, sizes and maps. Never at the same time as an extra text. */
+  graphics: GraphicItem[];
   /** The pictures of each shot. A place may change with a cut, and should not between two cuts. */
   shots: { from: number; to: number }[];
   /** The faces, from the eyes to the mouth. No text may cover them. */
@@ -49,7 +63,7 @@ export type Texts = {
   things: Track[];
 };
 
-export type Role = "caption" | "countdown" | "note" | "extra";
+export type Role = "caption" | "countdown" | "note" | "extra" | "graphic";
 
 /** The one that belongs to this picture, if there is one. */
 export const at = <T extends { from: number; to: number }>(

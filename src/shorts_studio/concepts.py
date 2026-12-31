@@ -34,6 +34,7 @@ PROMPTS = {
     "shot_list": ("title", "end_point", "look"),
     "details": ("title",),
 }
+GRAPHICS = ("date", "timeline", "size", "map")  # from checked facts, over the pictures
 STYLES = ("stylized", "realistic")  # how the people look; each has its own file in the kit
 LONGEST_SHORT = 180  # seconds; YouTube treats longer videos as normal ones
 
@@ -61,6 +62,7 @@ class Concept:
     countdown: int | None  # seconds shown on the screen, down to zero
     for_children: bool  # YouTube asks it for every video
     dialogue: bool  # characters may speak, not only the narrator
+    graphics: tuple[str, ...]  # those of GRAPHICS that Claude may choose
     steps: tuple[str, ...]
     shortest: int  # seconds
     longest: int
@@ -130,6 +132,7 @@ def load_concept(folder: Path, universes: Path = UNIVERSES) -> Concept:
         for_children="for_children" in settings.values
         and settings.take("for_children", bool, "true or false"),
         dialogue="dialogue" in settings.values and settings.take("dialogue", bool, "true or false"),
+        graphics=_graphics(settings),
         steps=_steps(settings),
         shortest=length.number("shortest"),
         longest=length.number("longest"),
@@ -153,6 +156,8 @@ def load_concept(folder: Path, universes: Path = UNIVERSES) -> Concept:
     for step in ("texts", "soundtrack"):
         if step in concept.steps and "voice" not in concept.steps:
             settings.fail(f"the {step} step needs the voice step")
+    if concept.graphics and not {"texts", "fact_check"} <= set(concept.steps):
+        settings.fail("graphics need the texts and fact_check steps: they show checked facts")
     if concept.width >= concept.height:
         size.fail("a Short is taller than it is wide")
     if concept.width % 2 or concept.height % 2:
@@ -210,6 +215,15 @@ def _steps(settings: Settings) -> tuple[str, ...]:
     if "voice" in steps and "script" not in steps:
         settings.fail("the voice step needs the script step")
     return tuple(steps)
+
+
+def _graphics(settings: Settings) -> tuple[str, ...]:
+    if "graphics" not in settings.values:
+        return ()
+    kinds = settings.take("graphics", list, "a list of names in quotes")
+    if not all(kind in GRAPHICS for kind in kinds):
+        settings.fail(f"graphics may only name: {', '.join(GRAPHICS)}")
+    return tuple(dict.fromkeys(kinds))
 
 
 def universe_id(concept: str) -> str:
