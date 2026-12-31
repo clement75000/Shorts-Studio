@@ -1,3 +1,11 @@
+{% macro show_scores(review, what) %}
+<h3>{% if review.approved %}The art director approved the {{ what }}{% else %}The art director still sees weak points{% endif %} after {{ review.looks }} look{{ "" if review.looks == 1 else "s" }}</h3>
+<ul class="scores" aria-label="Scores out of 5">{% for name, score in review.scores.items() %}<li>{{ name }} {{ score }}<meter min="0" max="5" low="3.5" optimum="5" value="{{ score }}"></meter></li>{% endfor %}</ul>
+{% if review.fixes and not review.approved %}
+<h3>Not solved</h3>
+<ul>{% for fix in review.fixes %}<li><strong>{{ fix.shot|shot_name }}:</strong> {{ fix.problem }}</li>{% endfor %}</ul>
+{% endif %}
+{% endmacro %}
 {% macro show_preview(preview, address, prefix) %}
 <div class="screening">
 <video controls playsinline preload="metadata" src="{{ address }}"></video>
@@ -8,12 +16,7 @@
 <p class="error">The art director could not finish looking at the pictures, so judge the look yourself: {{ review.problem }}</p>
 {% endif %}
 {% if review and review.scores %}
-<h3>{% if review.approved %}The art director approved the pictures{% else %}The art director still sees weak points{% endif %} after {{ review.looks }} look{{ "" if review.looks == 1 else "s" }}</h3>
-<ul class="scores" aria-label="Scores out of 5">{% for name, score in review.scores.items() %}<li>{{ name }} {{ score }}<meter min="0" max="5" low="3.5" optimum="5" value="{{ score }}"></meter></li>{% endfor %}</ul>
-{% if review.fixes and not review.approved %}
-<h3>Not solved</h3>
-<ul>{% for fix in review.fixes %}<li><strong>{{ fix.shot|shot_name }}:</strong> {{ fix.problem }}</li>{% endfor %}</ul>
-{% endif %}
+{{ show_scores(review, "pictures") }}
 {% if review.for_shot_list %}
 <details class="fold" id="{{ prefix }}-plan" open>
 <summary>Only another shot list can change this</summary>
@@ -30,6 +33,7 @@
 {% elif preview.scene %}
 <p class="error">These are the app's own scenes, because Claude's 3D work could not be used: {{ preview.scene.problem }}</p>
 {% endif %}
+{% if preview.texts_problem %}<p class="error">{{ preview.texts_problem }}</p>{% endif %}
 {% if preview.mistakes %}
 <h3>The automatic check found mistakes</h3>
 <p>Look at these moments before you approve:</p>

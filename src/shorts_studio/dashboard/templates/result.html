@@ -7,6 +7,7 @@
 {% from "voice.html" import show_voice %}
 {% from "shots.html" import show_shots %}
 {% from "storyboard.html" import show_storyboard %}
+{% from "texts.html" import show_texts %}
 {% from "preview.html" import show_preview %}
 {% from "render.html" import show_render %}
 {% from "edit.html" import show_edit %}
@@ -28,6 +29,7 @@
 {% elif step.name == "shot_list" %}
 {% if attempt.input.corrected_during %}<p>Corrected by Claude after the art director looked at the storyboard.</p>{% endif %}
 {{ show_shots(output) }}
+{% elif step.name == "texts" and output.pictures %}{{ show_texts(output, place) }}
 {% elif step.name == "preview" and output.video %}{{ show_preview(output, place ~ "/video", prefix) }}
 {% elif step.name == "render" and output.shots %}{{ show_render(output, place) }}
 {% elif step.name == "edit" and output.megabytes %}{{ show_edit(output, place ~ "/video") }}

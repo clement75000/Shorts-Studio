@@ -124,9 +124,15 @@ class ClaudeCode:
         """
         return self.ask_in(folder, prompt, schema, WORK_TOOLS, works=True, on_open=on_open)
 
-    def look(self, folder: Path, prompt: str, schema: dict[str, Any]) -> Any:
+    def look(
+        self,
+        folder: Path,
+        prompt: str,
+        schema: dict[str, Any],
+        on_open: Callable[[str], None] | None = None,
+    ) -> Any:
         """Claude looks at the pictures of a folder. It can read files, and change nothing."""
-        return self.ask_in(folder, prompt, schema, LOOK_TOOLS)
+        return self.ask_in(folder, prompt, schema, LOOK_TOOLS, on_open=on_open)
 
     def stop(self) -> None:
         """The app is closing: stops the 3D work. A question is short, so it is finished."""

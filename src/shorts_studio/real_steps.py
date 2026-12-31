@@ -31,6 +31,7 @@ from shorts_studio.script import write_script
 from shorts_studio.shots import plan_shots
 from shorts_studio.stories import find_stories, use_theme
 from shorts_studio.storyboard import draw_storyboard
+from shorts_studio.texts import design_texts
 from shorts_studio.voices import ChosenVoice
 from shorts_studio.worker import Job, StepFunction
 
@@ -74,7 +75,8 @@ def real_functions(
 
     def final_approval(job: Job) -> Any:
         concept = concept_of(job)
-        return ask_final_approval(job, concept) | {"kept": part_work.keep(job, concept)}
+        shown = ask_final_approval(job, concept) | {"kept": part_work.keep(job, concept)}
+        return shown | {"design": (job.results.get("texts") or {}).get("design")}
 
     return {
         "market_study": use_theme,
@@ -85,6 +87,7 @@ def real_functions(
         "voice": lambda job: narrate(job, concept_of(job), PRONUNCIATIONS),
         "shot_list": lambda job: plan_shots(job, concept_of(job)),
         "storyboard": lambda job: draw_storyboard(job, concept_of(job)),
+        "texts": lambda job: design_texts(job, concept_of(job)),
         "preview": lambda job: make_preview(job, concept_of(job)),
         "render": lambda job: render_video(job, concept_of(job)),
         "edit": lambda job: edit_video(job, concept_of(job)),

@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from shorts_studio.concepts import Concept
+from shorts_studio.texts import over_video
 from shorts_studio.video import (
     HEIGHT,
     WIDTH,
@@ -11,7 +12,6 @@ from shorts_studio.video import (
     find_problems,
     make_video,
     measure,
-    write_texts,
 )
 from shorts_studio.worker import Job
 
@@ -34,7 +34,7 @@ def edit_video(job: Job, concept: Concept) -> Any:
         )
     audio = Path(voice["audio"]) if voice else None
     video = job.folder / "video.mp4"
-    make_video(frames, audio, write_video_texts(job, concept), video, QUALITY)
+    make_video(frames, audio, over_video(job, concept, 100), video, QUALITY)
     # The file itself is checked, not only the order that made it.
     found = measure(video)
     if found.size != (WIDTH, HEIGHT) or abs(found.seconds - plan["seconds"]) > LONGEST_GAP:
@@ -48,22 +48,3 @@ def edit_video(job: Job, concept: Concept) -> Any:
         "megabytes": round(video.stat().st_size / 1e6, 1),
         "problems": find_problems(found, has_voice=voice is not None),
     }
-
-
-def write_video_texts(job: Job, concept: Concept) -> Path | None:
-    """The captions, countdown, source note and extra texts, for the preview and the edit."""
-    voice = job.results.get("voice")
-    if not voice:
-        return None
-    script = job.results["script"]
-    texts = job.folder / "texts.ass"
-    write_texts(
-        texts,
-        voice["words"],
-        voice["lines"],
-        job.results["shot_list"]["seconds"],
-        note=script.get("source_note", ""),
-        extras={line["id"]: line["on_screen"] for line in script["lines"]},
-        countdown=concept.countdown,
-    )
-    return texts

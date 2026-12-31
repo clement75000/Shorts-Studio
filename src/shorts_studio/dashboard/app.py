@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
-from shorts_studio import chat, parts, skill_log
+from shorts_studio import chat, parts, skill_log, texts
 from shorts_studio.azure_voice import AzureVoice
 from shorts_studio.concepts import Concept
 from shorts_studio.dashboard.security import OnlyFromDashboard
@@ -44,6 +44,7 @@ LABELS = {
     "voice": "Voice",
     "shot_list": "Shot list",
     "storyboard": "Storyboard",
+    "texts": "Texts on screen",
     "preview": "Preview",
     "render": "Full render",
     "edit": "Edit",
@@ -76,18 +77,20 @@ SKILL_STATES = {
 REDO_LABELS = {
     "shot_list": "The plan: what happens, the places, the camera",
     "preview": "Only the 3D work: people, movements, light, details",
+    "texts": "Only the texts: captions, countdown, source note, how they look and move",
 }
 LESSON_GROUPS = {
     "idea": "Story ideas",
     "script": "Script",
     "shot_list": "Shot list",
     "preview": "3D scenes",
+    "texts": "Texts on screen",
     "details": "Title and description",
     APP: "Needs a change of the app",
 }
 FOR_THE_OWNER = ("needs_approval", "failed", "refused", "unknown")
 STEPS_WITH_PICTURES = ("storyboard", "preview", "render")
-SHOWS_PROGRESS = (*STEPS_WITH_PICTURES, "final_approval")
+SHOWS_PROGRESS = (*STEPS_WITH_PICTURES, "texts", "final_approval")
 
 
 @dataclass(frozen=True)
@@ -542,6 +545,17 @@ def create_app(
             raise LookupError("There is no such picture")
         return FileResponse(path, media_type="image/png")
 
+    @app.get("/videos/{video}/texts/{number}/{name}")
+    def text_picture(video: int, number: int, name: str) -> Response:
+        """The texts over a shot. The address names the shot, and the app knows the file."""
+        with open_store() as store:
+            attempts = store.attempts(video, "texts")
+        output = attempts[number - 1].output if 1 <= number <= len(attempts) else None
+        path = ((output or {}).get("pictures") or {}).get(name)
+        if path is None or not Path(path).is_file():
+            raise LookupError("There is no such picture")
+        return FileResponse(path, media_type="image/png")
+
     @app.get("/videos/{video}/final_approval/{number}/part/{name}")
     def part(video: int, number: int, name: str) -> Response:
         """The picture of a 3D part. The address names the part, and the app knows the file."""
@@ -555,16 +569,19 @@ def create_app(
         return FileResponse(folder / parts.PICTURE, media_type="image/png")
 
     def _keep_parts(store: Store, video: int, attempt: int) -> None:
-        """Saves the 3D parts that the owner is approving with the video."""
+        """Saves the 3D parts and the design of the texts that the owner approves with the video."""
         shown = store.attempt_to_approve(video, "final_approval")
         waits = store.step(video, "final_approval").state == "needs_approval"
         if shown is None or shown.id != attempt or not waits:
             return  # an old page, which the store refuses
         try:
-            concept = concepts.get(store.project(video).concept)
-            parts.install((shown.output or {}).get("kept"), concept)
+            name = store.project(video).concept
+            parts.install((shown.output or {}).get("kept"), concepts.get(name))
+            texts.keep(database.parent, name, (shown.output or {}).get("design"))
         except OSError as error:
-            raise NotAllowed(f"The 3D parts could not be saved, so try again: {error}") from error
+            raise NotAllowed(
+                f"The 3D parts or the texts could not be saved, so try again: {error}"
+            ) from error
 
     @app.post("/videos/{video}/storyboard/ask")
     def ask_for_changes(video: int, form: Annotated[dict[str, str], Depends(_form)]) -> Response:
@@ -634,6 +651,8 @@ def create_app(
             raise NotAllowed("Choose what should be done again")
         redo = redo or next(iter(again), "")
         with open_store() as store:
+            if redo and redo not in {one.name for one in store.steps(video)}:
+                raise NotAllowed("This video was started before this step existed")
             store.reject(video, step, attempt, note.strip(), redo or None)
             store.retry(video, redo or step)
         return to_video(video)

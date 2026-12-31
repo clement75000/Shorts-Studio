@@ -254,6 +254,25 @@ def make_video(
     problems.unlink()
 
 
+def lay_over(background: Path | None, texts: Path, made: Path) -> Path:
+    """One picture of the video with its texts. Without a background, on plain grey."""
+    command = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-i", str(texts)]
+    grey = ["-f", "lavfi", "-i", "color=0x5a5a5a:size=432x768"]
+    command += ["-i", str(background)] if background else grey
+    layers = "[1:v][0:v]scale=rw:rh[a];[a]format=gbrp[b];[0:v]format=gbrap[c]"
+    command += ["-filter_complex", f"{layers};[b][c]overlay=format=gbrp", "-frames:v", "1"]
+    done = subprocess.run(  # noqa: S603 - our own command, without a shell
+        [*command, "-update", "1", str(made)],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    if done.returncode or not made.is_file():
+        said = done.stderr.decode("utf-8", "replace").strip()[-300:]
+        raise VideoError(f"The texts could not be laid over a picture: {said}")
+    return made
+
+
 def make_strip(pictures: Sequence[Path], strip: Path, width: int = 216, across: int = 5) -> None:
     """Puts small copies of the pictures side by side, in reading order."""
     across = min(across, len(pictures))
