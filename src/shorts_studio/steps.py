@@ -21,8 +21,10 @@ class Step:
 
 
 PUBLISH = "publish"
+CONCEPT = "concept"
 
 STEPS = (
+    Step(CONCEPT, Approval.AFTER),  # only to create a new concept
     Step("market_study"),
     Step("universe", Approval.AFTER),  # only until the concept has one
     Step("idea", Approval.AFTER),
@@ -39,6 +41,8 @@ STEPS = (
     Step(PUBLISH, Approval.BEFORE),
     Step("analytics"),
 )
+# The steps that a concept can choose from: it exists already.
+CONCEPT_STEPS = tuple(step.name for step in STEPS if step.name != CONCEPT)
 STEP_BY_NAME = {step.name: step for step in STEPS}
 
 # What can be done again when the owner refuses a result. The first one is the usual choice. A

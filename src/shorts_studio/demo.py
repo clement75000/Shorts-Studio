@@ -24,7 +24,7 @@ from shorts_studio.fakes import (
 from shorts_studio.modules import FRAMES_PER_SECOND, Modules, Shot
 from shorts_studio.narration import narrate
 from shorts_studio.paths import PRONUNCIATIONS
-from shorts_studio.steps import STEPS
+from shorts_studio.steps import CONCEPT_STEPS
 from shorts_studio.store import NotAllowed, Store
 from shorts_studio.storyboard import note_pictures
 from shorts_studio.worker import Job, StepFunction, Worker
@@ -67,6 +67,25 @@ def _claim(text: str, label: str, wording: str = "") -> dict[str, Any]:
 
 
 ANSWERS = {
+    "concept": {
+        "folder": "",
+        "name": "Pretend series",
+        "summary": "A pretend series, to show how a new concept will look.",
+        "why": "Nobody would watch it, because it does not exist.",
+        "look": "Plain cartoon shapes in flat light.",
+        "real_events": False,
+        "shortest": 10,
+        "longest": 20,
+        "dialogue": True,
+        "for_children": False,
+        "examples": [{"title": "Pretend story", "story": "Something pretend happens."}],
+        "scoring": [{"name": "demo", "question": "Is it a good pretend story?", "weight": 2}],
+        "style_guide": "## Light\n\nIt always comes from the left.",
+        "advice": {"idea": "- Pretend.", "script": "- Pretend in few words."},
+        "first_theme": "A pretend theme",
+        "others": [{"name": "Another one", "idea": "Also pretend.", "why_not": "Too similar."}],
+        "steps": [step for step in CONCEPT_STEPS if step != "fact_check"],
+    },
     "market_study": {"topics": ["Demo topic"]},
     "universe": {
         "folder": "",
@@ -168,7 +187,7 @@ def demo_modules() -> Modules:
 
 
 def add_demo_video(store: Store, title: str = "Demo video") -> int:
-    return store.create_project("demo", title, [step.name for step in STEPS], theme=title)
+    return store.create_project("demo", title, CONCEPT_STEPS, theme=title)
 
 
 def _ask_claude(job: Job) -> Any:
@@ -247,7 +266,13 @@ def _analytics(job: Job) -> Any:
     return job.modules.youtube.results(job.results["publish"]["youtube_id"])
 
 
+def _concept(job: Job) -> Any:
+    # The names differ, so that several can be tried.
+    return _ask_claude(job) | {"id": f"pretend_{job.project.id}"}
+
+
 FUNCTIONS: dict[str, StepFunction] = {
+    "concept": _concept,
     "market_study": _ask_claude,
     "universe": _ask_claude,
     "idea": _ask_claude,

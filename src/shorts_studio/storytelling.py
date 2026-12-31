@@ -7,6 +7,7 @@ that tells a better story still passes the same checks.
 from shorts_studio.skills import Skill
 
 SKILL = Skill("story", "screenwriting-storytelling")
+FOR_CONCEPT = ("dramatic-construction", "short-form-storytelling")
 FOR_IDEAS = ("dramatic-construction",)
 FOR_SCRIPT = ("short-form-storytelling", "dramatic-construction")
 FOR_EDITOR = ("script-review", "short-form-storytelling")
@@ -26,6 +27,12 @@ REAL_EVENTS = """\
 INVENTED = """\
 - The story is invented. It shows no real person, and states nothing about the real world as true.
 """
+
+
+def for_concept() -> str:
+    """Before it is decided whether the stories are real, so with the limits of both kinds."""
+    limits = f"If the stories are real:\n{REAL_EVENTS}\nIf they are invented:\n{INVENTED}"
+    return f"WHAT MAKES A SHORT STORY WORK\n{ADVICE}\n{limits}\n{SKILL.pages(FOR_CONCEPT)}"
 
 
 def for_ideas(real_events: bool) -> str:

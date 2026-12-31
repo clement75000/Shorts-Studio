@@ -7,6 +7,7 @@ from typing import Any
 from shorts_studio import (
     art_direction,
     casting,
+    concept_step,
     motion,
     part_work,
     skills,
@@ -23,12 +24,13 @@ from shorts_studio.facts import check_facts
 from shorts_studio.modules import Modules
 from shorts_studio.narration import narrate
 from shorts_studio.pages import WebPages
-from shorts_studio.paths import PRONUNCIATIONS, UNIVERSES
+from shorts_studio.paths import CONCEPTS, PRONUNCIATIONS, UNIVERSES
 from shorts_studio.preview import make_preview
 from shorts_studio.remotion_engine import Remotion
 from shorts_studio.render import render_video
 from shorts_studio.script import write_script
 from shorts_studio.shots import plan_shots
+from shorts_studio.steps import CONCEPT
 from shorts_studio.stories import find_stories, use_theme
 from shorts_studio.storyboard import draw_storyboard
 from shorts_studio.voices import ChosenVoice
@@ -57,12 +59,20 @@ def real_modules(data: Path) -> Modules:
 
 
 def real_functions(
-    concepts: MutableMapping[str, Concept], universes: Path = UNIVERSES
+    concepts: MutableMapping[str, Concept],
+    universes: Path = UNIVERSES,
+    folder: Path = CONCEPTS,
 ) -> dict[str, StepFunction]:
-    """`concepts` is shared with the dashboard, and changes when a concept gets its universe."""
+    """`concepts` is shared with the dashboard. It changes when a concept gets its universe, and
+    when there is a new one, which is saved in `folder`.
+    """
 
     def concept_of(job: Job) -> Concept:
         concept = concepts.get(job.project.concept)
+        proposed = job.results.get(CONCEPT)
+        if concept is None and proposed:  # approved, like the results of all earlier steps
+            place = concept_step.install(proposed, folder)
+            concept = concepts[place.name] = load_concept(place, universes)
         if concept is None:
             raise LookupError(f"The concept {job.project.concept} is missing or has a mistake")
         # The results of earlier steps are approved, so this universe is too.
@@ -72,12 +82,18 @@ def real_functions(
             concept = concepts[concept.id] = load_concept(concept.folder, universes)
         return concept
 
+    def market_study(job: Job) -> Any:
+        if CONCEPT in job.results:
+            concept_of(job)  # the list of concepts shows it from now on
+        return use_theme(job)
+
     def final_approval(job: Job) -> Any:
         concept = concept_of(job)
         return ask_final_approval(job, concept) | {"kept": part_work.keep(job, concept)}
 
     return {
-        "market_study": use_theme,
+        CONCEPT: lambda job: concept_step.propose_concept(job, folder, universes),
+        "market_study": market_study,
         "universe": lambda job: universe_step.propose_universe(job, concept_of(job)),
         "idea": lambda job: find_stories(job, concept_of(job)),
         "fact_check": lambda job: check_facts(job, concept_of(job)),
@@ -96,7 +112,7 @@ def real_functions(
 def check_skills() -> None:
     """Every page that a step needs must be there. Raises SkillError if one is missing."""
     motion.SKILL.pages([*motion.FOR_SHOTS, *motion.FOR_REVIEW, *motion.FOR_ARTIST])
-    pages = (storytelling.FOR_IDEAS, storytelling.FOR_SCRIPT)
+    pages = (storytelling.FOR_CONCEPT, storytelling.FOR_IDEAS, storytelling.FOR_SCRIPT)
     pages += (storytelling.FOR_EDITOR, storytelling.FOR_SHOTS, storytelling.FOR_DETAILS)
     storytelling.SKILL.pages([name for names in pages for name in names])
     art_direction.check_scorecard()

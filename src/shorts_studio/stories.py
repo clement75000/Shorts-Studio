@@ -90,6 +90,8 @@ def schema(concept: Concept) -> dict[str, Any]:
         }
     )
     wanted = TEXTS if concept.real_events else STORY_TEXTS
+    if concept.countdown is None:
+        wanted = wanted | {"end_point": STORY_TEXTS["end_point"]}
     texts = {name: {"type": "string", "description": text} for name, text in wanted.items()}
     marks = {"marks": fields({criterion.name: mark for criterion in concept.scoring})}
     return fields({"ideas": list_of(fields(texts | marks))})

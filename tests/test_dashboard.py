@@ -17,7 +17,7 @@ from shorts_studio.dashboard.run import hide_closed_connections, worker_thread
 from shorts_studio.database import open_database
 from shorts_studio.demo import FUNCTIONS, add_demo_video, demo_modules
 from shorts_studio.paths import CONCEPTS, ROOT
-from shorts_studio.steps import STEPS
+from shorts_studio.steps import CONCEPT_STEPS, STEPS
 from shorts_studio.store import Store
 from shorts_studio.universe import load_universe
 from shorts_studio.worker import Worker
@@ -306,7 +306,7 @@ def test_every_step_is_a_tab_and_the_current_one_opens(store, worker, browser) -
     run_until_needed(worker)
     page = browser.get(f"/videos/{video}").text
     shown = panels(page)
-    assert list(shown) == [*(f"step-{step.name}" for step in STEPS), "skills"]
+    assert list(shown) == [*(f"step-{name}" for name in CONCEPT_STEPS), "skills"]
     assert re.findall(r'role="tab" id="tab-([^"]+)"', page) == list(shown)
     assert first_tab(page) == "step-idea"
     assert [name for name, text in shown.items() if 'id="decision"' in text] == ["step-idea"]

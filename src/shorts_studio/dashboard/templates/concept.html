@@ -1,0 +1,31 @@
+{# A series that Claude proposes, in plain words. The exact instructions are folded. #}
+{% macro show_concept(series, prefix) %}
+<div class="universe">
+  <h3>{{ series.name }}</h3>
+  <p>{{ series.summary }}</p>
+  <p>{{ series.why }}</p>
+  <dl>
+    <dt>The stories</dt><dd>{% if series.real_events %}Real events. Every fact is checked against sources before the script.{% else %}Invented. There is no fact check, so no video may state a fact about the real world.{% endif %}</dd>
+    <dt>Length</dt><dd>{{ series.shortest }} to {{ series.longest }} seconds</dd>
+    <dt>The look</dt><dd>{{ series.look }}</dd>
+    <dt>Who speaks</dt><dd>{{ "A narrator, and characters" if series.dialogue else "Only a narrator" }}</dd>
+    <dt>Audience</dt><dd>{{ "Made for children, and YouTube will be told so" if series.for_children else "Not made especially for children" }}</dd>
+    <dt>First video</dt><dd>{{ series.first_theme }}</dd>
+  </dl>
+  <h4>Stories it could tell</h4>
+  <ul>{% for example in series.examples %}<li><strong>{{ example.title }}</strong>: {{ example.story }}</li>{% endfor %}</ul>
+  <h4>How story ideas are scored</h4>
+  <ul>{% for part in series.scoring %}<li>{{ part.question }}{% if part.weight > 1 %} <span class="when">Counts {{ part.weight }} times</span>{% endif %}</li>{% endfor %}</ul>
+  {% if series.others %}
+  <h4>Directions not chosen</h4>
+  <ul>{% for other in series.others %}<li><strong>{{ other.name }}</strong>: {{ other.idea }} <span class="when">{{ other.why_not }}</span></li>{% endfor %}</ul>
+  {% endif %}
+  <details id="{{ prefix }}-guide"><summary>The style guide</summary><pre class="guide">{{ series.style_guide }}</pre></details>
+  <details id="{{ prefix }}-advice"><summary>What Claude is told in each step</summary><pre class="guide">{% for step, text in series.advice.items() %}{{ step|replace("_", " ")|capitalize }}
+
+{{ text }}
+{% if not loop.last %}
+
+{% endif %}{% endfor %}</pre></details>
+</div>
+{% endmacro %}

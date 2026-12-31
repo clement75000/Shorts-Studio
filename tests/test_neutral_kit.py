@@ -4,11 +4,11 @@ import ast
 import importlib.util
 import itertools
 import math
-import re
 
 import pytest
 
 from shorts_studio.concepts import load_concept
+from shorts_studio.neutral import words_of_one_story
 from shorts_studio.paths import CONCEPTS, KITS
 from shorts_studio.shots import NEUTRAL, RULES
 
@@ -137,30 +137,20 @@ def test_a_long_way_is_shortened_so_that_nobody_runs():
 
 # --- It belongs to every story ---
 
+
 # The Roman parts of the first video once came back in a story about London.
-OF_ONE_STORY = re.compile(
-    r"\b(rom(e|an|ans)|togas?|tunics?|sandals?|palaces?|emperors?|caesar|claudius|laurel|egypt\w*"
-    r"|greek|greece|medieval|castles?|knights?|victorian|london|big ben|paris|bbc|soldiers?"
-    r"|ancient|(1[0-8]|19)[0-9]{2}s?)\b",
-    re.IGNORECASE,
-)
-
-
 def shared_texts():
     for folder in (KITS, CONCEPTS):
         for path in sorted(folder.rglob("*")):
             if path.suffix in (".toml", ".py", ".md") and path.name != "scoring.toml":
-                text = path.read_text(encoding="utf-8")
-                yield path.name, re.sub(r"\b(width = 1080|height = 1920)\b", "", text)
+                yield path.name, path.read_text(encoding="utf-8")
     yield "the rules of the shot list", RULES + NEUTRAL
 
 
 def test_nothing_shared_belongs_to_one_story():
     """What all videos share may not name a time, a country or a story."""
     found = [
-        f"{name}: {match[0]}"
-        for name, text in shared_texts()
-        for match in OF_ONE_STORY.finditer(text)
+        f"{name}: {word}" for name, text in shared_texts() for word in words_of_one_story(text)
     ]
     assert found == []
 

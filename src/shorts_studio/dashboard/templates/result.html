@@ -2,6 +2,7 @@
    saved. Import it "with context": it uses the values of the page. #}
 {% from "ideas.html" import show_ideas %}
 {% from "facts.html" import show_facts %}
+{% from "concept.html" import show_concept %}
 {% from "universe.html" import show_universe %}
 {% from "script.html" import show_script %}
 {% from "voice.html" import show_voice %}
@@ -18,6 +19,7 @@
 {% set prefix = "attempt-%d"|format(attempt.id) %}
 {% if step.name == "storyboard" and storyboards.get(attempt.number) %}{{ show_storyboard(storyboards[attempt.number], address) }}
 {% elif output is none %}
+{% elif step.name == "concept" %}{{ show_concept(output, prefix) }}
 {% elif step.name == "universe" %}{{ show_universe(output) }}
 {% elif step.name == "idea" and output.ideas %}{{ show_ideas(output.ideas, prefix) }}
 {% elif step.name == "fact_check" %}

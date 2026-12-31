@@ -9,7 +9,7 @@ from shorts_studio.concepts import ConceptError, load_concept, load_concepts
 from shorts_studio.database import open_database
 from shorts_studio.demo import FUNCTIONS, demo_modules
 from shorts_studio.paths import CONCEPTS
-from shorts_studio.steps import STEPS
+from shorts_studio.steps import CONCEPT_STEPS
 from shorts_studio.store import Store
 from shorts_studio.worker import Worker
 
@@ -37,7 +37,7 @@ def test_all_the_apps_concepts_are_valid() -> None:
 def test_last_60_seconds() -> None:
     concept = load_concept(CONCEPTS / "last_60_seconds")
     assert concept.name == "Last 60 Seconds"
-    assert concept.steps == tuple(step.name for step in STEPS)
+    assert concept.steps == CONCEPT_STEPS
     assert (concept.shortest, concept.longest) == (15, 35)
     assert (concept.width, concept.height) == (1080, 1920)
     assert {c.name for c in concept.scoring} >= {"countdown", "sources", "gentle"}

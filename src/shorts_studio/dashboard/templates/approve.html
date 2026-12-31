@@ -1,5 +1,6 @@
 {# What the owner must decide now: the result on the left, the decision beside it. #}
 {% from "ideas.html" import show_ideas %}
+{% from "concept.html" import show_concept %}
 {% from "universe.html" import show_universe %}
 {% from "script.html" import show_script %}
 {% from "storyboard.html" import show_storyboard, show_missing %}
@@ -20,7 +21,10 @@
     {% else %}
     <h2>{{ current.label }}: is this right?</h2>
     {% endif %}
-    {% if current.name == "universe" %}
+    {% if current.name == "concept" %}
+    <p>This is the new series. All its videos will follow it, so you decide it once.{% if output.others %} Claude compared three directions and built the best one.{% endif %} After you approve, Claude proposes its universe, then stories for its first video.</p>
+    {{ show_concept(output, "approve") }}
+    {% elif current.name == "universe" %}
     <p>This is the world that all the videos of this concept will share, so you decide it once.{% if output.others %} Claude compared three directions and built the best one.{% endif %}</p>
     {{ show_universe(output) }}
     {% elif current.name == "script" %}
@@ -68,7 +72,7 @@
     {% if current.name != "idea" %}
     <button class="yes" formnovalidate>{{ icon("yes") }}Approve</button>
     {% endif %}
-    <p class="when">{% if current.name == "universe" %}You can ask for another style of the whole series here, such as cartoon or realistic. Your note is only for this universe, and never becomes a lesson.{% else %}{% if current.name != "idea" %}You can approve with a note too. {% endif %}Your notes become <a href="/lessons">lessons</a> for later videos, except a wish about the style of the series.{% endif %}</p>
+    <p class="when">{% if current.name == "concept" %}You can also ask for one of the other directions, or describe another series. After you approve, the app saves the concept in its “concepts” folder, which must then be committed to Git. Your note never becomes a lesson.{% elif current.name == "universe" %}You can ask for another style of the whole series here, such as cartoon or realistic. Your note is only for this universe, and never becomes a lesson.{% else %}{% if current.name != "idea" %}You can approve with a note too. {% endif %}Your notes become <a href="/lessons">lessons</a> for later videos, except a wish about the style of the series.{% endif %}</p>
     {% endif %}
   </form>
 </section>

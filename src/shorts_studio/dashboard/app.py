@@ -4,7 +4,7 @@ import json
 import textwrap
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any
@@ -17,25 +17,28 @@ from starlette.exceptions import HTTPException
 
 from shorts_studio import chat, parts, skill_log
 from shorts_studio.azure_voice import AzureVoice
+from shorts_studio.concept_step import LONGEST_THEME, adoption, check_free
 from shorts_studio.concepts import Concept
 from shorts_studio.dashboard.security import OnlyFromDashboard
 from shorts_studio.database import open_database
 from shorts_studio.lessons import APP, FOR, LONGEST_LESSON, check
+from shorts_studio.paths import CONCEPTS, UNIVERSES
 from shorts_studio.render import describe_progress
-from shorts_studio.steps import PUBLISH, REDONE_BY, STEP_BY_NAME, Approval
-from shorts_studio.store import Attempt, NotAllowed, Project, StepStatus, Store
+from shorts_studio.steps import CONCEPT, PUBLISH, REDONE_BY, STEP_BY_NAME, Approval
+from shorts_studio.store import Attempt, NewConcept, NotAllowed, Project, StepStatus, Store
 from shorts_studio.storyboard import pictures_of, plan_of
 from shorts_studio.universe import BIBLE, describe
 from shorts_studio.universe_step import STEP as UNIVERSE
 
 HERE = Path(__file__).parent
-LONGEST_THEME = 200
+NEW_CONCEPT = "+"  # in the list of concepts; no concept can have this name
 LONGEST_WISH = 500  # characters, for one shot
 LONGEST_TITLE = 60  # until a story is chosen; the page shows the whole theme below it
 PICTURES_OF_A_UNIVERSE = 6
 LONGEST_RESULT = 5000  # characters shown on the page
 
 LABELS = {
+    "concept": "Concept",
     "market_study": "Market study",
     "universe": "Universe",
     "idea": "Idea",
@@ -350,6 +353,20 @@ def _chosen_title(attempt: Attempt | None, choice: int | None) -> str:
     return ideas[choice]["title"]
 
 
+def _short_title(theme: str) -> str:
+    title = textwrap.shorten(theme, LONGEST_TITLE, placeholder="…")
+    # One very long word leaves nothing else.
+    return title if title != "…" else f"{theme[: LONGEST_TITLE - 1]}…"
+
+
+def _new_concept(shown: Attempt | None, attempt: int, *places: Path) -> NewConcept:
+    if shown is None or shown.id != attempt or not shown.output:
+        raise NotAllowed("This is not the latest version. Reload the page and look again")
+    check_free(shown.output["id"], *places)
+    new = adoption(shown.output)
+    return replace(new, title=_short_title(new.theme))
+
+
 def _pretty(value: Any) -> str:
     text = json.dumps(value, indent=2, ensure_ascii=False)
     if len(text) > LONGEST_RESULT:
@@ -375,7 +392,10 @@ def create_app(
     demo: bool = False,
     problems: Sequence[str] = (),
     built: Collection[str] = tuple(LABELS),
+    existing: Path = CONCEPTS,
+    universes_folder: Path = UNIVERSES,
 ) -> OnlyFromDashboard:
+    """A new concept may not replace one in `existing`, or a universe in `universes_folder`."""
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     pages = Jinja2Templates(directory=HERE / "templates")
@@ -390,6 +410,9 @@ def create_app(
         "worker_is_on": worker_is_on,
         "concepts": concepts,
         "problems": problems,
+        # A copy: the worker can add a concept while a page is drawn.
+        "every_concept": lambda: [*concepts.values()],
+        "new_concept": NEW_CONCEPT,
         "longest_theme": LONGEST_THEME,
         "longest_wish": LONGEST_WISH,
         "redone_by": REDONE_BY,
@@ -611,12 +634,17 @@ def create_app(
         note: Annotated[str, Form()] = "",
     ) -> Response:
         with open_store() as store:
-            title = None
+            title = adopts = None
+            if step == CONCEPT:
+                shown = store.attempt_to_approve(video, step)
+                adopts = _new_concept(shown, attempt, existing, universes_folder)
             if step == "idea":
                 title = _chosen_title(store.attempt_to_approve(video, step), choice)
             if step == "final_approval":
                 _keep_parts(store, video, attempt)
-            store.approve(video, step, attempt, note.strip(), choice=choice, new_title=title)
+            store.approve(
+                video, step, attempt, note.strip(), choice=choice, new_title=title, adopts=adopts
+            )
         return to_video(video)
 
     @app.post("/videos/{video}/{step}/refuse")
@@ -658,13 +686,13 @@ def create_app(
     @app.post("/videos")
     def add_video(concept: Annotated[str, Form()], theme: Annotated[str, Form()] = "") -> Response:
         theme = " ".join(theme.split())
+        if concept == NEW_CONCEPT:
+            return propose_concept(theme)
         if concept not in concepts:
             raise NotAllowed("This concept does not exist")
         if not theme or len(theme) > LONGEST_THEME:
             raise NotAllowed(f"Type a theme of 1 to {LONGEST_THEME} characters")
-        title = textwrap.shorten(theme, LONGEST_TITLE, placeholder="…")
-        if title == "…":  # one very long word
-            title = f"{theme[: LONGEST_TITLE - 1]}…"
+        title = _short_title(theme)
         steps = concepts[concept].steps
         with open_store() as store:
             if concepts[concept].universe is not None:
@@ -675,6 +703,17 @@ def create_app(
                     " this concept share it"
                 )
             video = store.create_project(concept, title, steps, theme=theme)
+        return to_video(video)
+
+    def propose_concept(wish: str) -> Response:
+        """A video that starts by creating its own concept. Without a wish, Claude chooses."""
+        if len(wish) > LONGEST_THEME:
+            raise NotAllowed(f"Describe the new series in at most {LONGEST_THEME} characters")
+        title = f"New concept: {_short_title(wish)}" if wish else "New concept"
+        with open_store() as store:
+            if first := store.undecided("", CONCEPT):
+                raise NotAllowed(f"Decide about the concept in “{first.title}” first")
+            video = store.create_project("", title, [CONCEPT], theme=wish)
         return to_video(video)
 
     @app.get("/universes")
@@ -690,7 +729,7 @@ def create_app(
             learned, waiting = store.lessons(), len(store.notes_to_learn())
         # A concept that is missing or has a mistake still shows its lessons.
         names = {lesson.concept: lesson.concept for lesson in learned}
-        names |= {concept.id: concept.name for concept in concepts.values()}
+        names |= {concept.id: concept.name for concept in [*concepts.values()]}
         return page(
             request,
             "lessons.html",

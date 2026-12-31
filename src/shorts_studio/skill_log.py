@@ -58,6 +58,7 @@ class Task:
 
 
 TASKS = {
+    "concept": Task("concept", "Creates a new series", (STORY,), universe=False),
     "world": Task("universe", "Creates the world of the series", (UNIVERSE,), universe=False),
     "ideas": Task("idea", "Finds the drama in each story", (STORY,)),
     "script": Task("script", "Writes the script", (STORY,)),
@@ -116,7 +117,7 @@ class Delivery:
 
 
 @contextmanager
-def at_work(job: Job, name: str, concept: Concept) -> Iterator[Delivery]:
+def at_work(job: Job, name: str, concept: Concept | None) -> Iterator[Delivery]:
     """Shows a task on the page while the block runs, then what it delivered."""
     entries = read(job.folder)
     entry: dict[str, Any] = {
