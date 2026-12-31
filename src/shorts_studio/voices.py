@@ -9,6 +9,8 @@ import json
 import logging
 import os
 import shutil
+import time
+from collections.abc import Sequence
 from contextlib import closing
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -17,8 +19,9 @@ import edge_tts
 
 from shorts_studio.azure_voice import OMNI, STANDARD, AzureVoice
 from shorts_studio.database import open_database
-from shorts_studio.modules import Speech, Voice, VoiceError, Word
+from shorts_studio.modules import Actor, Part, Speech, Voice, VoiceActors, VoiceError, Word
 from shorts_studio.store import Store
+from shorts_studio.ttsforfree import JobFailed, LostAnswer, TTSForFree
 
 log = logging.getLogger(__name__)
 
@@ -118,9 +121,100 @@ def _after_audio(speech: Speech) -> tuple:
     return speech.words, speech.seconds, speech.service, speech.voice, speech.is_draft
 
 
+class SavedActors:
+    """Keeps each line, so that only new ones are asked and paid.
+
+    The number of a request is written down at once. If the app stops, the next try collects the
+    audio of that request instead of paying for another one.
+    """
+
+    def __init__(self, service: TTSForFree, data: Path):
+        self._service = service
+        self._folder = data / "voice"
+        self._database = data / "studio.db"
+        self.service, self.is_draft = service.service, service.is_draft
+
+    def actors(self, language: str) -> list[Actor]:
+        return self._service.actors(language)
+
+    def credits(self) -> float | None:
+        try:
+            return self._service.credits()
+        except VoiceError as error:
+            log.warning("The credits left are not known: %s", error)
+            return None
+
+    def speak_all(self, parts: Sequence[Part], language: str, folder: Path) -> list[Path]:
+        self._folder.mkdir(parents=True, exist_ok=True)
+        saved = {part: self._folder / f"{self._name(part)}.audio" for part in parts}
+        if missing := [part for part, path in saved.items() if not path.is_file()]:
+            for part, sound in zip(missing, self._ask(missing, language), strict=True):
+                new = saved[part].with_suffix(".new")
+                new.write_bytes(sound)
+                os.replace(new, saved[part])
+        copies = []
+        for number, part in enumerate(parts, 1):
+            copies.append(folder / f"part-{number:02}.audio")
+            shutil.copyfile(saved[part], copies[-1])
+        return copies
+
+    def _name(self, *parts: Part) -> str:
+        what = json.dumps([self.service, *([part.actor, part.text] for part in parts)])
+        return hashlib.sha256(what.encode()).hexdigest()
+
+    def _ask(self, parts: Sequence[Part], language: str) -> list[bytes]:
+        note = self._folder / f"{self._name(*parts)}.job"
+        job = self._earlier_job(note, parts)
+        if job is None:
+            left, cost = self._service.credits(), self._service.cost(parts)
+            if left is not None and cost > left:
+                raise VoiceError(
+                    f"These lines need about {cost:,.0f} credits of TTSForFree, and {left:,.0f} are"
+                    " left on your account, so nothing was sent"
+                )
+            with closing(open_database(self._database)) as connection:
+                store = Store(connection)  # counted before asking, as the answer may get lost
+                for part in parts:
+                    store.add_voice_use(self.service, part.actor, len(part.text))
+            _write_job(note, None)
+            try:
+                job = self._service.start(parts, language)
+            except LostAnswer:
+                raise  # the note stays: the next try looks for this request
+            except VoiceError:
+                note.unlink()
+                raise
+            _write_job(note, job)
+        try:
+            sounds = self._service.collect(job, len(parts))
+        except JobFailed:
+            note.unlink()
+            raise
+        note.unlink()
+        return sounds
+
+    def _earlier_job(self, note: Path, parts: Sequence[Part]) -> int | None:
+        try:
+            saved = json.loads(note.read_text(encoding="utf-8"))
+            if time.time() - saved["at"] > OLDEST_JOB:
+                return None
+            return saved["job"] or self._service.find(parts)
+        except OSError, ValueError, TypeError, KeyError:
+            return None  # never asked
+
+
+OLDEST_JOB = 24 * 3600  # seconds; the service deletes its files after some time
+
+
+def _write_job(note: Path, job: int | None) -> None:
+    new = note.with_suffix(".job-new")
+    new.write_text(json.dumps({"job": job, "at": time.time()}), encoding="utf-8")
+    os.replace(new, note)
+
+
 # --- Which voice is in use --------------------------------------------------------------------
 
-CHOICES = ("draft", "azure", "azure-omni")
+CHOICES = ("draft", "azure", "azure-omni", "ttsforfree")
 
 
 @dataclass(frozen=True)
@@ -153,6 +247,12 @@ class ChosenVoice:
 
     def __init__(self, data: Path):
         self._data = data
+
+    def company(self) -> VoiceActors | None:
+        """A service that can play several people, if the owner chose one."""
+        if load_settings(self._data).use != TTSForFree.service:
+            return None
+        return SavedActors(TTSForFree(), self._data)
 
     def speak(self, text: str, audio: Path, speed: int = 0) -> Speech:
         settings = load_settings(self._data)

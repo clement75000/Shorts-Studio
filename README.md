@@ -75,11 +75,23 @@ On a video's page, click **Claude's chat**. A panel opens at the side and shows 
 
 ## Listen to the voice
 
-After you approve the script, a free draft voice reads it. Open **Voice** in the list of steps to listen. It is only for your ears: published videos use Azure's official voice.
+After you approve the script, a free draft voice reads it. Open **Voice** in the list of steps to listen. It is only for your ears: published videos use an official voice.
 
 If a name sounds wrong, open `pronunciations/en.toml`, write the name as it should sound, and click **Run again** in the Voice step. Captions keep the normal spelling.
 
-## Connect the official voice
+## Give each person a voice
+
+TTSForFree has many voices, so a narrator and characters can each have their own. You need a free account, and no key:
+
+```powershell
+.\.venv\Scripts\shorts-studio.exe voice login             # opens your browser to sign in
+.\.venv\Scripts\shorts-studio.exe voice check ttsforfree  # says one short sentence, shows your credits
+.\.venv\Scripts\shorts-studio.exe voice use ttsforfree    # uses it for the next videos
+```
+
+Claude chooses the voices, and the narrator keeps the same one in every video of a concept. The free account has 2,000 credits and allows about 10 requests a day. A script of 35 seconds takes about 235 credits. `voice logout` signs you out.
+
+## Connect Azure's voice, for a narrator alone
 
 You need an Azure Speech resource on the free F0 tier. In the Azure portal, open it, click **Manage keys** and copy **KEY 1**. Never send this key to anyone, and never put it in a file.
 

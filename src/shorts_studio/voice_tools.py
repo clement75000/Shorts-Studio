@@ -1,4 +1,4 @@
-"""The `shorts-studio voice` commands: the Azure key, a check, the choice and a comparison."""
+"""The `shorts-studio voice` commands: signing in, a check, the choice and a comparison."""
 
 import getpass
 import os
@@ -8,10 +8,10 @@ from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
 
-from shorts_studio import azure_voice
+from shorts_studio import azure_voice, ttsforfree
 from shorts_studio.azure_voice import FREE_CHARACTERS, OMNI, STANDARD, AzureVoice
 from shorts_studio.database import open_database
-from shorts_studio.modules import VoiceError
+from shorts_studio.modules import Part, VoiceError
 from shorts_studio.narration import NarrationError, load_names, prepare, time_words
 from shorts_studio.paths import DATA, PRONUNCIATIONS
 from shorts_studio.store import Store
@@ -33,6 +33,13 @@ def use_voice(action: str, choice: str | None = None, data: Path = DATA) -> int:
             save_key(data)
         elif action == "forget-key":
             print("Key deleted." if azure_voice.forget_key() else "No key was saved.")
+        elif action == "login":
+            ttsforfree.sign_in()
+            print("Signed in. Now run: shorts-studio voice check ttsforfree")
+        elif action == "logout":
+            print("Signed out." if ttsforfree.sign_out() else "You were not signed in.")
+        elif action == "check" and choice == ttsforfree.SERVICE:
+            check_actors(data)
         elif action == "check":
             check(data)
         elif action == "use":
@@ -71,12 +78,29 @@ def check(data: Path) -> None:
     print("Everything works.")
 
 
+def check_actors(data: Path) -> None:
+    """Asks again each time, so it uses one of the few daily requests of a free account."""
+    service = ttsforfree.TTSForFree()
+    actors = service.actors("en")
+    print(f"Signed in. {len(actors)} natural voices in English. Asking one to speak...")
+    job = service.start([Part(CHECK_TEXT, actors[0].name)], "en")
+    with closing(open_database(data / "studio.db")) as connection:
+        Store(connection).add_voice_use(service.service, actors[0].name, len(CHECK_TEXT))
+    sound = service.collect(job, 1)[0]
+    print(f"{actors[0].name} answered: {len(sound):,} bytes of sound.")
+    left = service.credits()
+    print("Credits left: " + (f"{left:,.0f}" if left is not None else "the service did not say"))
+    print("Everything works.")
+
+
 def choose(data: Path, choice: str | None) -> None:
     settings = load_settings(data)
     if choice is None:
         print(f"In use: {settings.use}. Choices: {', '.join(CHOICES)}")
         return
-    if choice != "draft":
+    if choice == ttsforfree.SERVICE:
+        ttsforfree.check_signed_in()
+    elif choice != "draft":
         azure_voice.load_key()  # says what to do if there is none
     save_settings(data, VoiceSettings(choice, settings.region))
     print(f"In use: {choice}. Run the Voice step of a video again to hear it.")

@@ -32,8 +32,9 @@ def render_video(job: Job, concept: Concept) -> Any:
     engine = job.modules.engine
     if job.results.get("voice", {}).get("is_draft"):
         raise RenderError(
-            "This video has a draft voice, which may not be published. Choose the official voice"
-            " with: shorts-studio voice use azure. Then run the Voice step again"
+            "This video has a draft voice, which may not be published. Choose an official"
+            " one with: shorts-studio voice use ttsforfree, or: shorts-studio voice use azure. Then"
+            " run the Voice step again"
         )
     shots = shots_of(job, concept)
     is_ready = getattr(engine, "is_ready", None)

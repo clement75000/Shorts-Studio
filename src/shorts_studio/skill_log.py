@@ -29,6 +29,7 @@ STORY = "screenwriting-storytelling"
 MOTION = "motion-video-design"
 DIRECTOR = "art-director"
 UNIVERSE = "universe-architect"
+VOICES = "ttsforfree"
 # What the 3D artist must open before it writes code. It chooses the other Blender skills itself.
 FOR_THE_ARTIST = (
     "blender-character-rigging",
@@ -61,6 +62,7 @@ TASKS = {
     "ideas": Task("idea", "Finds the drama in each story", (STORY,)),
     "script": Task("script", "Writes the script", (STORY,)),
     "editor": Task("script", "Reviews the story and asks for changes", (STORY,)),
+    "casting": Task("voice", "Chooses a voice for each speaker", (VOICES,)),
     "shots": Task("shot_list", "Plans the pictures, the camera and the cuts", (STORY, MOTION)),
     "plan_review": Task(
         "shot_list",

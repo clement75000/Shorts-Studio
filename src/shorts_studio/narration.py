@@ -10,8 +10,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from shorts_studio import casting, sound
 from shorts_studio.concepts import Concept
-from shorts_studio.modules import Word
+from shorts_studio.modules import Part, VoiceActors, Word
 from shorts_studio.worker import Job
 
 FASTEST = 12  # percent; faster than this sounds rushed
@@ -37,20 +38,20 @@ def narrate(job: Job, concept: Concept, pronunciations: Path) -> Any:
     if not lines:
         raise NarrationError("The script has nothing to say. Run the script step again")
     names = load_names(pronunciations / f"{job.project.language}.toml")
+    # A service with many voices, such as TTSForFree. The others only have a narrator.
+    company = getattr(job.modules.voice, "company", lambda: None)()
+    if company is not None:
+        return perform(job, concept, company, lines, names)
     text, places = prepare(lines, names)
 
     audio, speed = job.folder / "voice.audio", 0
     speech = job.modules.voice.speak(text, audio)
     if speech.seconds > concept.longest:
         # A little too long: speak slightly faster rather than write everything again.
-        speed = round((speech.seconds / concept.longest - 1) * 100) + 2
-        if speed <= FASTEST:
-            speech = job.modules.voice.speak(text, audio, speed)
-        if speed > FASTEST or speech.seconds > concept.longest:
-            raise NarrationError(
-                f"The narration lasts {speech.seconds:.0f} seconds, and the longest video is"
-                f" {concept.longest}. Refuse the script or run it again, and ask for fewer words"
-            )
+        speed = _faster(speech.seconds, concept)
+        speech = job.modules.voice.speak(text, audio, speed)
+        if speech.seconds > concept.longest:
+            raise _too_long(speech.seconds, concept)
     words = time_words(text, places, speech.words)
     return {
         "audio": str(audio),
@@ -63,6 +64,90 @@ def narrate(job: Job, concept: Concept, pronunciations: Path) -> Any:
         "words": words,
         "said": {name: said for name, said in names.items() if said in text},
     }
+
+
+def _faster(seconds: float, concept: Concept) -> int:
+    speed = round((seconds / concept.longest - 1) * 100) + 2
+    if speed > FASTEST:
+        raise _too_long(seconds, concept)
+    return speed
+
+
+def _too_long(seconds: float, concept: Concept) -> NarrationError:
+    return NarrationError(
+        f"The narration lasts {seconds:.0f} seconds, and the longest video is"
+        f" {concept.longest}. Refuse the script or run it again, and ask for fewer words"
+    )
+
+
+# --- With one voice per speaker ---------------------------------------------------------------
+
+
+def perform(
+    job: Job,
+    concept: Concept,
+    company: VoiceActors,
+    lines: Sequence[Mapping[str, Any]],
+    names: Mapping[str, str],
+) -> dict[str, Any]:
+    """Each speaker has their own voice. The app joins the lines, so it knows when each starts."""
+    language = job.project.language
+    cast = casting.choose_voices(job, concept, lines, company.actors(language))
+    voices = {person["id"]: person["voice"] for person in cast}
+    speakers = {line["id"]: line.get("speaker", casting.NARRATOR) for line in lines}
+    texts = [prepare([line], names) for line in lines]
+    parts = [
+        Part(text, voices[speakers[line["id"]]])
+        for (text, _), line in zip(texts, lines, strict=True)
+    ]
+    files = company.speak_all(parts, language, job.folder)
+
+    audio, speed = job.folder / "voice.audio", 0
+    clips = [sound.read_line(file) for file in files]
+    starts, seconds = sound.join(clips, audio)
+    if seconds > concept.longest:
+        speed = _faster(seconds, concept)
+        clips = [sound.read_line(file, speed) for file in files]
+        starts, seconds = sound.join(clips, audio)
+        if seconds > concept.longest:
+            raise _too_long(seconds, concept)
+    words = []
+    for (_, places), clip, start in zip(texts, clips, starts, strict=True):
+        words += share_words(places, clip, start)
+    casting.remember(job, concept, cast)
+    said = " ".join(text for text, _ in texts)
+    return {
+        "audio": str(audio),
+        "service": company.service,
+        "voice": ", ".join(casting.short(voice) for voice in voices.values()),
+        "is_draft": company.is_draft,
+        "speed": speed,
+        "seconds": seconds,
+        "lines": [line | {"speaker": speakers[line["id"]]} for line in time_lines(words)],
+        "words": words,
+        "said": {name: heard for name, heard in names.items() if heard in said},
+        "cast": cast,
+        "credits_left": company.credits(),
+    }
+
+
+def share_words(places: Sequence[Place], clip: sound.Clip, start: float) -> list[dict[str, Any]]:
+    """About when each word of a line is said: a long word takes more of the line's time."""
+    sizes = [sum(letter.isalnum() for letter in place.text) for place in places]
+    sizes = [size + 1 if size else 0 for size in sizes]  # a dash is not spoken
+    total, done, words = sum(sizes) or 1, 0, []
+    for place, size in zip(places, sizes, strict=True):
+        begin, done = clip.moment(done / total), done + size
+        end = clip.moment(done / total)
+        words.append(
+            {
+                "line": place.line,
+                "text": place.text,
+                "start": round(start + begin, 3),
+                "end": round(start + end, 3),
+            }
+        )
+    return words
 
 
 # --- What the voice reads ---------------------------------------------------------------------

@@ -6,6 +6,7 @@ from typing import Any
 
 from shorts_studio import (
     art_direction,
+    casting,
     motion,
     part_work,
     skills,
@@ -98,6 +99,7 @@ def check_skills() -> None:
     storytelling.SKILL.pages([name for names in pages for name in names])
     art_direction.check_scorecard()
     universe_tool.SKILL.pages(universe_step.PAGES)
+    casting.skill_rules()
     for name in (*universe_step.FILES, universe_tool.SCRIPT):
         universe_tool.SKILL.path(name)
 

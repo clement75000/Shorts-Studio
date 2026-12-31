@@ -76,7 +76,7 @@ These are all the steps the app knows. A concept declares which ones it uses (se
 | 3 | Idea | Scored story ideas | Pick the idea |
 | 4 | Fact check | Claims with their sources | |
 | 5 | Script | Narration and on-screen text, line by line | Approve the script, with its facts and sources |
-| 6 | Voice | Audio and the time of each word | |
+| 6 | Voice | Who has which voice, the audio, and the time of each word | |
 | 7 | Shot list | Shots, camera, objects, and lengths taken from the voice | |
 | 8 | Storyboard | One quick picture per shot, with simple versions of the places, clothes and things | Approve the pictures, or ask Claude for changes |
 | 9 | Preview | Low-resolution video with voice and captions | Approve the preview |
@@ -347,10 +347,11 @@ Starting scoring criteria for Last 60 Seconds: clear countdown, strong first two
 | Claude | Prompt and expected format in, checked data out | `claude -p` | Saved answers |
 | Web pages | Address in, text out | Python's own web client | Saved pages |
 | Voice | Text in, audio and word timings out | edge-tts for drafts, Azure AI Speech for published videos | Silent audio with made-up timings |
+| Voices of several people | Lines in, one audio file per line out | TTSForFree, also for published videos | Quiet tones |
 | 3D engine | Shot in, frames out | Blender | Plain colored frames |
 | YouTube | Upload, find, schedule, read results | YouTube APIs | In-memory record |
 
-Automated tests use only the fakes. They never call Claude, edge-tts, Azure or YouTube.
+Automated tests use only the fakes. They never call Claude, edge-tts, Azure, TTSForFree or YouTube.
 
 ### Claude
 
@@ -393,7 +394,7 @@ Several settings take priority over the plan login, so removing `ANTHROPIC_API_K
 
 ### Voice
 
-Two versions sit behind the same module, and `shorts-studio voice use` selects one: `draft` (the default), `azure` or `azure-omni`. The choice applies to the next narrations. The first two default to `en-US-AvaMultilingualNeural`.
+Three services sit behind the same module, and `shorts-studio voice use` selects one: `draft` (the default), `azure`, `azure-omni` or `ttsforfree`. The choice applies to the next narrations. The first two default to `en-US-AvaMultilingualNeural`.
 
 | | Draft: edge-tts | Published: Azure AI Speech |
 |---|---|---|
@@ -406,7 +407,7 @@ Two versions sit behind the same module, and `shorts-studio voice use` selects o
 **Rules enforced by the code**
 
 - Each audio file records the service and voice that made it.
-- A draft voice is allowed up to the preview. **The full render needs the Azure voice**, because the two services may time the same words differently, which would change the shot lengths. Switching service marks the shot list and preview as out of date.
+- A draft voice is allowed up to the preview. **The full render needs an official voice**, from Azure or TTSForFree, because the two services may time the same words differently, which would change the shot lengths. Switching service marks the shot list and preview as out of date.
 - Publishing is refused if the audio came from the draft service.
 - The app never changes the Azure tier. Moving to a paid tier needs the owner's approval, and the owner does it in Azure.
 
@@ -449,6 +450,19 @@ The names go inside each request. Azure's separate lexicon file is avoided becau
 
 Omni answered on the F0 tier, although Azure's price page lists only "Neural" for it, so this could change. It can also say the same text slightly differently each time.
 
+**TTSForFree: one voice per person**
+
+The owner chose on 31 December 2026 that all voices, narrator included, come from TTSForFree, so that characters can speak. Azure stays available for videos with only a narrator.
+
+- **Sign-in**: `shorts-studio voice login` opens the browser. There is no key. The service lets anyone browse voices, and speaks only for a signed-in account. The app keeps the sign-in in Windows Credential Manager and renews it.
+- The app calls the address that the service offers to assistants (`https://api.ttsforfree.com/mcp`), without Claude. The same sign-in could publish videos, so `ttsforfree.py` has a short list of tools that it may use, and a test checks it.
+- **Who plays whom**: `casting.py` asks Claude, with the rules of the `ttsforfree` skill, the lessons and the owner's note. The code checks that each speaker has their own voice. The narrator keeps the same voice in a whole concept, and so do the characters of its universe. The first narrator is Ava, the voice chosen on 29 December.
+- **Cost**: only the natural voices, at 0.5 credit per character. The app reads the credits left before asking, and never buys any. The free account allows about 10 requests a day, so one request holds all the new lines of a video.
+- **Never paid twice**: each line is kept, and the number of a request is written down at once, so a retry collects it.
+- **Times**: the service gives none. `sound.py` cuts the silence around each line, gives all speakers the same loudness and joins the lines with a pause of 0.35 seconds, so the time of each line is exact. The words share the time of their line by their length, so the word that lights up in the captions is estimated.
+- **Too long**: the app speeds the lines up by at most 12% itself, at no cost.
+- Its terms allow monetized videos on every plan, but its API page asks to contact them for commercial use. The owner asks them before the first publication.
+
 ### YouTube
 
 - The channel will be new and dedicated to history. It does not exist yet; the owner creates it before phase 3.
@@ -488,7 +502,7 @@ Pompeii needs care on two points: the date of the eruption is debated, and "the 
 
 ## 8. Security and safety
 
-- Secrets, including the Azure key and YouTube tokens, stay outside the repository, in Windows Credential Manager. Tests need no secret.
+- Secrets, including the Azure key, the TTSForFree sign-in and YouTube tokens, stay outside the repository, in Windows Credential Manager. Tests need no secret.
 - YouTube access asks for the smallest permissions that work.
 - Publishing, spending money and deleting data each need a click from the owner. The code checks for the saved approval.
 - Music, fonts and 3D models are used only with a known license, recorded next to the file.
@@ -629,6 +643,7 @@ Retention is matched with the shot list to show which shot loses viewers. **Not 
 | Scenes do not fit in 6 GB of VRAM, or render too slowly | The one-shot test passed with room to spare. Real scenes will differ, so keep the scene budget, check each low-resolution preview, and rent a GPU only with approval |
 | edge-tts stops working | It is only for drafts. Azure can make them too, within the free allowance |
 | Azure's free tier changes, or does not include the chosen voice | Keep the standard voice, stop at the limit, and ask the owner |
+| TTSForFree closes, changes its answers or its prices | Azure can still tell stories with only a narrator. The voice module is replaceable |
 | Videos look mass-produced | Compare each new story with earlier ones before the script |
 | A wrong fact is published | Checks in section 7, and the owner sees every line and its sources before approving |
 
@@ -638,7 +653,7 @@ Retention is matched with the shot list to show which shot loses viewers. **Not 
 |---|---|
 | Computer | Windows 11, GTX 1660 Ti with 6 GB. Details in section 2 |
 | Language | English first, with text separate from the scenes |
-| Voice | edge-tts for drafts, Azure free tier for published videos |
+| Voice | edge-tts for drafts. TTSForFree for the narrator and characters of published videos, or Azure's free tier for a narrator alone |
 | YouTube channel | New, dedicated to history, not created yet |
 
 Still to do, by the owner:
@@ -647,6 +662,7 @@ Still to do, by the owner:
 |---|---|
 | Check the usage credits setting on the Claude account | Claude module, phase 1 |
 | Create the YouTube channel | Phase 3 |
+| Ask TTSForFree to confirm that their voices may be used in monetized videos | Phase 3 |
 
 ## Sources
 

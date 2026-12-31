@@ -21,6 +21,7 @@ APP = "app"
 FOR = {
     "idea": "Finding and scoring story ideas",
     "script": "Writing the script: the words that are spoken and the texts on the screen",
+    "voice": "Choosing which voice plays the narrator or a character",
     "shot_list": "Planning the shots: places, people, actions and camera",
     "preview": "Improving the 3D scenes: light, colors, materials, dust, background, framing,"
     " movement",
