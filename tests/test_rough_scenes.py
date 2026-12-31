@@ -219,7 +219,7 @@ def test_the_page_never_mixes_the_words_and_pictures_of_two_plans(new) -> None:
 
 def test_the_3d_work_goes_on_from_the_approved_pictures(new, monkeypatch) -> None:
     monkeypatch.setattr("shorts_studio.preview.make_video", lambda *_: None)
-    monkeypatch.setattr("shorts_studio.preview.write_video_texts", lambda *_: None)
+    monkeypatch.setattr("shorts_studio.preview.over_video", lambda *_: None)
     monkeypatch.setattr("shorts_studio.art_direction.can_look", lambda _: False)
     new.functions["preview"] = lambda job: make_preview(job, CONCEPT)
     new.run()

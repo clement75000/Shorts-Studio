@@ -233,6 +233,10 @@ def _storyboard(job: Job) -> Any:
     return {"pictures": 1, "minutes": 0, "plan": job.results["shot_list"], "changes": []}
 
 
+def _texts(job: Job) -> Any:
+    return {"design": None, "summary": "", "review": None, "problem": None, "pictures": {}}
+
+
 def _render(percent: int) -> StepFunction:
     def render(job: Job) -> Any:
         frames = []
@@ -281,6 +285,7 @@ FUNCTIONS: dict[str, StepFunction] = {
     "voice": _voice,
     "shot_list": _shot_list,
     "storyboard": _storyboard,
+    "texts": _texts,
     "preview": _render(percent=25),
     "render": _render(percent=100),
     "edit": _edit,

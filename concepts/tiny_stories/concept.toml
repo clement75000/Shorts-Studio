@@ -16,6 +16,7 @@ steps = [
   "voice",
   "shot_list",
   "storyboard",
+  "texts", # Claude designs the captions and the other words on the screen
   "preview",
   "render",
   "edit",

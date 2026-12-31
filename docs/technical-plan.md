@@ -81,13 +81,14 @@ These are all the steps the app knows. A concept declares which ones it uses (se
 | 6 | Voice | Who has which voice, the audio, and the time of each word | |
 | 7 | Shot list | Shots, camera, objects, and lengths taken from the voice | |
 | 8 | Storyboard | One quick picture per shot, with simple versions of the places, clothes and things | Approve the pictures, or ask Claude for changes |
-| 9 | Preview | Low-resolution video with voice and captions | Approve the preview |
-| 10 | Full render | Image frames per shot, at full size | |
-| 11 | Edit | Final video with voice and captions | |
-| 12 | Publishing details | Title, description, altered-content answer, audience setting | |
-| 13 | Final approval | Decision and notes | Approve the video and its publishing details together |
-| 14 | Publish | YouTube ID and schedule | Confirm the upload |
-| 15 | Analytics | Daily results and retention | |
+| 9 | Texts on screen | Claude's design of the captions, countdown, source note and extra words | |
+| 10 | Preview | Low-resolution video with voice and captions | Approve the preview |
+| 11 | Full render | Image frames per shot, at full size | |
+| 12 | Edit | Final video with voice and captions | |
+| 13 | Publishing details | Title, description, altered-content answer, audience setting | |
+| 14 | Final approval | Decision and notes | Approve the video and its publishing details together |
+| 15 | Publish | YouTube ID and schedule | Confirm the upload |
+| 16 | Analytics | Daily results and retention | |
 
 Until phase 5, step 1 is replaced by a theme the owner types in, such as "ancient Rome".
 
@@ -256,11 +257,17 @@ What the owner types to start a video, such as "15 seconds, 3 shots", also reach
 - the 3D work always gets its pages about animation and timing, and can open the whole skill;
 - the art director gets its pages about the camera and about animation, for the motion score.
 
-The captions do not use it yet.
+The design of the texts gets its pages about animation and timing too.
 
-**Animated texts** (owner's decision, 31 December 2026): Claude will design the captions, the countdown, the source note, the on-screen words and small graphics for each video, with Remotion and its skills. Three pull requests: the tool, the step, then the graphics. **Only the tool is built**: no step uses it yet, and the captions still come from FFmpeg.
+**Animated texts** (owner's decision, 31 December 2026): Claude designs the captions, the countdown, the source note and the on-screen words of each video, with Remotion and its skills. Small graphics (map, date, timeline) come next and are not built yet.
 
-- A design is one file of code. Claude writes it and runs nothing; the app runs it. The project in `remotion/` holds the app's own design, `Standard.tsx`, which will be used when a design by Claude fails.
+- A design is one file of code. Claude writes it and runs nothing; the app runs it. The project in `remotion/` holds the app's own design, `Standard.tsx`, which is used when a design by Claude fails.
+- **The `texts` step** comes after the storyboard is approved. Claude sees the pictures, the texts with their times, the look of the series, the kit, and pages of the skills. It has three tries to pass the automatic checks. Then the art director judges the texts over the storyboard, in a separate conversation, and asks for at most two rounds of corrections. The best version is used. It is not a new stop for the owner: they see it in the preview.
+- If no design passes, the video gets the app's own one, and the page says why. If Remotion itself fails, the step stops.
+- **A note on the texts never restarts the 3D work.** When the owner refuses a preview, "Only the texts" sends the note to this step alone, and the next preview uses the same 3D scenes. The preview saves which shot list and storyboard its scenes were made from (`made_from`), to know that they still fit.
+- **The series keeps its look**: approving a video saves its design in `data/designs/<concept>`, and the next video starts from it.
+- A concept uses this step by naming it, and needs a voice. Videos made before it keep the captions of FFmpeg.
+- **Not tested yet**: a design written by the real Claude, so neither how good it looks nor how much of the plan it uses. A question holds about 70,000 characters, and a video needs two if all goes well.
 - **Before the code runs**, `guard.mjs` reads it. It accepts a short list of imports, names and drawing elements, and refuses files, addresses, words written in the code, and anything that gives another picture each time.
 - **While it runs**, the security policy of the page blocks every other address, the dashboard included, and turning text into code. Tested on 31 December 2026 without the first protection: internet, local addresses, pictures, sockets and `eval` were all blocked. This is still not a perfect wall: the browser runs with the owner's account.
 - `Checker.tsx` measures every picture: each text is the right one at the right time, readable, large enough, inside the safe area, and never on another text.
@@ -278,7 +285,7 @@ The captions do not use it yet.
 - A corrected shot list becomes a new attempt of its own step, marked `corrected_during`, so that everything after it uses it (`Corrected` in `worker.py`).
 - The page shows each change: the picture before, who asked for it and why. The owner approves, or says in words what to change, for one shot or the whole video. Claude does it, and the art director looks again. There are no menus to edit a shot (owner's decision, 30 December 2026).
 - Pictures are kept in `data/storyboards`, so only the shots that look different are made again. Drawing takes about 26 seconds per shot, measured on 30 December 2026 on four shots: 103 seconds in all, and 225 without `--quick`. That option of `stage.py` works out only the poses that one picture needs, and gives practically the same picture.
-- A refusal goes back to the shot list. When the owner refuses a preview, they choose who gets the note: the shot list, or only the 3D work. `REDONE_BY` in `steps.py` holds these choices.
+- A refusal goes back to the shot list. When the owner refuses a preview, they choose who gets the note: the shot list, only the 3D work, or only the texts. `REDONE_BY` in `steps.py` holds these choices.
 - Videos made before this step do not have it.
 - Next: a look test of one finished shot before all the others, which the art director approves by itself and which waits for the owner only if it is not satisfied, a sheet for the project's direction, and a page for the skills.
 
@@ -291,7 +298,7 @@ The pipeline reads this folder and knows nothing about its stories. Each concept
 ```toml
 # Last 60 Seconds
 steps = ["market_study", "universe", "idea", "fact_check", "script", "voice", "shot_list", "storyboard",
-         "preview", "render", "edit", "details", "final_approval", "publish", "analytics"]
+         "texts", "preview", "render", "edit", "details", "final_approval", "publish", "analytics"]
 ```
 
 When a concept loads, the app checks its settings and names the file and the mistake. A video keeps the steps it was created with, even if the concept changes later. The rules for steps:

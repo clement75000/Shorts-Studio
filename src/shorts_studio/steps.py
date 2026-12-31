@@ -33,6 +33,7 @@ STEPS = (
     Step("voice"),
     Step("shot_list"),
     Step("storyboard", Approval.AFTER, goes_on=True),
+    Step("texts", goes_on=True),
     Step("preview", Approval.AFTER, goes_on=True),
     Step("render", goes_on=True),
     Step("edit", goes_on=True),
@@ -49,7 +50,7 @@ STEP_BY_NAME = {step.name: step for step in STEPS}
 # step that is not here is done again itself.
 REDONE_BY = {
     "storyboard": ("shot_list",),
-    "preview": ("shot_list", "preview"),
+    "preview": ("shot_list", "preview", "texts"),
     "final_approval": ("details",),
 }
 

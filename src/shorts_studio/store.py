@@ -174,7 +174,10 @@ class Store:
                 ") AND step = ? ORDER BY id DESC LIMIT 1",
                 (project_id, source, source),
             ).fetchone()
-            is_mine = row and (source == step or row["redo"] in (None, step))
+            # A new plan changes the 3D work too, so the preview also hears that note. A note for
+            # the texts is only for them: it must not start the 3D work again.
+            goes_to = row["redo"] if row else None
+            is_mine = row and (goes_to in (None, step) or (source == step and goes_to != "texts"))
             if is_mine and not row["approved"]:
                 found.append((row["id"], row["note"]))
         return max(found)[1] if found else None
@@ -437,8 +440,13 @@ class Store:
             (concept, step, text, approval_id, _now(), by_director),
         )
 
-    def _learn_from_director(self, project_id: int, step: str, attempt_id: int) -> None:
-        """The owner approved the pictures, so what the art director learned is worth keeping."""
+    def _learn_from_director(
+        self, project_id: int, step: str, attempt_id: int, approved: int
+    ) -> None:
+        """The owner approved the pictures, so what the art director learned is worth keeping.
+
+        `approved` is the attempt that the owner saw.
+        """
         output = next(a.output for a in self.attempts(project_id, step) if a.id == attempt_id)
         found = output.get("lessons", []) if isinstance(output, dict) else []
         if not found:
@@ -446,7 +454,7 @@ class Store:
         concept = self.project(project_id).concept
         known = {lesson.text for lesson in self.lessons(concept, step)}
         approval = self._db.execute(
-            "SELECT max(id) FROM approvals WHERE attempt_id = ?", (attempt_id,)
+            "SELECT max(id) FROM approvals WHERE attempt_id = ?", (approved,)
         ).fetchone()[0]
         for text in dict.fromkeys(found):
             if text not in known:
@@ -476,7 +484,9 @@ class Store:
         with transaction(self._db):
             self._decide(project_id, step, attempt_id, True, note, choice)
             if step == "preview":
-                self._learn_from_director(project_id, step, attempt_id)
+                self._learn_from_director(project_id, step, attempt_id, attempt_id)
+                if texts := self.attempts(project_id, "texts"):  # the preview shows them
+                    self._learn_from_director(project_id, "texts", texts[-1].id, attempt_id)
             if new_title:
                 self._db.execute(
                     "UPDATE projects SET title = ? WHERE id = ?", (new_title, project_id)

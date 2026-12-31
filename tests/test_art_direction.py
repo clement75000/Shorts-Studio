@@ -12,7 +12,7 @@ from shorts_studio.art_direction import (
     LOOKS,
     PASS_MARK,
     SCORES,
-    _read,
+    read,
 )
 from shorts_studio.concepts import Concept, ConceptError, load_concept
 from shorts_studio.dashboard.app import create_app
@@ -204,7 +204,7 @@ def test_the_owner_sees_the_scores_and_the_lessons(studio: Studio, tmp_path: Pat
 def test_an_answer_about_an_unknown_shot_is_refused() -> None:
     said = answer(light=2)
     with pytest.raises(ValueError, match="does not exist"):
-        _read(said, ["shot-02"])
+        read(said, ["shot-02"])
 
 
 def test_a_concept_without_a_style_guide_still_works(studio: Studio) -> None:

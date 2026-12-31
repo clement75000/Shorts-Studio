@@ -57,7 +57,7 @@
     <p>Nothing is uploaded until you confirm. After publishing, the video can no longer be changed.</p>
     <button class="yes">{{ icon("publish") }}Upload to YouTube</button>
     {% else %}
-    {% set again = redone_by.get(current.name, ()) %}
+    {% set again = redone_by.get(current.name, ())|select("in", video.steps|map(attribute="name")|list)|list %}
     <label for="note">{% if current.name == "idea" %}None of these? Say what you want instead{% elif board %}What should change in the whole video?{% else %}What should change?{% endif %}</label>
     <textarea id="note" name="note" rows="4" maxlength="2000"{% if not board %} required{% endif %}></textarea>
     {% if again|length > 1 %}
