@@ -1,4 +1,4 @@
-"""Opens web pages and gives their text.
+"""Opens web pages and gives their text, or their main picture.
 
 The addresses come from Claude, which read them on the web, so they are not trusted: only public
 websites are opened, never this computer or the home network.
@@ -18,6 +18,10 @@ import truststore
 
 SECONDS = 20
 LARGEST_PAGE = 5_000_000  # bytes
+LARGEST_PICTURE = 15_000_000
+# How each kind of file starts. SVG is left out: it is code, not a picture.
+PICTURES = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"RIFF")
+PAGE_KINDS = ("text/html", "application/xhtml+xml", "text/plain")
 MOST_REDIRECTS = 5
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; ShortsStudio/0.1; personal fact checking)",
@@ -41,6 +45,28 @@ class WebPages:
         self._is_allowed = is_allowed
 
     def read(self, url: str) -> str:
+        return self._get(url, _text)[0]
+
+    def picture(self, url: str) -> bytes:
+        """The picture at an address, or the main one of a web page: the one that it is shared with.
+
+        It comes from the web, so only a file that starts like a JPEG, PNG or WebP is accepted.
+        """
+        found, url = self._get(url, _picture_or_page)
+        if isinstance(found, str):
+            shared = _Shared()
+            shared.feed(found)
+            if not shared.address:
+                raise PageError("the page names no main picture")
+            found, _ = self._get(urljoin(url, shared.address), _picture_or_page)
+        if not isinstance(found, bytes) or not found.startswith(PICTURES):
+            raise PageError("this is not a JPEG, PNG or WebP picture")
+        return found
+
+    def _get[Found](
+        self, url: str, read: Callable[[http.client.HTTPResponse, float], Found]
+    ) -> tuple[Found, str]:
+        """What `read` finds in the answer, and the address after all redirects."""
         deadline = time.monotonic() + 3 * SECONDS
         for _ in range(MOST_REDIRECTS + 1):
             try:
@@ -51,7 +77,7 @@ class WebPages:
                         continue
                     if answer.status != 200:
                         raise PageError(f"the website answered with error {answer.status}")
-                    return _text(answer, deadline)
+                    return read(answer, deadline), url
                 finally:
                     connection.close()
             except (OSError, http.client.HTTPException, ValueError) as error:
@@ -102,29 +128,63 @@ def _ascii(text: str) -> str:
     return "".join(c if "!" <= c <= "~" else "".join(f"%{b:02X}" for b in c.encode()) for c in text)
 
 
-def _text(answer: http.client.HTTPResponse, deadline: float) -> str:
-    kind = answer.headers.get_content_type()
-    if kind not in ("text/html", "application/xhtml+xml", "text/plain"):
-        raise PageError(f"this is not a web page but a file ({kind})")
+def _body(answer: http.client.HTTPResponse, deadline: float, largest: int) -> bytes:
     body = b""
     while piece := answer.read1(65_536):
         body += piece
-        if len(body) > LARGEST_PAGE:
+        if len(body) > largest:
             raise PageError("the page is too large")
         if time.monotonic() > deadline:
             raise PageError("the page took too long to load")
+    return body
+
+
+def _text(answer: http.client.HTTPResponse, deadline: float) -> str:
+    kind = answer.headers.get_content_type()
+    if kind not in PAGE_KINDS:
+        raise PageError(f"this is not a web page but a file ({kind})")
+    text = _decoded(answer, _body(answer, deadline, LARGEST_PAGE))
+    text = text if kind == "text/plain" else html_to_text(text)
+    if len(text.split()) < 30:
+        raise PageError("the page has almost no text; it may need a real browser")
+    return text
+
+
+def _picture_or_page(answer: http.client.HTTPResponse, deadline: float) -> bytes | str:
+    if answer.headers.get_content_type() in PAGE_KINDS:
+        return _decoded(answer, _body(answer, deadline, LARGEST_PAGE))
+    return _body(answer, deadline, LARGEST_PICTURE)
+
+
+def _decoded(answer: http.client.HTTPResponse, body: bytes) -> str:
     declared = answer.headers.get_content_charset()
     if not declared:
         found = re.search(rb"charset=[\"']?([\w-]+)", body[:2048])
         declared = found[1].decode("ascii") if found else "utf-8"
     try:
-        text = body.decode(declared, "replace")
+        return body.decode(declared, "replace")
     except LookupError:
-        text = body.decode("utf-8", "replace")
-    text = text if kind == "text/plain" else html_to_text(text)
-    if len(text.split()) < 30:
-        raise PageError("the page has almost no text; it may need a real browser")
-    return text
+        return body.decode("utf-8", "replace")
+
+
+class _Shared(HTMLParser):
+    """Finds the picture that a page asks other sites to show."""
+
+    NAMES = ("og:image:secure_url", "og:image", "og:image:url", "twitter:image")
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.found: dict[str, str] = {}
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        given = {name: value or "" for name, value in attrs}
+        name = (given.get("property") or given.get("name") or "").lower()
+        if tag == "meta" and name in self.NAMES and given.get("content", "").strip():
+            self.found.setdefault(name, given["content"].strip())
+
+    @property
+    def address(self) -> str:
+        return next((self.found[name] for name in self.NAMES if name in self.found), "")
 
 
 class _Reader(HTMLParser):

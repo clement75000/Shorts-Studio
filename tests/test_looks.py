@@ -20,7 +20,7 @@ from shorts_studio.concepts import load_concept
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.dashboard.security import LARGEST_WITH_PICTURES
 from shorts_studio.database import open_database
-from shorts_studio.fakes import FakeClaude, FakeEngine3D, fake_modules
+from shorts_studio.fakes import FakeClaude, FakeEngine3D, _plain_png, fake_modules
 from shorts_studio.modules import Paused, PlanLimit
 from shorts_studio.real_steps import look_function
 from shorts_studio.store import NotAllowed, Store
@@ -29,7 +29,14 @@ from shorts_studio.worker import Worker, looks_folder
 JPEG = b"\xff\xd8\xff\xe0 a pretend picture"
 NAMES = {"close": "Warmer", "step": "Paper world", "surprise": "Night glow"}
 IDEAS = [
-    {"key": key, "name": name, "look": f"{name} light.", "brief": f"Make {name}.", "why": "Nicer."}
+    {
+        "key": key,
+        "name": name,
+        "look": f"{name} light.",
+        "brief": f"Make {name}.",
+        "why": "Nicer.",
+        "inspired_by": [1, 9],
+    }
     for key, name in NAMES.items()
 ]
 
@@ -46,6 +53,16 @@ class Artist(FakeClaude):
         self.stops = []  # raised at the next sessions
         self.why = "{} is warmer."
         self.job = None
+        self.web = [{"url": "https://toys.example/a", "title": "Paper toys", "learned": "Cut."}]
+        self.searches = []
+
+    def ask(self, prompt: str, schema, tools=()):
+        if not tools:
+            return super().ask(prompt, schema)
+        self.searches.append((prompt, tools))
+        if isinstance(self.web, Exception):
+            raise self.web
+        return {"pages": self.web}
 
     def work(self, folder: Path, prompt: str, schema, on_open=None):
         self.orders.append((folder.name, prompt))
@@ -62,6 +79,11 @@ class Artist(FakeClaude):
         if "examples" in folder.parts:
             self.described.append((sorted(path.name for path in folder.iterdir()), prompt))
             return {"look": "Low blue light"}
+        if folder.name == "web":
+            files = schema["properties"]["pictures"]["items"]["properties"]["file"]["enum"]
+            assert files == sorted(path.name for path in folder.iterdir())
+            seen = {"useful": True, "learned": "Folded edges."}
+            return {"pictures": [{"file": name} | seen for name in files]}
         self.judged.append(prompt)
         names = schema["properties"]["ranking"]["items"]["enum"]
         assert sorted(path.stem for path in folder.glob("*.png")) == names
@@ -373,6 +395,82 @@ def test_a_change_can_have_its_own_example(studio: Studio) -> None:
     studio.worker.run_next()
     assert "Low blue light" in studio.claude.orders[-1][1]
     assert "THE BAR" in studio.claude.judged[-1]
+
+
+# --- Links, and ideas from the web ---
+
+
+@pytest.fixture
+def picture() -> bytes:
+    return _plain_png(40, 20, b"\xff\x00\x00")
+
+
+def test_claude_mixes_ideas_from_the_web(studio: Studio, picture: bytes) -> None:
+    studio.modules.pages.pictures["https://toys.example/a"] = picture
+    propose(studio, wish="Like toys")
+    [(prompt, tools)] = studio.claude.searches
+    assert "Like toys" in prompt and tools == ("WebSearch", "WebFetch")
+    assert "1. Folded edges." in studio.claude.prompts[0]  # what was seen wins over what was read
+    page = studio.page
+    assert '<a href="https://toys.example/a" target="_blank" rel="noopener noreferrer">' in page
+    folder = looks_folder(studio.folder, "harbor", 1)
+    assert not [*folder.rglob("web-*.jpg")]  # the pictures of others are not kept
+    # The one who runs commands never gets the words of a web page.
+    orders = [order for _, order in studio.claude.orders]
+    assert not any("toys.example" in order or "Folded" in order for order in orders)
+
+
+def test_a_page_without_a_picture_still_gives_its_idea(studio: Studio) -> None:
+    propose(studio)
+    assert "1. Cut." in studio.claude.prompts[0]
+
+
+def test_the_looks_go_on_without_the_web(studio: Studio) -> None:
+    studio.claude.web = RuntimeError("No connection")
+    propose(studio)
+    assert studio.asked.state == "done"
+    assert 'Leave "inspired_by" empty' in studio.claude.prompts[0]
+    assert "Ideas from the web" not in studio.page
+
+
+def test_an_address_that_is_not_a_page_is_left_out(studio: Studio) -> None:
+    studio.claude.web = [{"url": "javascript:alert(1)", "title": "Bad", "learned": "Bad."}]
+    propose(studio)
+    assert "javascript:" not in studio.page
+
+
+def test_a_link_of_the_owner_becomes_an_example(studio: Studio, picture: bytes) -> None:
+    studio.modules.pages.pictures["https://film.example/x"] = picture
+    propose(studio, links="https://film.example/x\nhttps://closed.example/y")
+    [(files, _)] = studio.claude.described
+    assert files == ["link-1.jpg"]
+    assert all("THE BAR. Open these too: link-1.jpg" in text for text in studio.claude.judged)
+    assert "This link gave no picture" in studio.page and "closed.example" in studio.page
+    press(studio, "looks/1/step/develop")  # the bar stays the same
+    studio.worker.run_next()
+    assert "THE BAR. Open these too: link-1.jpg" in studio.claude.judged[-1]
+
+
+def test_a_change_can_have_a_link(studio: Studio, picture: bytes) -> None:
+    propose(studio)
+    studio.modules.pages.pictures["https://film.example/x"] = picture
+    press(studio, "looks/1/step/change", note="Like this", links="https://film.example/x")
+    studio.worker.run_next()
+    assert "Low blue light" in studio.claude.orders[-1][1]
+
+
+@pytest.mark.parametrize(
+    ("links", "said"),
+    [
+        ("file:///C:/secret.txt", "not a link"),
+        ("https://me:pass@site.example/", "not a link"),
+        (" ".join(f"https://a.example/{n}" for n in range(4)), "at most 3 links"),
+    ],
+)
+def test_wrong_links_are_refused(studio: Studio, links: str, said: str) -> None:
+    answer = studio.ask(links=links)
+    assert answer.status_code == 409 and said in answer.text
+    assert not studio.store.look_requests()
 
 
 # --- Choosing and changing ---

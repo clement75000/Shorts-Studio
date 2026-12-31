@@ -163,11 +163,17 @@ class FakePages:
 
     def __init__(self) -> None:
         self.texts: dict[str, str] = {}
+        self.pictures: dict[str, bytes] = {}
 
     def read(self, url: str) -> str:
         if url not in self.texts:
             raise PageError("this pretend page does not exist")
         return self.texts[url]
+
+    def picture(self, url: str) -> bytes:
+        if url not in self.pictures:
+            raise PageError("this pretend page has no picture")
+        return self.pictures[url]
 
 
 class FakeTextEngine:
