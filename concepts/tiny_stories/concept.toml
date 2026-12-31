@@ -4,6 +4,7 @@ name = "Tiny Stories"
 summary = "Very short invented stories about a small cartoon creature with one problem and a surprising end."
 look = "Bright cartoon 3D: soft round clay-like shapes, big eyes, clear colors, warm light, simple backgrounds."
 style = "stylized" # the kit has no realistic look
+dialogue = true # characters may speak, not only the narrator
 claude_builds = true # Claude improves the scenes with its own Blender code, without restriction
 
 # Without "fact_check", every story is invented and states nothing about the real world.

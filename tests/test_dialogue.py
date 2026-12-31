@@ -12,7 +12,7 @@ from starlette.testclient import TestClient
 from test_script import CHECKED, CLEAN, FACTS, FINE, PASSAGE, line
 from test_shots import LENGTH, LINES, PLAN
 
-from shorts_studio import art_direction, dialogue, facts, script, shots
+from shorts_studio import art_direction, casting, dialogue, facts, script, shots
 from shorts_studio.concepts import load_concept
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
@@ -20,7 +20,7 @@ from shorts_studio.demo import FUNCTIONS, add_demo_video, demo_modules
 from shorts_studio.details import _notices
 from shorts_studio.fakes import FakeClaude, FakeVoice
 from shorts_studio.narration import NarrationError, narrate
-from shorts_studio.paths import CONCEPTS
+from shorts_studio.paths import CONCEPTS, ROOT
 from shorts_studio.settings import ConceptError
 from shorts_studio.store import Store
 from shorts_studio.video import write_texts
@@ -78,6 +78,17 @@ def test_dialogue_is_a_setting_of_the_concept(tmp_path):
     concept.write_text(f"dialogue = true\n{text}".replace('  "voice",\n', ""), encoding="utf-8")
     with pytest.raises(ConceptError, match="needs the voice step"):
         load_concept(tmp_path / "x")
+
+
+def test_characters_speak_in_both_concepts():
+    assert all(load_concept(CONCEPTS / x).dialogue for x in ("last_60_seconds", "tiny_stories"))
+
+
+def test_a_character_of_the_universe_keeps_its_voice():
+    """Its id is the name of its file, and the script must use the same one."""
+    world = SimpleNamespace(folder=ROOT / "universes" / "tiny-stories")
+    assert casting._recurring(SimpleNamespace(universe=world)) == {"narrator", "dib"}
+    assert "keeps the id" in script._rules(STORY) and "keeps the id" in script._rules(HISTORY)
 
 
 def test_exact_words_are_searched_only_for_dialogue(tmp_path):

@@ -85,7 +85,7 @@ TTSForFree has many voices, so a narrator and characters can each have their own
 
 ```powershell
 .\.venv\Scripts\shorts-studio.exe voice login             # opens your browser to sign in
-.\.venv\Scripts\shorts-studio.exe voice check ttsforfree  # says one short sentence, shows your credits
+.\.venv\Scripts\shorts-studio.exe voice check ttsforfree  # plays one short sentence, shows your credits
 .\.venv\Scripts\shorts-studio.exe voice use ttsforfree    # uses it for the next videos
 ```
 
@@ -97,7 +97,7 @@ You need an Azure Speech resource on the free F0 tier. In the Azure portal, open
 
 ```powershell
 .\.venv\Scripts\shorts-studio.exe voice key      # asks for the location and the key
-.\.venv\Scripts\shorts-studio.exe voice check    # says one short sentence
+.\.venv\Scripts\shorts-studio.exe voice check    # plays one short sentence
 .\.venv\Scripts\shorts-studio.exe voice compare  # reads your newest script with every voice
 ```
 

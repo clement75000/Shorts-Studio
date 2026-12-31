@@ -6,6 +6,7 @@ import itertools
 import math
 from collections.abc import Iterator
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -20,7 +21,8 @@ from shorts_studio.store import Store
 from shorts_studio.stories import build_prompt, schema
 from shorts_studio.worker import Job, Worker
 
-CONCEPT = load_concept(CONCEPTS / "tiny_stories")
+# A narrator alone. The scripts where characters speak are in test_dialogue.py.
+CONCEPT = replace(load_concept(CONCEPTS / "tiny_stories"), dialogue=False)
 FOLDER = CONCEPT.folder / "kit"
 KIT = CONCEPT.kit
 

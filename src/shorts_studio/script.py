@@ -87,6 +87,7 @@ WHO SPEAKS
 - "characters" lists only those who speak, at most {MOST_CHARACTERS}, and is empty if nobody does.
   "id" is a short name in small letters, such as "engineer". "who" gives the age, the gender, the
   temperament and the part in the story, so that a voice can be chosen. It is never in the video.
+  A character of the universe keeps the id that it has there, so that its voice stays the same.
 - Let someone speak only if it makes the story stronger than the narrator would: a wish, an order,
   a wrong idea, an answer. Few words, as people really talk. The narrator never repeats them.
 """

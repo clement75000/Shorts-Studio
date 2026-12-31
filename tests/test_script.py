@@ -1,5 +1,6 @@
 import json
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,8 @@ from shorts_studio.script import find_problems, quotes, word_limits
 from shorts_studio.store import NotAllowed, Store
 from shorts_studio.worker import Worker
 
-CONCEPT = load_concept(CONCEPTS / "last_60_seconds")
+# A narrator alone. The scripts where characters speak are in test_dialogue.py.
+CONCEPT = replace(load_concept(CONCEPTS / "last_60_seconds"), dialogue=False)
 LIMITS = word_limits(CONCEPT)
 NOTE = "As told in Rome"
 PASSAGE = "a common soldier saw his feet and pulled him out"

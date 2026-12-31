@@ -8,13 +8,14 @@ from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
 
-from shorts_studio import azure_voice, ttsforfree
+from shorts_studio import azure_voice, sound, ttsforfree
 from shorts_studio.azure_voice import FREE_CHARACTERS, OMNI, STANDARD, AzureVoice
 from shorts_studio.database import open_database
 from shorts_studio.modules import Part, VoiceError
 from shorts_studio.narration import NarrationError, load_names, prepare, time_words
 from shorts_studio.paths import DATA, PRONUNCIATIONS
 from shorts_studio.store import Store
+from shorts_studio.video import VideoError
 from shorts_studio.voices import (
     CHOICES,
     EdgeVoice,
@@ -46,7 +47,7 @@ def use_voice(action: str, choice: str | None = None, data: Path = DATA) -> int:
             choose(data, choice)
         else:
             return compare(data)
-    except (VoiceError, NarrationError) as error:
+    except (VoiceError, NarrationError, VideoError) as error:
         print(error)
         return 1
     return 0
@@ -67,13 +68,11 @@ def save_key(data: Path, ask: Callable = input, ask_key: Callable = getpass.getp
 def check(data: Path) -> None:
     data.mkdir(parents=True, exist_ok=True)
     audio = data / "voice-check.wav"
-    try:
-        # Not the saved copy: the check must really ask Azure, so its characters count too.
-        voice = AzureVoice(load_settings(data).region)
-        speech = SavedVoice(voice, data, reuse=False).speak(CHECK_TEXT, audio)
-    finally:
-        audio.unlink(missing_ok=True)
+    # Not the saved copy: the check must really ask Azure, so its characters count too.
+    voice = AzureVoice(load_settings(data).region)
+    speech = SavedVoice(voice, data, reuse=False).speak(CHECK_TEXT, audio)
     print(f"Azure answered: {speech.seconds:.1f} seconds, {len(speech.words)} words timed.")
+    play(audio)
     print(_used(data))
     print("Everything works.")
 
@@ -86,11 +85,28 @@ def check_actors(data: Path) -> None:
     job = service.start([Part(CHECK_TEXT, actors[0].name)], "en")
     with closing(open_database(data / "studio.db")) as connection:
         Store(connection).add_voice_use(service.service, actors[0].name, len(CHECK_TEXT))
-    sound = service.collect(job, 1)[0]
-    print(f"{actors[0].name} answered: {len(sound):,} bytes of sound.")
+    received = data / "voice-check.mp3"
+    received.write_bytes(service.collect(job, 1)[0])
+    audio = data / "voice-check.wav"
+    _, seconds = sound.join([sound.read_line(received)], audio)
+    received.unlink()
+    print(f"{actors[0].name} answered: {seconds:.1f} seconds.")
+    play(audio)
     left = service.credits()
     print("Credits left: " + (f"{left:,.0f}" if left is not None else "the service did not say"))
     print("Everything works.")
+
+
+def play(audio: Path) -> None:
+    """The owner must hear the voice: bytes that arrived do not prove that it sounds right."""
+    print(f'You should now hear: "{CHECK_TEXT}"')
+    try:
+        import winsound
+
+        winsound.PlaySound(str(audio), winsound.SND_FILENAME | winsound.SND_NODEFAULT)
+    except ImportError, RuntimeError:
+        print("This computer could not play it.")
+    print(f"To hear it again, open {audio}")
 
 
 def choose(data: Path, choice: str | None) -> None:
