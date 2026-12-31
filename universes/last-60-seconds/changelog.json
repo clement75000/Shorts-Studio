@@ -107,5 +107,18 @@
         "to": "Is the narration in the present tense, within the limits of 14, 9 and 6 words, and silent for the last second? Does a source quote every word that a person says?"
       }
     ]
+  },
+  {
+    "version": "3.1.0",
+    "date": "2026-12-31",
+    "summary": "The owner allows original music and a few sound effects under the voice",
+    "bump": "minor",
+    "digest": "f03e641a4a67f54b",
+    "changes": [
+      "universe: sound.silence changed",
+      "universe: sound.restrictions changed",
+      "universe: sound.music added",
+      "universe: sound.design added"
+    ]
   }
 ]

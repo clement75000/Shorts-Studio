@@ -2,7 +2,7 @@
 
 An app that manages 3D YouTube Shorts from idea to publication:
 
-market study → universe (once per concept) → idea → fact check → script → voice → shot list → storyboard → texts on screen → preview → 3D render → edit → publishing details → approval → publish → analytics
+market study → universe (once per concept) → idea → fact check → script → voice → shot list → storyboard → texts on screen → soundtrack → preview → 3D render → edit → publishing details → approval → publish → analytics
 
 The first concept is **Last 60 Seconds**: the final minute before a famous historical event, from any time and place. The second one is **Tiny Stories**: invented cartoon stories of 8 to 10 seconds.
 
@@ -117,6 +117,8 @@ Videos that you started before this version do not have this step.
 The storyboard and the preview need **Blender 5.2** on your computer, from [blender.org](https://www.blender.org/download/lts/), installed in its usual folder.
 
 When you approve the storyboard, Claude first designs the texts on the screen: captions, countdown and source note. If you do not like them in the preview, write what you want and choose **Only the texts**: the 3D scenes stay as they are.
+
+With the first storyboard of a series, you also hear three short samples of music. Choose one, and every video of the series gets its own piece in that style, with a few sound effects. If you do not like the sound in the preview, choose **Only the sound**.
 
 Then the Preview step starts. Claude improves the 3D scenes, and an art director, also Claude, looks at a few pictures and may ask for corrections, twice at most. The page then shows its scores. This has no time limit: it can take several hours and uses a lot of your Claude plan. If the scenes cannot be finished, the step stops and says why, and "Run again" goes on from the saved work. Under "Skills at work", the page shows which skill does what, and what it delivered. It uses your graphics card, so close games and other heavy programs. When it is done, watch the video and approve it, or refuse it, say what to change, and choose what Claude does again: the plan of the shots, or only the 3D work.
 

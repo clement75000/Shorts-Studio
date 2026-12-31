@@ -34,6 +34,7 @@ STEPS = (
     Step("shot_list"),
     Step("storyboard", Approval.AFTER, goes_on=True),
     Step("texts", goes_on=True),
+    Step("soundtrack", goes_on=True),
     Step("preview", Approval.AFTER, goes_on=True),
     Step("render", goes_on=True),
     Step("edit", goes_on=True),
@@ -50,9 +51,13 @@ STEP_BY_NAME = {step.name: step for step in STEPS}
 # step that is not here is done again itself.
 REDONE_BY = {
     "storyboard": ("shot_list",),
-    "preview": ("shot_list", "preview", "texts"),
+    "preview": ("shot_list", "preview", "texts", "soundtrack"),
     "final_approval": ("details",),
 }
+
+
+# Work that lies over the pictures. A note for it must never start the 3D work again.
+OVER_THE_PICTURES = ("texts", "soundtrack")
 
 
 def check_steps(names: Sequence[str]) -> None:

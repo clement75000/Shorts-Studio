@@ -156,6 +156,23 @@ class TextEngine(Protocol):
         """Makes every picture. Returns the folder that has them: text_0001.png, and so on."""
 
 
+class MusicError(Exception):
+    """The music of a video could not be made. The message says why."""
+
+
+class Composes(Protocol):
+    """Makes original music. It never makes a whole piece before the owner chose a sample."""
+
+    def samples(self, styles: Sequence[str], folder: Path) -> dict[str, Path]:
+        """A short piece in each style, by style."""
+
+    def approve(self, sample: Path) -> Path:
+        """Writes down the sample that the owner chose, and returns that note."""
+
+    def compose(self, approved: Path, spec: Mapping[str, Any], folder: Path) -> Path:
+        """A whole piece like the approved sample. Raises MusicError if it fails."""
+
+
 class YouTube(Protocol):
     def upload(self, video: Path, title: str, description: str) -> str:
         """Uploads a private video and returns its YouTube ID.
@@ -190,3 +207,4 @@ class Modules:
     youtube: YouTube
     pages: Pages
     texts: TextEngine
+    music: Composes | None = None

@@ -1,0 +1,34 @@
+{# The music that the owner chooses once for a series, with the storyboard. #}
+{% macro choose_music(music, address, number) %}
+{% set current = music.current %}
+<fieldset class="music">
+  <legend>The music of this series</legend>
+  {% if music.problem %}<p class="error">No sample could be made, so this video has no music yet: {{ music.problem }}</p>{% endif %}
+  {% if music.samples %}
+  <p class="when">Listen, then choose once for all the videos. Each one gets its own piece in this style.{% if not current %} If you choose nothing, this video has no music and you are asked again for the next one.{% endif %}</p>
+  {% for sample in music.samples %}
+  <p><label><input form="decision" type="radio" name="music" value="{{ sample.style }}"> <strong>{{ sample.style|replace("-", " ")|capitalize }}</strong></label>: {{ sample.about }}. {{ sample.why }}</p>
+  <audio controls preload="none" src="{{ address }}/storyboard/{{ number }}/music/{{ sample.style }}"></audio>
+  {% endfor %}
+  {% if current %}<p><label><input form="decision" type="radio" name="music" value="keep" checked> Keep {{ current.style|replace("-", " ") if current.style else "no music" }}</label></p>{% endif %}
+  <p><label><input form="decision" type="radio" name="music" value="others"> None of these: offer me others with the next video</label></p>
+  <p><label><input form="decision" type="radio" name="music" value="none"> No music in this series</label></p>
+  {% elif current %}
+  <p>{{ current.style|replace("-", " ")|capitalize if current.style else "No music" }}, as you chose.</p>
+  <p><label><input form="decision" type="checkbox" name="music" value="others"> Offer me other music with the next video</label></p>
+  {% endif %}
+</fieldset>
+{% endmacro %}
+{% macro show_soundtrack(sound, address) %}
+{% if sound.problem %}<p class="error">{{ sound.problem }}</p>{% endif %}
+<audio controls preload="metadata" src="{{ address }}"></audio>
+<p>{{ sound.summary }}</p>
+<p>{% if sound.music %}Music: {{ sound.music|replace("-", " ") }}, composed for this video.{% else %}This video has no music.{% endif %} It goes down each time someone speaks.</p>
+{% if sound.cues %}
+<p><strong>Sound effects</strong></p>
+<ol class="times">
+  {% for cue in sound.cues %}<li><span class="when">{{ "%.1f"|format(cue.at) }} s</span> <span><strong>{{ cue.effect|capitalize }}</strong>, {{ cue.loudness }}. {{ cue.why }}</span></li>{% endfor %}
+</ol>
+{% endif %}
+<p class="when">The app cannot hear. It only measures that the voice stays above everything else, so you judge the sound in the preview.</p>
+{% endmacro %}

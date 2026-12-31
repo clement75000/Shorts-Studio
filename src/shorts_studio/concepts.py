@@ -150,8 +150,9 @@ def load_concept(folder: Path, universes: Path = UNIVERSES) -> Concept:
                 settings.fail(f"kit.toml: the credits of {name} name an unknown style: {style}")
     if concept.dialogue and "voice" not in concept.steps:
         settings.fail("dialogue needs the voice step")
-    if "texts" in concept.steps and "voice" not in concept.steps:
-        settings.fail("the texts step needs the voice step")
+    for step in ("texts", "soundtrack"):
+        if step in concept.steps and "voice" not in concept.steps:
+            settings.fail(f"the {step} step needs the voice step")
     if concept.width >= concept.height:
         size.fail("a Short is taller than it is wide")
     if concept.width % 2 or concept.height % 2:

@@ -14,7 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import universe_tool
+from shorts_studio import effects, universe_tool
 from shorts_studio.concepts import Concept, universe_id
 from shorts_studio.lessons import for_prompt
 from shorts_studio.schemas import TEXT, fields, list_of, one_of
@@ -55,8 +55,11 @@ that make every video recognizable, whatever its story. The guides below explain
   video can still surprise. An anchor must be possible in every video of the series.
 - Everything is built with code in Blender (EEVEE, a graphics card with 6 GB). No image or video
   model is used. Every rule must be possible to model, to light or to move, and quick to render.
-- The pictures hold no text: captions are added later. The series has no music and no sound
-  effects, so for sound only decide how a narrator speaks, or say that it does not apply.
+- The pictures hold no text: captions are added later.
+- For sound, decide how a narrator speaks, what the music is for and when it is silent, and what the
+  few sound effects are for. The app composes music for natural instruments, and the owner chooses
+  the style from samples, so name no instrument and no song. Its effects are:
+  {", ".join([*effects.SHORT, *effects.LONG])}.
 - The look and the style guide of the series win over the guides. The universe adds to them and
   never contradicts them. Only a wish of the owner, at the end, wins over them.
 - You have no tools here. The app saves the records and runs the commands that the guides name.

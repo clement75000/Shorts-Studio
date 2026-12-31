@@ -24,9 +24,10 @@ def for_shots() -> str:
     return (
         "HOW TO PLAN CAMERA AND CUTS\n"
         "This is general advice from a motion designer. The rules, the kit and the style guide win"
-        " over it. In this video every join is a straight cut and there is no music, so leave out"
-        " what is about other transitions, speed ramps and beats. Decide why the camera moves"
-        " before you choose how; most shots can be still. Vary the lengths of the shots.\n\n"
+        " over it. In this video every join is a straight cut and the music is composed after the"
+        " cuts, so leave out what is about other transitions, speed ramps and cutting on beats."
+        " Decide why the camera moves before you choose how; most shots can be still. Vary the"
+        " lengths of the shots.\n\n"
         f"{SKILL.pages(FOR_SHOTS)}"
     )
 

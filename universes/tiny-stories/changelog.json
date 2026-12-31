@@ -20,5 +20,17 @@
       "characters/dib: performance.limits changed",
       "characters/dib: voice changed"
     ]
+  },
+  {
+    "version": "1.2.0",
+    "date": "2026-12-31",
+    "summary": "The owner allows original music and a few sound effects under the voice",
+    "bump": "minor",
+    "digest": "8961b7f5f35cc09c",
+    "changes": [
+      "universe: sound.restrictions changed",
+      "universe: sound.music added",
+      "universe: sound.design added"
+    ]
   }
 ]
