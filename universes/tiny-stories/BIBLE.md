@@ -336,12 +336,14 @@ _None._
 
 ## 13. Sound identity
 
+- **Music**: Small, light and playful, by a few natural instruments, always under the voice. It stops for the 0.6 seconds while the answer arrives, or holds one soft chord.
+- **Design**: A few small, soft sounds of what the picture shows, such as a pop or a shimmer. At most 5 in a video. None of them gives away the answer before it arrives.
 - **Voices**: One narrator, close and calm, like a friend who tells a secret at a small table. 16 to 22 words per video, sentences of at most 9 words, present tense, everyday words. The first sentence names the problem. The narrator smiles, and never shouts or imitates a baby. Dib and its visitors may speak too: at most 2 short lines per video between them, of at most 6 words each, counted in the 16 to 22 words. Each one sounds different from the narrator, in range and in rhythm. They never mention the leaning plants or where to look, and nobody speaks while the answer arrives.
 - **Silence**: The narrator stops for 0.6 seconds while the answer arrives. Then comes one last short sentence of at most 7 words, which does not explain the joke.
 - **Emotions**: Feeling changes the speed, not the loudness: a little slower for worry, a little lighter after the answer.
 - **Restrictions**:
-  - No music
-  - No sound effects
+  - No loud or frightening sound
+  - No song and no singing
   - No hint about the leaning plants
   - No question to the viewer and no request to subscribe
 
@@ -433,11 +435,19 @@ _None._
 
 ## 19. Version information
 
-- **Version**: 1.1.0
-- **Digest**: b7b55d39d37c1f44
+- **Version**: 1.2.0
+- **Digest**: 8961b7f5f35cc09c
 - **Format**: universe/1
 
 ## 20. Change history
+
+### 1.2.0 · 2026-12-31
+
+The owner allows original music and a few sound effects under the voice
+
+- universe: sound.restrictions changed
+- universe: sound.music added
+- universe: sound.design added
 
 ### 1.1.0 · 2026-12-31
 

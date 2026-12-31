@@ -27,6 +27,8 @@ FOR = {
     " movement",
     "texts": "Designing the texts on the screen: how captions, the countdown and the source note"
     " look, where they stand and how they move",
+    "soundtrack": "The music and the sound effects under the voice: where they grow, which ones"
+    " play and how loud",
     "details": "Writing the title, the description and the hashtags for YouTube",
     APP: "Only a change of the app's own code can fix it: how a movement, a hand, a face or an"
     " object looks in 3D, the voice's sound, or the app's pages",

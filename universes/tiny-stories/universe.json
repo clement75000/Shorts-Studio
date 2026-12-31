@@ -2,7 +2,7 @@
   "format": "universe/1",
   "id": "tiny-stories",
   "name": "The Garden Knows First",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "status": "approved",
   "identity": {
     "premise": "In this garden every plant leans toward the place where the answer will appear, and the only one who never notices is the small creature with the problem.",
@@ -397,12 +397,14 @@
     "transitions": "One to 3 shots per video, joined by straight cuts. The answer place stays on the same side of the picture after a cut. The arrival and the first swing are in one shot, without a cut."
   },
   "sound": {
+    "music": "Small, light and playful, by a few natural instruments, always under the voice. It stops for the 0.6 seconds while the answer arrives, or holds one soft chord.",
+    "design": "A few small, soft sounds of what the picture shows, such as a pop or a shimmer. At most 5 in a video. None of them gives away the answer before it arrives.",
     "voices": "One narrator, close and calm, like a friend who tells a secret at a small table. 16 to 22 words per video, sentences of at most 9 words, present tense, everyday words. The first sentence names the problem. The narrator smiles, and never shouts or imitates a baby. Dib and its visitors may speak too: at most 2 short lines per video between them, of at most 6 words each, counted in the 16 to 22 words. Each one sounds different from the narrator, in range and in rhythm. They never mention the leaning plants or where to look, and nobody speaks while the answer arrives.",
     "silence": "The narrator stops for 0.6 seconds while the answer arrives. Then comes one last short sentence of at most 7 words, which does not explain the joke.",
     "emotions": "Feeling changes the speed, not the loudness: a little slower for worry, a little lighter after the answer.",
     "restrictions": [
-      "No music",
-      "No sound effects",
+      "No loud or frightening sound",
+      "No song and no singing",
       "No hint about the leaning plants",
       "No question to the viewer and no request to subscribe"
     ]

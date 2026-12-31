@@ -12,9 +12,9 @@
   "universe": {
     "id": "tiny-stories",
     "name": "The Garden Knows First",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "released": true,
-    "digest": "b7b55d39d37c1f44"
+    "digest": "8961b7f5f35cc09c"
   },
   "request": {
     "for": "screenwriting",

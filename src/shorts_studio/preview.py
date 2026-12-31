@@ -8,17 +8,16 @@ from shorts_studio.concepts import Concept
 from shorts_studio.modules import Paused
 from shorts_studio.render import PREVIEW_PERCENT, render_shots
 from shorts_studio.scene_work import CODE, SceneWork, reject, work_on_scenes
+from shorts_studio.soundtrack import audio_of
 from shorts_studio.texts import over_video
 from shorts_studio.video import make_video
 from shorts_studio.worker import Job
 
 
 def make_preview(job: Job, concept: Concept) -> Any:
-    voice = job.results.get("voice")
     frames, result = _render(job, concept)
-    audio = Path(voice["audio"]) if voice else None
     video = job.folder / "preview.mp4"
-    make_video(frames, audio, over_video(job, concept, PREVIEW_PERCENT), video)
+    make_video(frames, audio_of(job), over_video(job, concept, PREVIEW_PERCENT), video)
     made = {"video": str(video), "seconds": job.results["shot_list"]["seconds"]}
     return made | {"made_from": _made_from(job), "texts_problem": _texts_problem(job)} | result
 

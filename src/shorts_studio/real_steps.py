@@ -17,6 +17,8 @@ from shorts_studio import (
 )
 from shorts_studio.blender_engine import Blender
 from shorts_studio.claude_code import ClaudeCode
+from shorts_studio.composer import SCRIPT, Composer
+from shorts_studio.composer import SKILL as MUSIC
 from shorts_studio.concepts import Concept, load_concept
 from shorts_studio.details import ask_final_approval, write_details
 from shorts_studio.edit import edit_video
@@ -30,6 +32,7 @@ from shorts_studio.remotion_engine import Remotion
 from shorts_studio.render import render_video
 from shorts_studio.script import write_script
 from shorts_studio.shots import plan_shots
+from shorts_studio.soundtrack import make_soundtrack
 from shorts_studio.steps import CONCEPT
 from shorts_studio.stories import find_stories, use_theme
 from shorts_studio.storyboard import draw_storyboard
@@ -56,6 +59,7 @@ def real_modules(data: Path) -> Modules:
         youtube=NotConnected("YouTube"),
         pages=WebPages(),
         texts=Remotion(data),
+        music=Composer(data),
     )
 
 
@@ -104,6 +108,7 @@ def real_functions(
         "shot_list": lambda job: plan_shots(job, concept_of(job)),
         "storyboard": lambda job: draw_storyboard(job, concept_of(job)),
         "texts": lambda job: design_texts(job, concept_of(job)),
+        "soundtrack": lambda job: make_soundtrack(job, concept_of(job)),
         "preview": lambda job: make_preview(job, concept_of(job)),
         "render": lambda job: render_video(job, concept_of(job)),
         "edit": lambda job: edit_video(job, concept_of(job)),
@@ -122,6 +127,7 @@ def check_skills() -> None:
     art_direction.check_scorecard()
     universe_tool.SKILL.pages(universe_step.PAGES)
     casting.skill_rules()
+    MUSIC.path(SCRIPT)
     for name in (*universe_step.FILES, universe_tool.SCRIPT):
         universe_tool.SKILL.path(name)
 

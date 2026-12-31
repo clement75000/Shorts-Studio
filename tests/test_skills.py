@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from conftest import write_skills
 
-from shorts_studio import art_direction, cli, motion, skills, storytelling, universe_tool
+from shorts_studio import art_direction, cli, composer, motion, skills, storytelling, universe_tool
 from shorts_studio.paths import SKILLS
 from shorts_studio.real_steps import check_skills, update_skills
 from shorts_studio.skills import SkillError, refresh
@@ -45,7 +45,8 @@ def github(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GitHub:
 
 def test_the_project_subscribes_and_keeps_no_copy() -> None:
     settings = json.loads(skills.SUBSCRIPTION.read_text(encoding="utf-8"))
-    for skill in (art_direction.SKILL, motion.SKILL, storytelling.SKILL, universe_tool.SKILL):
+    owners = (art_direction.SKILL, composer.SKILL, motion.SKILL, storytelling.SKILL)
+    for skill in (*owners, universe_tool.SKILL):
         assert settings["enabledPlugins"][f"{skill.plugin}@{skills.MARKETPLACE}"] is True
         assert not (SKILLS / skill.name).exists()
     assert skills._address() == "https://github.com/clement75000/Claude-Skills.git"

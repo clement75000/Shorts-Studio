@@ -12,9 +12,9 @@
   "universe": {
     "id": "last-60-seconds",
     "name": "Last 60 Seconds",
-    "version": "3.0.0",
+    "version": "3.1.0",
     "released": true,
-    "digest": "3f721496c0585ce4"
+    "digest": "f03e641a4a67f54b"
   },
   "request": {
     "for": "video",
@@ -442,13 +442,15 @@
         "transitions": "Straight cuts only. Cut when something stops moving, or on a look. No fades, wipes or flashes."
       },
       "sound": {
+        "music": "It holds the listener in the minute and never explains the event. One small group of natural instruments, low and calm, always under the voice. It may grow once, toward the end point, and rings out in the last second.",
+        "design": "A few close, dry sounds of real things that the picture shows and the facts support, such as something heavy that closes or a clock that ticks. At most 8 in a video. No sound for something that nobody reported.",
         "voices": "One adult narrator, close to the microphone, low and calm, at 2.2 to 2.6 words per second. No whispering, no shouting and no trailer voice. A person in the picture may say only words that a source quotes as theirs, in at most 2 short lines per video. They speak calmly, without shouting, and the narrator leads the rest.",
         "rhythm": "Pauses last 0.3 seconds at the start and 0.6 to 0.9 seconds in the second half. The speed of the words stays the same, and only the sentences get shorter.",
-        "silence": "The last 1 second has no voice. This is the strongest moment of the sound.",
+        "silence": "The last 1 second has no voice, and only the end of the music. This is the strongest moment of the sound.",
         "emotions": "Feeling is shown by shorter sentences and longer pauses, never by a louder or trembling voice.",
         "restrictions": [
-          "No music",
-          "No sound effects",
+          "No sound of an injury, a weapon or a scream",
+          "No song and no singing",
           "No imitation of a real person's voice",
           "No questions to the viewer about liking or following"
         ]

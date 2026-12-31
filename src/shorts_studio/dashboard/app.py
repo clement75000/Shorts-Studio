@@ -15,14 +15,16 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
-from shorts_studio import chat, parts, skill_log, texts
+from shorts_studio import chat, parts, skill_log, soundtrack, texts
 from shorts_studio.azure_voice import AzureVoice
+from shorts_studio.composer import Composer
 from shorts_studio.concept_step import LONGEST_THEME, adoption, check_free
 from shorts_studio.concepts import Concept
 from shorts_studio.dashboard.connection import ClaudeConnection
 from shorts_studio.dashboard.security import OnlyFromDashboard
 from shorts_studio.database import open_database
 from shorts_studio.lessons import APP, FOR, LONGEST_LESSON, check
+from shorts_studio.modules import Composes
 from shorts_studio.paths import CONCEPTS, UNIVERSES
 from shorts_studio.render import describe_progress
 from shorts_studio.steps import CONCEPT, PUBLISH, REDONE_BY, STEP_BY_NAME, Approval
@@ -49,6 +51,7 @@ LABELS = {
     "shot_list": "Shot list",
     "storyboard": "Storyboard",
     "texts": "Texts on screen",
+    "soundtrack": "Soundtrack",
     "preview": "Preview",
     "render": "Full render",
     "edit": "Edit",
@@ -82,6 +85,7 @@ REDO_LABELS = {
     "shot_list": "The plan: what happens, the places, the camera",
     "preview": "Only the 3D work: people, movements, light, details",
     "texts": "Only the texts: captions, countdown, source note, how they look and move",
+    "soundtrack": "Only the sound: music and effects under the voice",
 }
 LESSON_GROUPS = {
     "idea": "Story ideas",
@@ -89,12 +93,13 @@ LESSON_GROUPS = {
     "shot_list": "Shot list",
     "preview": "3D scenes",
     "texts": "Texts on screen",
+    "soundtrack": "Music and sound effects",
     "details": "Title and description",
     APP: "Needs a change of the app",
 }
 FOR_THE_OWNER = ("needs_approval", "failed", "refused", "unknown")
 STEPS_WITH_PICTURES = ("storyboard", "preview", "render")
-SHOWS_PROGRESS = (*STEPS_WITH_PICTURES, "texts", "final_approval")
+SHOWS_PROGRESS = (*STEPS_WITH_PICTURES, "texts", "soundtrack", "final_approval")
 
 
 @dataclass(frozen=True)
@@ -399,6 +404,7 @@ def create_app(
     existing: Path = CONCEPTS,
     universes_folder: Path = UNIVERSES,
     check_login: Callable[[], None] | None = None,
+    composer: Composes | None = None,
 ) -> OnlyFromDashboard:
     """A new concept may not replace one in `existing`, or a universe in `universes_folder`."""
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -554,6 +560,27 @@ def create_app(
             kind = "audio/wav" if file.read(4) == b"RIFF" else "audio/mpeg"
         return FileResponse(audio, media_type=kind)
 
+    @app.get("/videos/{video}/soundtrack/{number}/sound")
+    def hear_the_soundtrack(video: int, number: int) -> Response:
+        with open_store() as store:
+            attempts = store.attempts(video, "soundtrack")
+        output = attempts[number - 1].output if 1 <= number <= len(attempts) else None
+        if not output or not Path(output["audio"]).is_file():
+            raise LookupError("There is no such audio")
+        return FileResponse(output["audio"], media_type="audio/wav")
+
+    @app.get("/videos/{video}/storyboard/{number}/music/{style}")
+    def hear_a_sample(video: int, number: int, style: str) -> Response:
+        """A sample of music. The address names the style, and the app knows the file."""
+        with open_store() as store:
+            attempts = store.attempts(video, "storyboard")
+        output = attempts[number - 1].output if 1 <= number <= len(attempts) else None
+        samples = ((output or {}).get("music") or {}).get("samples", [])
+        path = next((Path(one["audio"]) for one in samples if one["style"] == style), None)
+        if path is None or not path.is_file():
+            raise LookupError("There is no such music")
+        return FileResponse(path, media_type="audio/wav")
+
     @app.get("/videos/{video}/{step}/{number}/video")
     def watch(video: int, step: str, number: int) -> Response:
         if step not in ("storyboard", "preview", "edit", "final_approval"):
@@ -614,6 +641,18 @@ def create_app(
                 f"The 3D parts or the texts could not be saved, so try again: {error}"
             ) from error
 
+    def _keep_music(store: Store, video: int, attempt: int, answer: str) -> None:
+        """Saves the music that the owner chose for the series, with the storyboard."""
+        shown = store.attempt_to_approve(video, "storyboard")
+        waits = store.step(video, "storyboard").state == "needs_approval"
+        if shown is None or shown.id != attempt or not waits:
+            return  # an old page, which the store refuses
+        offered = (shown.output or {}).get("music") or {}
+        name = store.project(video).concept
+        soundtrack.decide(
+            database.parent, name, answer, offered, composer or Composer(database.parent)
+        )
+
     @app.post("/videos/{video}/storyboard/ask")
     def ask_for_changes(video: int, form: Annotated[dict[str, str], Depends(_form)]) -> Response:
         """The owner says in words what should change, and Claude plans the shots again."""
@@ -657,6 +696,7 @@ def create_app(
         attempt: Annotated[int, Form()],
         choice: Annotated[int | None, Form()] = None,
         note: Annotated[str, Form()] = "",
+        music: Annotated[str, Form()] = "",
     ) -> Response:
         with open_store() as store:
             title = adopts = None
@@ -667,6 +707,8 @@ def create_app(
                 title = _chosen_title(store.attempt_to_approve(video, step), choice)
             if step == "final_approval":
                 _keep_parts(store, video, attempt)
+            if step == "storyboard" and music:
+                _keep_music(store, video, attempt, music)
             store.approve(
                 video, step, attempt, note.strip(), choice=choice, new_title=title, adopts=adopts
             )

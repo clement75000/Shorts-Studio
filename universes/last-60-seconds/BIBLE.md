@@ -211,13 +211,15 @@ _None._
 
 ## 13. Sound identity
 
+- **Music**: It holds the listener in the minute and never explains the event. One small group of natural instruments, low and calm, always under the voice. It may grow once, toward the end point, and rings out in the last second.
+- **Design**: A few close, dry sounds of real things that the picture shows and the facts support, such as something heavy that closes or a clock that ticks. At most 8 in a video. No sound for something that nobody reported.
 - **Voices**: One adult narrator, close to the microphone, low and calm, at 2.2 to 2.6 words per second. No whispering, no shouting and no trailer voice. A person in the picture may say only words that a source quotes as theirs, in at most 2 short lines per video. They speak calmly, without shouting, and the narrator leads the rest.
 - **Rhythm**: Pauses last 0.3 seconds at the start and 0.6 to 0.9 seconds in the second half. The speed of the words stays the same, and only the sentences get shorter.
-- **Silence**: The last 1 second has no voice. This is the strongest moment of the sound.
+- **Silence**: The last 1 second has no voice, and only the end of the music. This is the strongest moment of the sound.
 - **Emotions**: Feeling is shown by shorter sentences and longer pauses, never by a louder or trembling voice.
 - **Restrictions**:
-  - No music
-  - No sound effects
+  - No sound of an injury, a weapon or a scream
+  - No song and no singing
   - No imitation of a real person's voice
   - No questions to the viewer about liking or following
 
@@ -301,11 +303,20 @@ _None._
 
 ## 19. Version information
 
-- **Version**: 3.0.0
-- **Digest**: 3f721496c0585ce4
+- **Version**: 3.1.0
+- **Digest**: f03e641a4a67f54b
 - **Format**: universe/1
 
 ## 20. Change history
+
+### 3.1.0 · 2026-12-31
+
+The owner allows original music and a few sound effects under the voice
+
+- universe: sound.silence changed
+- universe: sound.restrictions changed
+- universe: sound.music added
+- universe: sound.design added
 
 ### 3.0.0 · 2026-12-31
 

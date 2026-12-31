@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from shorts_studio.concepts import Concept
+from shorts_studio.soundtrack import audio_of
 from shorts_studio.texts import over_video
 from shorts_studio.video import (
     HEIGHT,
@@ -32,9 +33,8 @@ def edit_video(job: Job, concept: Concept) -> Any:
             f"{missing or 'Some'} of the full-size pictures are missing. Run the Full render step"
             " again: it only makes the missing ones"
         )
-    audio = Path(voice["audio"]) if voice else None
     video = job.folder / "video.mp4"
-    make_video(frames, audio, over_video(job, concept, 100), video, QUALITY)
+    make_video(frames, audio_of(job), over_video(job, concept, 100), video, QUALITY)
     # The file itself is checked, not only the order that made it.
     found = measure(video)
     if found.size != (WIDTH, HEIGHT) or abs(found.seconds - plan["seconds"]) > LONGEST_GAP:

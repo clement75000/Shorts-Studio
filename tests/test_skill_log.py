@@ -9,7 +9,7 @@ import pytest
 from starlette.testclient import TestClient
 from test_dashboard import LAST_60, SITE, make_app
 
-from shorts_studio import art_direction, motion, skill_log, storytelling, universe_tool
+from shorts_studio import art_direction, composer, motion, skill_log, storytelling, universe_tool
 from shorts_studio.database import open_database
 from shorts_studio.modules import PlanLimit
 from shorts_studio.paths import SKILLS
@@ -21,7 +21,7 @@ CONCEPT = LAST_60["last_60_seconds"]
 
 def test_the_names_are_those_of_real_skills() -> None:
     owner = {art_direction.SKILL.name, motion.SKILL.name, storytelling.SKILL.name}
-    owner.add(universe_tool.SKILL.name)
+    owner |= {universe_tool.SKILL.name, composer.SKILL.name}
     for task in TASKS.values():
         for skill in task.skills:
             assert skill in owner or (SKILLS / skill / "SKILL.md").is_file()

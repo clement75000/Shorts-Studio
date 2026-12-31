@@ -12,9 +12,9 @@
   "universe": {
     "id": "last-60-seconds",
     "name": "Last 60 Seconds",
-    "version": "3.0.0",
+    "version": "3.1.0",
     "released": true,
-    "digest": "3f721496c0585ce4"
+    "digest": "f03e641a4a67f54b"
   },
   "request": {
     "for": "motion",

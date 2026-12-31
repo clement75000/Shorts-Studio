@@ -237,6 +237,13 @@ def _texts(job: Job) -> Any:
     return {"design": None, "summary": "", "review": None, "problem": None, "pictures": {}}
 
 
+def _soundtrack(job: Job) -> Any:
+    voice = job.results["voice"]
+    sound = {"audio": voice["audio"], "seconds": voice["seconds"], "music": None, "energies": [1]}
+    cue = {"effect": "pop", "at": 0.5, "to": 0.5, "loudness": "quiet", "why": "A pretend reason."}
+    return sound | {"cues": [cue], "summary": "Only the voice.", "problem": None}
+
+
 def _render(percent: int) -> StepFunction:
     def render(job: Job) -> Any:
         frames = []
@@ -286,6 +293,7 @@ FUNCTIONS: dict[str, StepFunction] = {
     "shot_list": _shot_list,
     "storyboard": _storyboard,
     "texts": _texts,
+    "soundtrack": _soundtrack,
     "preview": _render(percent=25),
     "render": _render(percent=100),
     "edit": _edit,

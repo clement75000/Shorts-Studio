@@ -84,13 +84,14 @@ These are all the steps the app knows. A concept declares which ones it uses (se
 | 7 | Shot list | Shots, camera, objects, and lengths taken from the voice | |
 | 8 | Storyboard | One quick picture per shot, with simple versions of the places, clothes and things, joined with the voice as a video | Approve the pictures, or ask Claude for changes |
 | 9 | Texts on screen | Claude's design of the captions, countdown, source note and extra words | |
-| 10 | Preview | Low-resolution video with voice and captions | Approve the preview |
-| 11 | Full render | Image frames per shot, at full size | |
-| 12 | Edit | Final video with voice and captions | |
-| 13 | Publishing details | Title, description, altered-content answer, audience setting | |
-| 14 | Final approval | Decision and notes | Approve the video and its publishing details together |
-| 15 | Publish | YouTube ID and schedule | Confirm the upload |
-| 16 | Analytics | Daily results and retention | |
+| 10 | Soundtrack | Music and sound effects under the voice | The music of the series, once, with the storyboard |
+| 11 | Preview | Low-resolution video with voice and captions | Approve the preview |
+| 12 | Full render | Image frames per shot, at full size | |
+| 13 | Edit | Final video with voice and captions | |
+| 14 | Publishing details | Title, description, altered-content answer, audience setting | |
+| 15 | Final approval | Decision and notes | Approve the video and its publishing details together |
+| 16 | Publish | YouTube ID and schedule | Confirm the upload |
+| 17 | Analytics | Daily results and retention | |
 
 Until phase 5, step 1 is replaced by a theme the owner types in, such as "ancient Rome".
 
@@ -143,7 +144,7 @@ After a video is published, the dashboard offers to delete its temporary frames 
 - FFmpeg joins the full-size pictures, the voice and the texts. The preview uses the same code, so both have the same captions at the same moments.
 - The sound is brought to -14 LUFS, about the level YouTube plays at, and the colors are marked as BT.709 so that every player shows the same ones.
 - The app then measures the finished file: a wrong size or length stops the step, and a black moment or a voice that is too quiet or too loud is shown to the owner.
-- There is no music yet. It would need a known license (section 8).
+- The voice comes with the soundtrack of its own step (section 5). A video made before that step has only the voice.
 - A translation will need its own voice, and its length will differ. The scenes are reused, but some shots may need new lengths and a new render.
 
 ## 4. Data
@@ -276,6 +277,16 @@ The design of the texts gets its pages about animation and timing too.
 - The pictures are transparent PNG files in `data/texts`, in a folder named after everything that can change them. FFmpeg lays them over the video. Measured on the owner's computer for a video of 30 seconds: 18 seconds for the check, 26 for the preview's size, 37 for the full size.
 - Versions are exact, and packages may not run their own scripts. The app installs them at its start when the list changed: about 250 MB, and 305 MB for the browser.
 - **Licence**: free for an individual, also for monetized videos made by an automated app. A local render without a licence key reports nothing. Version 5 will change the licence a little: read it before upgrading. A company with more than three employees must pay.
+
+**The soundtrack** (owner's decision, 31 December 2026: music and effects are no longer left out). The `soundtrack` step comes after the texts and before the preview.
+
+- **Music** is composed by the owner's `music` skill, with natural instruments. Its script makes every sound from numbers, so no licence is needed. `composer.py` is the only file that starts it.
+- The skill never makes a whole piece before the owner chose a sample, and the app keeps this rule. With the storyboard, the owner hears three samples of 12 seconds, in styles that Claude chose for the series, and picks one, asks for others, or wants none. Nothing is chosen in advance: without an answer, the video has no music and the next one asks again. This happens once per series and adds no stop. The choice is in `data/music/<concept>`.
+- Each later video gets its own piece in this style, exactly as long as its pictures. Claude says for each shot how strong the music is and which cuts get an accent.
+- **Effects** come from `effects.py`: eleven sounds made from numbers, none of which belongs to one time or country. Claude places at most eight, each with a reason. The code checks the plan, and a plan that stays wrong gives a simple sound instead of a stop.
+- **The voice wins.** The times of the words are known, so the music goes down 17 dB under the voice before each word, and up to 9 dB under it in the silences. A test measures it.
+- A note on the sound goes to this step alone and never restarts the 3D work, like a note on the texts (`OVER_THE_PICTURES` in `steps.py`).
+- The app cannot hear, and neither can Claude. **Not tested yet**: how a whole piece and the effects sound in a real video. The three samples took 35 seconds on the owner's computer.
 
 **The storyboard** (added on 30 December 2026): the owner must see the pictures before the long work. Two previews took more than two hours each, and about 100 minutes of that was Claude's 3D work, which the owner only saw at the end.
 

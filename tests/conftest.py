@@ -16,6 +16,7 @@ paths.UNIVERSES = paths.ROOT / "tests" / "no-universes"
 from shorts_studio import (  # noqa: E402
     art_direction,
     azure_voice,
+    composer,
     motion,
     skills,
     storytelling,
@@ -81,6 +82,7 @@ def write_skills(home: Path) -> None:
         },
         art_direction.SKILL: {art_direction.SCORECARD},
         universe_tool.SKILL: {*universe_step.PAGES},
+        composer.SKILL: set(),
     }
     for skill, names in pages.items():
         folder = home / "plugins" / skill.plugin / "skills" / skill.name
@@ -92,6 +94,9 @@ def write_skills(home: Path) -> None:
             for name in (*universe_step.FILES, universe_tool.SCRIPT):
                 (folder / name).parent.mkdir(exist_ok=True)
                 (folder / name).write_text(f"Pretend {name}", "utf-8")
+        if skill is composer.SKILL:
+            (folder / "scripts").mkdir()
+            (folder / composer.SCRIPT).write_text("raise SystemExit('Pretend')", "utf-8")
         if skill is art_direction.SKILL:
             scores = "".join(f"- **{name}**: good.\n" for name in art_direction.CRITERIA)
             fix = f"Each score under {art_direction.PASS_MARK} needs a fix."
