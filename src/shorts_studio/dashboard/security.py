@@ -15,11 +15,12 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 COOKIE = "shorts_studio_session"
 LARGEST_FORM = 100_000  # bytes
 HEADERS = {
-    # Only the dashboard's own files may load, and no other site may show it in a frame.
+    # Only the dashboard's own files may load, and no other site may show it in a frame. Its own
+    # pages may: fullscreen.js needs it.
     "Content-Security-Policy": (
         "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; "
         "img-src 'self'; media-src 'self'; form-action 'self'; "
-        "frame-ancestors 'none'; base-uri 'none'"
+        "frame-src 'self'; frame-ancestors 'self'; base-uri 'none'"
     ),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",

@@ -6,7 +6,7 @@ import tempfile
 import threading
 import time
 import webbrowser
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from pathlib import Path
 
@@ -97,6 +97,7 @@ def _serve(
     built,
     concepts: Mapping[str, Concept],
     problems: Sequence[str],
+    check_login: Callable[[], None] | None = None,
 ) -> None:
     address = f"{HOST}:{port}"
     app = create_app(
@@ -107,6 +108,7 @@ def _serve(
         demo=use_demo,
         problems=problems,
         built=built,
+        check_login=check_login,
     )
     print(f"Dashboard: http://{address}\nPress Ctrl+C to stop.")
     if open_browser:
@@ -141,9 +143,18 @@ def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -
             with only_worker(DATA):
                 update_skills()  # before any step reads them
                 remotion_engine.prepare()
-                with worker_thread(DATA, functions, real_modules(DATA), learns=True) as worker:
+                modules = real_modules(DATA)
+                with worker_thread(DATA, functions, modules, learns=True) as worker:
                     _serve(
-                        DATA, port, worker, open_browser, use_demo, functions, concepts, problems
+                        DATA,
+                        port,
+                        worker,
+                        open_browser,
+                        use_demo,
+                        functions,
+                        concepts,
+                        problems,
+                        modules.claude.check_login,
                     )
     except AlreadyRunning as error:
         print(error)

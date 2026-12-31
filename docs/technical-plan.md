@@ -58,6 +58,8 @@ The owner judges pictures here, so the pages look like a grading room: neutral g
 
 - Colour is a pencil mark with one meaning. Yellow is the owner: what waits for them, and what they said. Blue is Claude: what it does, and what it corrected. Red is a problem. Nothing else has a colour.
 - The bar at the top stays in view, and on the page of a video so does the timeline of its steps, under it. The timeline is a row of tabs: each step has one, with what it made and its earlier attempts, and Skills is the last. The step where the video is now opens by itself, holds the decision, and the page goes on to the next step with the video. On a small screen the row slides sideways, and the tab of that step never leaves the screen. On the first page, tabs separate the videos by who has to act.
+- The bar also says if Claude is signed in, and turns red if it is not or if the app has stopped; a click gives the reason. `connection.py` asks Claude Code once a minute, in the background, which costs nothing.
+- The bar has a full screen button. A browser leaves the full screen when it opens another page, so `fullscreen.js` opens the next ones in a frame that fills the first.
 - `tabs.js` runs all the tabs, and the address remembers the choice, such as `#step-voice`. An address without a choice shows what happens now.
 - Long lists fold: the earlier attempts of a step, the lessons, what Claude did. A decision or a warning never does.
 - `icons.html` holds the icons, drawn for this app. Every step has one under its own name, and a word always goes with an icon, on the screen or for screen readers.
@@ -560,6 +562,7 @@ The dashboard listens on `127.0.0.1` only, so other computers cannot open it. Th
 - Opening a page never changes anything. Every action is a `POST` request.
 - Every action needs a secret token that only the dashboard's own pages contain.
 - The app refuses requests whose `Origin` or `Host` is not the dashboard's own address.
+- No other website can show the dashboard in a frame. Only its own pages can, for the full screen.
 - The secret token changes each time the app starts.
 - The session cookie is `HttpOnly` and `SameSite=Strict`.
 - Tests send forged requests to every action and expect a refusal.

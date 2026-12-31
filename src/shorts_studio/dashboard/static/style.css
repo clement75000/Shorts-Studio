@@ -88,6 +88,19 @@ button.quiet { border-color: transparent; padding: 0 0.6rem; min-height: 2.25rem
 .top nav :is([aria-current], .inside) { border-bottom-color: var(--ink); font-weight: 600; }
 .home { font: 700 1.375rem/1 var(--poster); font-stretch: 75%; }
 
+.tools { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+.tools button { min-height: 2.5rem; }
+#connection { padding: 0 0.6rem; border-color: transparent; font-size: 0.875rem; }
+#connection::before { content: ""; flex: none; width: 0.7rem; height: 0.7rem; border: 2px solid currentColor; border-radius: 50%; }
+#connection[data-state="connected"]::before, #connection[data-state="problem"]::before { background: currentColor; }
+#connection[data-state="problem"] { color: var(--bad); }
+#connection:hover, #fullscreen:hover { border-color: var(--ink); }
+#connection-detail { inset: 3.75rem var(--edge) auto auto; max-width: min(26rem, 100vw - 2 * var(--edge)); padding: 0.75rem 1rem; background: var(--sheet); color: var(--ink); border: 1px solid var(--soft); }
+.notice ~ .top #connection-detail { top: 6rem; } /* under the line of the demo */
+#fullscreen { width: 2.5rem; padding: 0; border-color: transparent; }
+#fullscreen:not(.on) .icon + .icon, #fullscreen.on .icon:first-child { display: none; }
+iframe { position: fixed; inset: 0; z-index: 4; width: 100%; height: 100%; border: 0; } /* the next pages in full screen */
+
 /* Tabs: the chosen one joins what is under it */
 .tabs { position: relative; display: flex; gap: 2px; margin: 1.5rem 0 1rem; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
 .tabs a { display: flex; flex: none; align-items: center; gap: 0.5rem; min-height: 3rem; padding: 0 1rem; border-bottom: 4px solid transparent; text-decoration: none; color: var(--soft); }
@@ -132,7 +145,7 @@ main { padding-bottom: 5rem; container-type: inline-size; }
 /* Home: the wall of posters */
 .new-video, .new-lesson { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 15rem) auto; gap: 0.5rem; }
 .new-video label, .new-lesson label { grid-column: 1 / -1; }
-.new-video { margin: 1.75rem 0 2.5rem; }
+.new-video { grid-template-columns: minmax(18rem, 1fr) fit-content(32rem) auto; margin: 1.75rem 0 2.5rem; } /* the list shows its longest choice */
 .new-video label { font: 600 1.875rem/1.1 var(--poster); font-stretch: 75%; }
 .new-video :is(input, select, button) { min-height: 3.25rem; }
 .new-video input { font-size: 1.25rem; }
@@ -256,7 +269,7 @@ q { display: block; color: var(--soft); }
 .lesson-actions { display: flex; grid-area: 1 / 2; }
 
 /* The conversations with Claude, beside the page */
-#chat-button { margin: auto 0 auto auto; min-height: 2.5rem; border-color: var(--claude); color: var(--claude); }
+#chat-button { border-color: var(--claude); color: var(--claude); }
 #chat { position: fixed; inset: 0 0 0 auto; z-index: 3; width: min(28rem, 100%); display: flex; flex-direction: column; background: var(--sheet); border-left: 8px solid var(--claude); }
 #chat[hidden] { display: none; }
 .chat-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); }
@@ -289,6 +302,10 @@ q { display: block; color: var(--soft); }
   /* Beside the decision, there is no room for the video and its notes side by side. */
   .needs_approval .screening { grid-template-columns: minmax(0, 1fr); }
 }
+@container (max-width: 64rem) {
+  .new-video { grid-template-columns: minmax(0, 1fr) auto; }
+  .new-video input { grid-column: 1 / -1; }
+}
 @container (max-width: 40rem) {
   .poster h3 { font-size: 1.5rem; }
   .poster.bare h3 { font-size: 2rem; }
@@ -303,14 +320,19 @@ q { display: block; color: var(--soft); }
   .lessons li { grid-template-columns: minmax(0, 1fr); }
   .lesson-actions { grid-area: auto; }
 }
+@media (max-width: 56rem) {
+  .bar { gap: 1rem; }
+  :is(#chat-button span, #connection-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 @media (max-width: 40rem) {
   .bar { gap: 0.5rem; font-size: 0.9375rem; }
   .top nav { gap: 0; }
   .top nav a { padding: 0 0.4rem; gap: 0.35rem; }
   .home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tools { gap: 0; }
   #chat-button { padding: 0 0.6rem; }
 }
-@media (max-width: 30rem) { .top nav .icon { display: none; } } /* three pages and the chat in one row */
+@media (max-width: 30rem) { .top nav .icon { display: none; } } /* three pages and the tools in one row */
 @media (max-height: 30rem) {
   /* A phone on its side is too low for two bars that stay in view. */
   .step-tabs { position: relative; top: 0; }

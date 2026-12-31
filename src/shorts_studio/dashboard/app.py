@@ -19,6 +19,7 @@ from shorts_studio import chat, parts, skill_log, texts
 from shorts_studio.azure_voice import AzureVoice
 from shorts_studio.concept_step import LONGEST_THEME, adoption, check_free
 from shorts_studio.concepts import Concept
+from shorts_studio.dashboard.connection import ClaudeConnection
 from shorts_studio.dashboard.security import OnlyFromDashboard
 from shorts_studio.database import open_database
 from shorts_studio.lessons import APP, FOR, LONGEST_LESSON, check
@@ -397,10 +398,12 @@ def create_app(
     built: Collection[str] = tuple(LABELS),
     existing: Path = CONCEPTS,
     universes_folder: Path = UNIVERSES,
+    check_login: Callable[[], None] | None = None,
 ) -> OnlyFromDashboard:
     """A new concept may not replace one in `existing`, or a universe in `universes_folder`."""
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    connection = ClaudeConnection(check_login)
     pages = Jinja2Templates(directory=HERE / "templates")
     pages.env.filters |= {
         "pretty": _pretty,
@@ -411,6 +414,7 @@ def create_app(
     pages.env.globals |= {
         "demo": demo,
         "worker_is_on": worker_is_on,
+        "connection": connection.look,
         "concepts": concepts,
         "problems": problems,
         # A copy: the worker can add a concept while a page is drawn.
@@ -451,6 +455,10 @@ def create_app(
 
     def to_video(video: int) -> RedirectResponse:
         return RedirectResponse(f"/videos/{video}", 303)
+
+    @app.get("/connection")
+    def claude_connection() -> dict[str, str]:
+        return connection.look()
 
     @app.get("/")
     def videos(request: Request) -> Response:
