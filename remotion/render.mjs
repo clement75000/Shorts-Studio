@@ -5,7 +5,7 @@
  *   node render.mjs check job.json    measures the texts of every picture, and makes none
  *   node render.mjs render job.json   makes transparent pictures: all, or only `frames`
  *
- * A job has: design (a file, or null for the app's own), texts, out, percent, frames, answer.
+ * A job has: design (a file, or null for the app's own), look (its settings), texts, out, percent, frames, answer.
  */
 
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -92,7 +92,7 @@ const run = async (command, job) => {
     await build(job.design, bundled);
     const shared = {
       serveUrl: bundled,
-      inputProps: { texts: job.texts },
+      inputProps: { texts: job.texts, look: job.look ?? {} },
       onBrowserLog: listen,
       timeoutInMilliseconds: PATIENCE,
       logLevel: "error",

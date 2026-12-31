@@ -272,7 +272,8 @@ The design of the texts gets its pages about animation and timing too.
 - On a timeline, two moments that are very close are drawn a little further apart, so that their words do not touch.
 - If no design passes, the video gets the app's own one, and the page says why. If Remotion itself fails, the step stops.
 - **A note on the texts never restarts the 3D work.** When the owner refuses a preview, "Only the texts" sends the note to this step alone, and the next preview uses the same 3D scenes. The preview saves which shot list and storyboard its scenes were made from (`made_from`), to know that they still fit.
-- **The series keeps its look**: approving a video saves its design in `data/designs/<concept>`, and the next video starts from it.
+- **The series keeps its look** (`series.py`): approving a video saves its design in `data/designs/<concept>`. A design is code (`Design.tsx`) and its settings beside it (`Design.json`): every color, font, size, place and time. The checker also measures a design with the texts of another, pretend video: long words, two characters who speak, no note, a graphic. If it passes, the next video uses the same design with no new code, and the art director still judges it. If the check or the art director finds a mistake, or the owner leaves a note, Claude changes the code.
+- **A video may try one other setting** (`trial`): every second video, Claude may change one setting with a reason, and the page says which. The series keeps its usual look, also when that video is approved. `videos.jsonl` notes the settings and the try of each approved video. **Not built:** comparing the results of these videos, because the app does not read any results before phase 4.
 - A concept uses this step by naming it, and needs a voice. Videos made before it keep the captions of FFmpeg.
 - **Not tested yet**: a design written by the real Claude, so neither how good it looks nor how much of the plan it uses. A question holds about 70,000 characters, and a video needs two if all goes well.
 - **Before the code runs**, `guard.mjs` reads it. It accepts a short list of imports, names and drawing elements, and refuses files, addresses, words written in the code, and anything that gives another picture each time.
@@ -689,6 +690,8 @@ YouTube's Analytics API provides a retention report, one video at a time:
 | `relativeRetentionPerformance` | The same, compared with videos of similar length |
 | `startedWatching`, `stoppedWatching` | Where viewers join and leave |
 | `averageViewPercentage`, `averageViewDuration` | How much of the video is watched. Looping clips are not counted |
+
+The tries of `videos.jsonl` (section 5, animated texts) are compared here: videos with a setting against those without it, and only once each side has several videos. Then a better setting becomes the look of the series.
 
 Retention is matched with the shot list to show which shot loses viewers. **Not confirmed:** whether the full report is available for Shorts, and from how many views. The first published video will tell. If it is missing, the app uses the averages and says so.
 

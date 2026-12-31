@@ -40,6 +40,9 @@ export type GraphicItem = {
   map?: { shapes: string[]; width: number; height: number };
 };
 
+/** The settings of a design: numbers, colors and keys of FONTS. They are kept beside its code. */
+export type Look = Record<string, any>;
+
 export type Texts = {
   width: number;
   height: number;

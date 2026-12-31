@@ -10,7 +10,7 @@ from starlette.testclient import TestClient
 from test_scene_work import Engine
 from theatre import CONCEPT
 
-from shorts_studio import skill_log, texts
+from shorts_studio import series, skill_log, texts
 from shorts_studio.art_direction import PASS_MARK
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
@@ -328,8 +328,8 @@ def test_a_text_that_stays_on_a_face_is_reported(studio, monkeypatch) -> None:
 
 def test_the_next_video_starts_from_the_approved_design(studio) -> None:
     first = studio.run(Claude([design("golden")], [judged(5)]))
-    texts.keep(studio.folder, CONCEPT.id, first.output["design"])
-    texts.keep(studio.folder, CONCEPT.id, None)  # a video with the app's own texts changes nothing
+    series.keep(studio.folder, CONCEPT.id, studio.video, first.output)
+    series.keep(studio.folder, CONCEPT.id, studio.video, {"design": None})  # the app's own texts
     studio.new_video()
     claude = Claude([design("new")], [judged(5)])
     studio.run(claude)

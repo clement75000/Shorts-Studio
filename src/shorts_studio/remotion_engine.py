@@ -23,6 +23,7 @@ from shorts_studio.modules import BadDesign, Paused, TextsError
 from shorts_studio.node import ToolError, check_node
 from shorts_studio.paths import REMOTION
 from shorts_studio.processes import awake, tie_to_app
+from shorts_studio.series import read_look, settings_of
 
 log = logging.getLogger(__name__)
 
@@ -88,6 +89,7 @@ class Remotion:
         job, answer = folder / f"{command}.json", folder / f"{command}-answer.json"
         answer.unlink(missing_ok=True)
         what = {"design": str(design.resolve()) if design else None, "texts": texts}
+        what["look"] = read_look(design) if design else {}
         what |= {"out": str(out.resolve()), "answer": str(answer.resolve())} | options
         job.write_text(json.dumps(what), encoding="utf-8")
         said = folder / f"{command}.txt"
@@ -201,6 +203,9 @@ def _key(design: Path | None, texts: Mapping[str, Any], percent: int) -> str:
     """Another design, text, size or version of the kit gives other pictures."""
     made = hashlib.sha256(json.dumps(texts, sort_keys=True).encode())
     made.update(str(percent).encode())
+    settings = settings_of(design) if design else None
+    if settings and settings.is_file():
+        made.update(settings.read_bytes())
     for path in (design, SCRIPT, LOCK, *sorted((REMOTION / "src").rglob("*.ts*"))):
         made.update(_digest(path).encode() if path else b"standard")
     return made.hexdigest()[:20]

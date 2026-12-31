@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
-from shorts_studio import chat, parts, skill_log, soundtrack, texts
+from shorts_studio import chat, parts, series, skill_log, soundtrack
 from shorts_studio.azure_voice import AzureVoice
 from shorts_studio.composer import Composer
 from shorts_studio.concept_step import LONGEST_THEME, adoption, check_free
@@ -635,7 +635,7 @@ def create_app(
         try:
             name = store.project(video).concept
             parts.install((shown.output or {}).get("kept"), concepts.get(name))
-            texts.keep(database.parent, name, (shown.output or {}).get("design"))
+            series.keep(database.parent, name, video, shown.output or {})
         except OSError as error:
             raise NotAllowed(
                 f"The 3D parts or the texts could not be saved, so try again: {error}"

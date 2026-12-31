@@ -1,13 +1,17 @@
-import { useEffect, useState } from "react";
+import { type ComponentType, useEffect, useState } from "react";
 import { AbsoluteFill, Composition, useDelayRender } from "remotion";
 import Design from "texts-design";
 import { Checker } from "./Checker";
 import { loadFonts } from "./kit/fonts";
-import type { Texts } from "./kit/texts";
+import type { Look, Texts } from "./kit/texts";
+
+type Props = { texts: Texts; look: Look };
 
 const PAGE = "texts-page";
 
-const Video = ({ texts }: { texts: Texts }) => {
+const Page = Design as ComponentType<Props>;
+
+const Video = ({ texts, look }: Props) => {
   const { delayRender, continueRender, cancelRender } = useDelayRender();
   const [waits] = useState(() => delayRender("Loading the fonts"));
   const [isReady, setReady] = useState(false);
@@ -28,7 +32,7 @@ const Video = ({ texts }: { texts: Texts }) => {
   return (
     <>
       <AbsoluteFill id={PAGE}>
-        <Design texts={texts} />
+        <Page texts={texts} look={look} />
       </AbsoluteFill>
       <Checker page={PAGE} texts={texts} />
     </>
@@ -58,7 +62,7 @@ export const Root = () => (
     height={NOTHING.height}
     fps={NOTHING.fps}
     durationInFrames={NOTHING.frames}
-    defaultProps={{ texts: NOTHING }}
+    defaultProps={{ texts: NOTHING, look: {} }}
     calculateMetadata={({ props: { texts } }) => ({
       width: texts.width,
       height: texts.height,

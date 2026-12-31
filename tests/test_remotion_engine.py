@@ -14,8 +14,9 @@ from pathlib import Path
 
 import imageio_ffmpeg
 import pytest
+from theatre import CONCEPT
 
-from shorts_studio import cli, remotion_engine, texts_tools
+from shorts_studio import cli, remotion_engine, series, texts_tools
 from shorts_studio.fakes import FakeTextEngine, _plain_png
 from shorts_studio.modules import BadDesign, Paused, TextsError
 from shorts_studio.paths import REMOTION, SKILLS
@@ -272,7 +273,12 @@ def full() -> dict:
 def test_the_apps_own_design_is_right(tmp_path: Path) -> None:
     # One start of the browser for all, because each takes long.
     engine = Remotion(tmp_path)
-    assert engine.check(None, full(), tmp_path / "try") == []
+    hard = series.other_video(CONCEPT)
+    after = hard["frames"]
+    face = {"id": "maid", "speaker": 1, "from": after - 30, "to": after}
+    hard["faces"] = [face | {"boxes": [[300, 1200, 700, 1400]]}]
+    hard["shots"] = [{"from": 0, "to": after - 30}, {"from": after - 30, "to": after}]
+    assert engine.check(None, hard, tmp_path / "try") == []
     [picture] = engine.stills(None, sample(), tmp_path / "try", [20], 40)
     start = picture.read_bytes()[:26]
     assert start[16:24] == (432).to_bytes(4) + (768).to_bytes(4)
@@ -283,7 +289,7 @@ def test_the_apps_own_design_is_right(tmp_path: Path) -> None:
 def test_mistakes_in_a_design_are_measured(tmp_path: Path) -> None:
     wrong = changed(
         tmp_path,
-        ("fontSize: 82", "fontSize: 40"),
+        ("fontSize: Math.min(82, ...sizes)", "fontSize: 40"),
         ("top,\n        height: LINES", "top: 1700,\n        height: LINES"),
         ("opacity: seen,", "opacity: 0.2,"),
         ("<Extra texts={texts} />", '<Extra texts={texts} /><b>{"Year " + 80}</b>'),
@@ -301,10 +307,17 @@ def test_a_covered_face_and_a_missing_graphic_are_mistakes(tmp_path: Path) -> No
         tmp_path,
         ("top,\n        height: LINES", "top: 1170,\n        height: LINES"),
         ("<Graphics texts={texts} />", ""),
+        ("function Design({ texts }: { texts: Texts })", "function Design({ texts, look }: any)"),
+        (
+            "<Countdown texts={texts} />",
+            "{look.showsAll ? <Countdown texts={texts} /> : null}",
+        ),
     )
+    series.settings_of(wrong).write_text('{"showsAll": 0}', encoding="utf-8")
     found = "\n".join(Remotion(tmp_path).check(wrong, full(), tmp_path / "try"))
     assert "covers the face of maid" in found
     assert 'the graphic "ship 20 m tower 40 m" cannot be read' in found
+    assert "the countdown" in found  # the design read its settings
 
 
 @real
