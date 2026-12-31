@@ -11,6 +11,15 @@
 {% macro show_storyboard(board, address, wishes=0) %}
 {% set plan = board.plan %}
 {% if board.result.problem %}<p class="error">{{ board.result.problem }}. Judge them yourself.</p>{% endif %}
+{% if board.result.video %}
+<div class="screening">
+<video controls playsinline preload="metadata" src="{{ address }}/storyboard/{{ board.number }}/video"></video>
+<div class="notes">
+<p><strong>Play it once.</strong> Each picture stays as long as its shot, with the real voice. Nothing moves yet, so judge the rhythm: where it is slow, where it goes too fast, and whether the first seconds hold you.</p>
+<p class="when">The captions are plain here. Their design comes after you approve.</p>
+</div>
+</div>
+{% elif board.result.video_problem %}<p class="error">{{ board.result.video_problem }}</p>{% endif %}
 {% for change in board.changes("") %}{{ show_change(change, address, board) }}{% endfor %}
 {% if board.result.unsolved %}
 <p><strong>The art director still sees:</strong></p>

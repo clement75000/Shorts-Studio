@@ -11,12 +11,14 @@ import pytest
 from starlette.testclient import TestClient
 from theatre import CONCEPT
 
+from shorts_studio import storyboard
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
 from shorts_studio.fakes import FakeClaude, FakeEngine3D, fake_modules
 from shorts_studio.modules import Modules, PlanLimit
 from shorts_studio.real_steps import real_functions
 from shorts_studio.store import NotAllowed, Store
+from shorts_studio.video import measure
 from shorts_studio.worker import Worker
 
 ADDRESS = "127.0.0.1:8420"
@@ -353,3 +355,38 @@ def test_a_note_for_the_3d_work_does_not_change_the_plan(studio, browser) -> Non
 def test_a_wrong_choice_is_refused(studio, browser) -> None:
     assert refuse(studio, browser, "storyboard", "x", redo="idea").status_code == 409
     assert studio.state("storyboard") == "needs_approval"
+
+
+# --- The moving storyboard ---
+
+
+def with_a_voice(new: Studio, audio: Path) -> None:
+    line = {"id": "line-1", "text": "Words", "start": 0.0, "end": 3.0, "speaker": ""}
+    script = {"facts": {}, "lines": [{"id": "line-1", "on_screen": ""}], "source_note": ""}
+    voice = BEFORE["voice"] | {"audio": str(audio), "lines": [line]}
+    for step, output in {"script": script, "voice": voice}.items():
+        new.store.retry(new.video, step)
+        new.store.finish(new.store.start(new.video, step), output)
+        if step == "script":
+            approve(new, step)
+
+
+def test_the_pictures_play_with_the_voice(new, browser, monkeypatch) -> None:
+    monkeypatch.setattr(storyboard, "PREVIEW_PERCENT", 50)  # an even size, as real pictures have
+    speech = fake_modules().voice.speak("one two three four five", new.folder / "voice.wav")
+    with_a_voice(new, speech.audio)
+    new.run()
+    made = Path(new.last("storyboard").output["video"])
+    assert measure(made).seconds == pytest.approx(3, abs=0.1)
+    address = f"{new.page}/storyboard/1/video"
+    assert f'src="{address}"' in browser.get(new.page).text
+    assert browser.get(address).headers["content-type"] == "video/mp4"
+    assert "Shot 2, 1.0 s, from 1.0 s" in new.claude.asked[0]
+
+
+def test_a_storyboard_without_its_video_can_still_be_judged(new, browser) -> None:
+    with_a_voice(new, new.folder / "lost.wav")
+    new.run()
+    assert new.state("storyboard") == "needs_approval"
+    assert "could not be played with the voice" in browser.get(new.page).text
+    assert browser.get(f"{new.page}/storyboard/1/video").status_code == 404

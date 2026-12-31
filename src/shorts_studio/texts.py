@@ -175,14 +175,19 @@ def over_video(job: Job, concept: Concept, percent: int) -> Path | None:
     if not voice:
         return None
     if STEP not in job.results:
-        plain = job.folder / "texts.ass"
-        script = job.results["script"]
-        write_texts(plain, voice["words"], voice["lines"], **_common(job, concept, script))
-        return plain
+        return plain_captions(job, concept)
     design = job.results[STEP]["design"]
     place = job.folder / "texts"
     engine = job.modules.texts
     return engine.render(Path(design) if design else None, data_of(job, concept), place, percent)
+
+
+def plain_captions(job: Job, concept: Concept) -> Path:
+    """The captions of FFmpeg: they need no design, so they are ready at once."""
+    voice, plain = job.results["voice"], job.folder / "texts.ass"
+    common = _common(job, concept, job.results["script"])
+    write_texts(plain, voice["words"], voice["lines"], **common)
+    return plain
 
 
 def _common(job: Job, concept: Concept, script: Mapping[str, Any]) -> dict[str, Any]:
