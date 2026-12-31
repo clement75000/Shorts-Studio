@@ -938,11 +938,9 @@ def create_app(
         """Claude makes three looks. The owner may say what they want, and add examples."""
         if demo:
             raise NotAllowed("The demo has no real scenes to show new looks on")
-        form = await request.form()
-        wish = " ".join(str(form.get("wish", "")).split())
+        wish, given = await _words_and_examples(request, "wish")
         if len(wish) > LONGEST_LOOK_WISH:
             raise NotAllowed(f"Describe the look in at most {LONGEST_LOOK_WISH} characters")
-        given = [str(text) for text in form.getlist("example") if text]
         names = [c.id for c in [*concepts.values()] if c.universe and c.universe.id == universe]
         if not names:
             raise LookupError("There is no such universe")
@@ -963,19 +961,58 @@ def create_app(
         return to_universe(universe)
 
     @app.post("/universes/{universe}/looks/{number}/{look}/change")
-    def change_a_look(
-        universe: str, number: int, look: str, note: Annotated[str, Form()] = ""
-    ) -> Response:
-        """The owner says in words what should be different in one of the looks."""
-        note = " ".join(note.split())
+    async def change_a_look(request: Request, universe: str, number: int, look: str) -> Response:
+        """The owner says what should be different in one of the looks, also with examples."""
+        note, given = await _words_and_examples(request, "note")
         if not note or len(note) > LONGEST_LOOK_WISH:
             raise NotAllowed(f"Say what should change, in 1 to {LONGEST_LOOK_WISH} characters")
         with open_store() as store:
             asked = _asked(store, universe, number)
-            name = _shown_look(asked, look)["name"]
-            change = {"request": number, "look": look, "name": name, "note": note}
-            store.ask_for_looks(universe, asked.project_id, {"wish": note, "change": change})
+            change = {
+                "request": number,
+                "look": look,
+                "name": _shown_look(asked, look)["name"],
+                "note": note,
+                "stage": asked.output.get("stage", looks.DEVELOPED),
+                "examples": bool(given),
+            }
+            saved = looks.save_examples(database.parent, universe, given)
+            kept = saved if given else _examples_of(asked)
+            new = {"wish": note, "change": change, **kept}
+            store.ask_for_looks(universe, asked.project_id, new)
         return to_universe(universe)
+
+    @app.post("/universes/{universe}/looks/{number}/{look}/develop")
+    def develop_a_look(universe: str, number: int, look: str) -> Response:
+        """The owner picked a look from its first picture: Claude makes it ready to use."""
+        with open_store() as store:
+            asked = _asked(store, universe, number)
+            shown = _shown_look(asked, look)
+            if look == looks.CURRENT or asked.output.get("stage") != looks.PICTURE:
+                raise NotAllowed("This look is already developed")
+            change = {
+                "request": number,
+                "look": look,
+                "develop": True,
+                "name": shown["name"],
+                "words": shown["look"],
+                "why": shown["why"],
+            }
+            new = {"wish": asked.request.get("wish", ""), "change": change, **_examples_of(asked)}
+            store.ask_for_looks(universe, asked.project_id, new)
+        return to_universe(universe)
+
+    async def _words_and_examples(request: Request, field: str) -> tuple[str, list[str]]:
+        form = await request.form()
+        words = " ".join(str(form.get(field, "")).split())
+        return words, [str(text) for text in form.getlist("example") if text]
+
+    def _examples_of(asked: LookRequest) -> dict[str, Any]:
+        """The bar stays the same while a look goes on."""
+        return {
+            "examples": asked.request.get("examples", []),
+            "examples_in": asked.request.get("examples_in", ""),
+        }
 
     @app.post("/universes/{universe}/looks/{number}/{look}/use")
     def use_a_look(universe: str, number: int, look: str) -> Response:

@@ -1,10 +1,39 @@
 {# New looks for a universe: what Claude proposed, and the button that asks for others. #}
 {% from "icons.html" import icon %}
 {% from "skills.html" import show_skills %}
+{# The owner's examples: chosen, pasted or dropped. examples.js makes them smaller and adds them. #}
+{% macro examples(id) %}
+<div class="examples" data-most="3">
+  <label for="{{ id }}">Pictures of a look you like, at most 3</label>
+  <p class="when">Copy a picture anywhere, then press Ctrl+V here. You can also drop files on this box, or choose them.</p>
+  <div class="ways"><button type="button" class="paste">{{ icon("paste") }}Paste a picture</button> <input id="{{ id }}" type="file" accept="image/*" multiple></div>
+  <ul></ul>
+  <p class="error" role="alert"></p>
+</div>
+{% endmacro %}
 {% macro show_looks(universe) %}
 {% set address = "/universes/%s/looks"|format(universe.id) %}
 {% set newest = universe.asked[0] if universe.asked else none %}
 {% set works = newest and newest.request.state in ("waiting", "running") %}
+{% if not works and not demo %}
+<details class="fold main" id="improve-{{ universe.id }}">
+  <summary>{{ icon("ask") }}{{ "Ask for three other looks" if universe.asked else "Improve the look" }}</summary>
+  {% if universe.can_ask %}
+  <form class="improve" method="post" action="{{ address }}">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <p>Claude makes one strong picture of your newest video in each of three looks, from close to the current one to a surprise. You pick one, and only that one is developed. Nothing changes until you use it.</p>
+    <label for="wish-{{ universe.id }}">What would you like? You can leave this empty</label>
+    <textarea id="wish-{{ universe.id }}" name="wish" rows="3" maxlength="{{ longest_look_wish }}" placeholder="Softer light, more colorful, like a handmade film…"></textarea>
+    {{ examples("examples-" ~ universe.id) }}
+    <p class="when">Claude tries to reach the level of your examples. They never appear in a video, and nothing is copied from them.</p>
+    <button class="ask">{{ icon("ask") }}Propose three looks</button>
+    <p class="when">This uses a part of your Claude plan and the graphics card, and can take one to two hours. Your videos wait during that time.</p>
+  </form>
+  {% else %}
+  <p class="when">Make the storyboard of a first video. Its scenes will show you each look.</p>
+  {% endif %}
+</details>
+{% endif %}
 {% for view in universe.asked if view.request.state != "done" or view.request.output.looks %}
 {% set asked = view.request %}
 {% if loop.first %}
@@ -17,48 +46,26 @@
     <button>{{ icon("again") }}Go on</button> <span class="when">The finished parts are kept.</span>
   </form>
   {% else %}
-  <h3>{% if asked.request.change %}Claude is changing the look “{{ asked.request.change.name }}”{% else %}Claude is making three new looks{% endif %}</h3>
+  <h3>{% if asked.request.change and asked.request.change.develop %}Claude is developing the look “{{ asked.request.change.name }}”{% elif asked.request.change %}Claude is changing the look “{{ asked.request.change.name }}”{% else %}Claude is making three new looks{% endif %}</h3>
   <p class="progress" role="status">{{ view.progress or asked.error or "It starts when the current step has finished" }}</p>
-  <p class="when">This can take {{ "about twenty minutes" if asked.request.change else "an hour" }}. You can close the page, and even the app: the finished parts are kept.</p>
+  <p class="when">This can take {{ "half an hour or more" if asked.request.change else "one to two hours" }}. You can close the page, and even the app: the finished parts are kept.</p>
   {% endif %}
   {% if view.skills %}<details class="fold" id="looks-{{ asked.id }}-skills"><summary>Skills at work</summary>{{ show_skills(view.skills, false) }}</details>{% endif %}
 {% elif asked.state == "done" %}
   <details class="fold" id="looks-{{ asked.id }}"><summary>Earlier proposals: {{ asked.output.looks|rejectattr("key", "equalto", "current")|map(attribute="name")|join(", ") }}</summary>{{ show_proposals(view, address, works) }}</details>
 {% endif %}
 {% endfor %}
-{% if not works and not demo %}
-<details class="fold" id="improve-{{ universe.id }}">
-  <summary>{{ "Ask for three other looks" if universe.asked else "Improve the look" }}</summary>
-  {% if universe.can_ask %}
-  <form class="improve" method="post" action="{{ address }}">
-    <input type="hidden" name="form_token" value="{{ form_token }}">
-    <p>Claude makes three looks, from close to the current one to a surprise. You compare them on the same scenes of your newest video. Nothing changes until you choose one.</p>
-    <label for="wish-{{ universe.id }}">What would you like? You can leave this empty</label>
-    <textarea id="wish-{{ universe.id }}" name="wish" rows="3" maxlength="{{ longest_look_wish }}" placeholder="Softer light, more colorful, like a handmade film…"></textarea>
-    <div class="examples" data-most="3">
-      <label for="examples-{{ universe.id }}">Pictures of a look you like, at most 3. You can also paste one here with Ctrl+V</label>
-      <input id="examples-{{ universe.id }}" type="file" accept="image/*" multiple>
-      <ul></ul>
-      <p class="error" role="alert"></p>
-    </div>
-    <p class="when">Your examples only guide Claude. They never appear in a video, and nothing is copied from them.</p>
-    <button class="ask">{{ icon("ask") }}Propose three looks</button>
-    <p class="when">This uses a part of your Claude plan and the graphics card, and can take an hour. Your videos wait during that time.</p>
-  </form>
-  {% else %}
-  <p class="when">Make the storyboard of a first video. Its scenes will show you each look.</p>
-  {% endif %}
-</details>
-{% endif %}
 {% endmacro %}
 
 {% macro show_proposals(view, address, works) %}
 {% set asked = view.request %}
-<h3>{% if asked.request.change %}The look that you changed, the best version first{% else %}New looks, the best first{% endif %}</h3>
+{% set developed = asked.output.stage != "picture" %}
+<h3>{% if asked.request.change and asked.request.change.develop %}The look that you picked, ready to use{% elif asked.request.change %}The look that you changed, the best version first{% else %}New looks, the best first{% endif %}</h3>
 {% if view.in_use %}<p><strong>New videos get {{ asked.output.looks|selectattr("key", "equalto", view.in_use)|map(attribute="name")|first }}.</strong> A video in progress keeps its style until you press “Use the new style” on its page.</p>{% endif %}
 <p>{{ asked.output.why }}</p>
 <p class="when">{% if asked.output.agree %}The art director compared them twice without knowing which is the current one, and put the same one first.{% else %}The art director compared them twice, and did not put the same one first. They are close, so trust your eyes.{% endif %}</p>
-<ol class="looks">
+{% if not developed %}<p>Pick the one you like. Claude then makes its other scenes and a short clip, and you can use it.</p>{% endif %}
+<ol class="looks{% if not developed %} one{% endif %}">
   {% for look in asked.output.looks %}
   <li{% if look.key == "current" %} class="current"{% endif %}>
     <h4>{{ loop.index }}. {{ look.name }}{% if look.key == "current" %} <span class="label">{{ "Your look before" if view.in_use else "Your look now" }}</span>{% elif look.key == view.in_use %} <span class="label">In use</span>{% endif %}</h4>
@@ -68,7 +75,8 @@
       <li><a href="{{ picture }}"><img src="{{ picture }}" alt="{{ shot|shot_name }} in the look {{ look.name }}" loading="lazy" width="432" height="768"></a></li>
       {% endfor %}
     </ul>
-    {% if look.clip %}<details id="clip-{{ asked.id }}-{{ look.key }}"><summary>Play two seconds of it</summary><video controls loop playsinline preload="none" src="{{ address }}/{{ asked.id }}/{{ look.key }}/clip"></video></details>
+    {% if not developed %}
+    {% elif look.clip %}<details id="clip-{{ asked.id }}-{{ look.key }}"><summary>Play two seconds of it</summary><video controls loop playsinline preload="none" src="{{ address }}/{{ asked.id }}/{{ look.key }}/clip"></video></details>
     {% else %}<p class="error">The app could not make a clip of this look, so it cannot be used.</p>{% endif %}
     <p>{{ look.look }}</p>
     {% if look.why %}<p>{{ look.why }}</p>{% endif %}
@@ -83,12 +91,19 @@
       <span class="when">For new videos. Your look of now is kept, and you can go back to it.</span>
     </form>
     {% endif %}
+    {% if not developed and not works and look.key != "current" %}
+    <form method="post" action="{{ address }}/{{ asked.id }}/{{ look.key }}/develop">
+      <input type="hidden" name="form_token" value="{{ form_token }}">
+      <button class="yes">{{ icon("yes") }}Develop this look</button>
+    </form>
+    {% endif %}
     {% if not works %}
     <details id="change-{{ asked.id }}-{{ look.key }}"><summary>Ask for a change of this look</summary>
       <form class="improve" method="post" action="{{ address }}/{{ asked.id }}/{{ look.key }}/change">
         <input type="hidden" name="form_token" value="{{ form_token }}">
         <label for="note-{{ asked.id }}-{{ look.key }}">What should be different?</label>
         <textarea id="note-{{ asked.id }}-{{ look.key }}" name="note" rows="2" maxlength="{{ longest_look_wish }}" required placeholder="Less grain, a darker sky…"></textarea>
+        {{ examples("examples-%d-%s"|format(asked.id, look.key)) }}
         <button class="ask">{{ icon("ask") }}Ask Claude to change it</button>
       </form>
     </details>

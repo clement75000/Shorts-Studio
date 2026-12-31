@@ -1,4 +1,4 @@
-// The owner's examples of a look, chosen or pasted. They are made smaller here, then sent with the form.
+// The owner's examples of a look, chosen, pasted or dropped. They are made smaller here, then sent with the form.
 const LONGEST_SIDE = 1280; // pixels: enough to see a look
 const examplesPage = document.getElementById("page");
 
@@ -46,10 +46,51 @@ examplesPage.addEventListener("change", (event) => {
   event.target.value = ""; // the same file can be chosen again after it was removed
 });
 
+// The form that the owner is using, or the only one that is open.
+function openBox(target) {
+  const near = target?.closest?.(".improve")?.querySelector(".examples");
+  if (near) return near;
+  const open = [...examplesPage.querySelectorAll(".examples")].filter((box) => box.checkVisibility());
+  return open.length === 1 ? open[0] : null;
+}
+
+const picturesIn = (transfer) => [...(transfer?.files ?? [])].filter((file) => file.type.startsWith("image/"));
+
 document.addEventListener("paste", (event) => {
-  const box = document.activeElement?.closest(".improve")?.querySelector(".examples");
-  const pictures = [...(event.clipboardData?.files ?? [])].filter((file) => file.type.startsWith("image/"));
+  const box = openBox(document.activeElement);
+  const pictures = picturesIn(event.clipboardData);
   if (!box || !pictures.length) return;
   event.preventDefault();
   for (const file of pictures) addExample(box, file);
+});
+
+examplesPage.addEventListener("click", async (event) => {
+  const button = event.target.closest(".examples .paste");
+  if (!button) return;
+  const box = button.closest(".examples");
+  const problem = box.querySelector(".error");
+  problem.textContent = "";
+  try {
+    let found = false;
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find((name) => name.startsWith("image/"));
+      if (!type) continue;
+      found = true;
+      await addExample(box, await item.getType(type));
+    }
+    if (!found) problem.textContent = "There is no picture to paste. Copy one first, for example with a right click on it.";
+  } catch {
+    problem.textContent = "The browser did not allow it. Press Ctrl+V instead.";
+  }
+});
+
+// Without this, a picture that is dropped beside the box would replace the page.
+document.addEventListener("dragover", (event) => {
+  if (openBox(event.target)) event.preventDefault();
+});
+document.addEventListener("drop", (event) => {
+  const box = openBox(event.target);
+  if (!box) return;
+  event.preventDefault();
+  for (const file of picturesIn(event.dataTransfer)) addExample(box, file);
 });
