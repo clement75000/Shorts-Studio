@@ -4,7 +4,7 @@ Every tool has a real version and a fake one (see fakes.py). The rest of the app
 these descriptions, so a tool can be replaced without changing anything else.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -123,6 +123,39 @@ class Paused(Exception):
     """The app is closing. The step waits, and goes on at the next start."""
 
 
+class TextsError(Exception):
+    """The texts of a video could not be drawn. The message says why."""
+
+
+class BadDesign(Exception):
+    """This design may not run, or it stops. The message says what to repair."""
+
+
+class TextEngine(Protocol):
+    """Draws the animated texts over a video. A design is code; None is the app's own."""
+
+    def check(self, design: Path | None, texts: Mapping[str, Any], folder: Path) -> list[str]:
+        """Measures the design in every picture. Returns what a viewer could not read.
+
+        Raises BadDesign if its code may not run or stops, as the other two do.
+        """
+
+    def stills(
+        self,
+        design: Path | None,
+        texts: Mapping[str, Any],
+        folder: Path,
+        frames: Sequence[int],
+        percent: int,
+    ) -> list[Path]:
+        """Makes some of the pictures, counted from 1. They are transparent."""
+
+    def render(
+        self, design: Path | None, texts: Mapping[str, Any], folder: Path, percent: int = 100
+    ) -> Path:
+        """Makes every picture. Returns the folder that has them: text_0001.png, and so on."""
+
+
 class YouTube(Protocol):
     def upload(self, video: Path, title: str, description: str) -> str:
         """Uploads a private video and returns its YouTube ID.
@@ -156,3 +189,4 @@ class Modules:
     engine: Engine3D
     youtube: YouTube
     pages: Pages
+    texts: TextEngine

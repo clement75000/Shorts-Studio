@@ -25,6 +25,7 @@ from shorts_studio.narration import narrate
 from shorts_studio.pages import WebPages
 from shorts_studio.paths import PRONUNCIATIONS, UNIVERSES
 from shorts_studio.preview import make_preview
+from shorts_studio.remotion_engine import Remotion
 from shorts_studio.render import render_video
 from shorts_studio.script import write_script
 from shorts_studio.shots import plan_shots
@@ -51,6 +52,7 @@ def real_modules(data: Path) -> Modules:
         engine=Blender(data),
         youtube=NotConnected("YouTube"),
         pages=WebPages(),
+        texts=Remotion(data),
     )
 
 

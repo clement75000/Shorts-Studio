@@ -14,7 +14,13 @@ from typing import Any
 
 from shorts_studio.chat import Talk
 from shorts_studio.database import open_database
-from shorts_studio.fakes import FakeCompany, FakeEngine3D, FakePages, FakeYouTube
+from shorts_studio.fakes import (
+    FakeCompany,
+    FakeEngine3D,
+    FakePages,
+    FakeTextEngine,
+    FakeYouTube,
+)
 from shorts_studio.modules import FRAMES_PER_SECOND, Modules, Shot
 from shorts_studio.narration import narrate
 from shorts_studio.paths import PRONUNCIATIONS
@@ -151,7 +157,14 @@ class DemoClaude:
 
 
 def demo_modules() -> Modules:
-    return Modules(DemoClaude(), FakeCompany(), FakeEngine3D(), FakeYouTube(), FakePages())
+    return Modules(
+        DemoClaude(),
+        FakeCompany(),
+        FakeEngine3D(),
+        FakeYouTube(),
+        FakePages(),
+        FakeTextEngine(),
+    )
 
 
 def add_demo_video(store: Store, title: str = "Demo video") -> int:

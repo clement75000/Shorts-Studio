@@ -2,7 +2,7 @@
 
 import re
 import subprocess
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -17,6 +17,7 @@ MOST_WORDS, MOST_LETTERS = 4, 20  # in one caption
 SILENCE = -60  # LUFS
 LOUDNESS = -14  # LUFS; about the level that YouTube plays videos at
 NO_PEAKS = "alimiter=limit=0.84:level=disabled"  # at most -1.5 dB, so nothing crackles
+TEXT_PICTURES = "text_%04d.png"  # as the text engine names them
 STAYS = 0.35  # seconds that a caption stays after its last word
 
 # Positions leave room for YouTube's own buttons, at the bottom and on the right.
@@ -63,10 +64,7 @@ def write_texts(
 ) -> None:
     """Writes the captions, the countdown, the source note and the extra texts of the video."""
     events, colors = [], _colors(lines)
-    captions = group_words(words)
-    for number, caption in enumerate(captions):
-        after = captions[number + 1][0]["start"] if number + 1 < len(captions) else seconds
-        last = min(after, caption[-1]["end"] + STAYS)
+    for caption, last in _timed_captions(words, seconds):
         color = colors.get(caption[0]["line"], "")
         after_word = color or NARRATOR
         for place, word in enumerate(caption):
@@ -77,13 +75,8 @@ def write_texts(
                 for w in caption
             ]
             events.append((start, end, "caption", color + " ".join(shown)))
-    if countdown:
-        # It reaches zero half a second before the end, so that the zero can be seen.
-        each = max(0.1, seconds - 0.5) / countdown
-        for left in range(countdown, -1, -1):
-            start = (countdown - left) * each
-            end = seconds if left == 0 else start + each
-            events.append((start, end, "countdown", f"{left // 60}:{left % 60:02}"))
+    for start, end, text in _timed_countdown(countdown, seconds):
+        events.append((start, end, "countdown", text))
     if note:
         events.append((0, seconds, "note", _plain(note)))
     for line in lines:
@@ -98,15 +91,81 @@ def write_texts(
     path.write_text(STYLES + body, encoding="utf-8")
 
 
+def text_data(
+    words: Sequence[Mapping[str, Any]],
+    lines: Sequence[Mapping[str, Any]],
+    seconds: float,
+    note: str = "",
+    extras: Mapping[str, str] | None = None,
+    countdown: int | None = None,
+) -> dict[str, Any]:
+    """The same texts for an animated design, with picture numbers in place of seconds.
+
+    `remotion/src/kit/texts.ts` describes this format.
+    """
+    frames = round(seconds * FRAMES_PER_SECOND)
+
+    def times(start: float, end: float) -> dict[str, int]:
+        first = min(round(start * FRAMES_PER_SECOND), frames - 1)
+        return {"from": first, "to": min(max(first + 1, round(end * FRAMES_PER_SECOND)), frames)}
+
+    speakers = _speakers(lines)
+    return {
+        "width": WIDTH,
+        "height": HEIGHT,
+        "fps": FRAMES_PER_SECOND,
+        "frames": frames,
+        "captions": [
+            times(caption[0]["start"], last)
+            | {
+                "speaker": speakers.get(caption[0]["line"], 0),
+                "words": [{"text": w["text"]} | times(w["start"], w["end"]) for w in caption],
+            }
+            for caption, last in _timed_captions(words, seconds)
+        ],
+        "countdown": [
+            times(start, end) | {"text": text}
+            for start, end, text in _timed_countdown(countdown, seconds)
+        ],
+        "note": note,
+        "extras": [
+            times(line["start"], line["end"] + STAYS) | {"text": text}
+            for line in lines
+            if (text := (extras or {}).get(line["id"], ""))
+        ],
+    }
+
+
+def _timed_captions(
+    words: Sequence[Mapping[str, Any]], seconds: float
+) -> Iterator[tuple[list[Mapping[str, Any]], float]]:
+    """Each caption, and when it leaves."""
+    captions = group_words(words)
+    for number, caption in enumerate(captions):
+        after = captions[number + 1][0]["start"] if number + 1 < len(captions) else seconds
+        yield caption, min(after, caption[-1]["end"] + STAYS)
+
+
+def _timed_countdown(countdown: int | None, seconds: float) -> Iterator[tuple[float, float, str]]:
+    if not countdown:
+        return
+    # It reaches zero half a second before the end, so that the zero can be seen.
+    each = max(0.1, seconds - 0.5) / countdown
+    for left in range(countdown, -1, -1):
+        start = (countdown - left) * each
+        yield start, seconds if left == 0 else start + each, f"{left // 60}:{left % 60:02}"
+
+
 def _colors(lines: Sequence[Mapping[str, Any]]) -> dict[str, str]:
     """The color of the lines that a character says. The narrator's captions stay white."""
+    return {line: CHARACTERS[(n - 1) % len(CHARACTERS)] for line, n in _speakers(lines).items()}
+
+
+def _speakers(lines: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """The number of the character who says each line, from 1. The narrator's are left out."""
     said = {line["id"]: line["speaker"] for line in lines if line.get("speaker", "")}
     people = [who for who in dict.fromkeys(said.values()) if who != dialogue.NARRATOR]
-    return {
-        line: CHARACTERS[people.index(who) % len(CHARACTERS)]
-        for line, who in said.items()
-        if who in people
-    }
+    return {line: people.index(who) + 1 for line, who in said.items() if who in people}
 
 
 def group_words(words: Sequence[Mapping[str, Any]]) -> list[list[Mapping[str, Any]]]:
@@ -138,17 +197,31 @@ def _clock(seconds: float) -> str:
 def make_video(
     frames: Sequence[Path], audio: Path | None, texts: Path | None, video: Path, quality: int = 23
 ) -> None:
-    """Sends the pictures to FFmpeg one after the other. A lower `quality` number is better."""
+    """Sends the pictures to FFmpeg one after the other. A lower `quality` number is better.
+
+    `texts` is a file of captions, or a folder of transparent pictures to lay over the video.
+    """
     if not frames:
         raise VideoError("There are no pictures to join")
     command = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error"]
     command += ["-f", "image2pipe", "-framerate", str(FRAMES_PER_SECOND), "-c:v", "png", "-i", "-"]
     if audio:
         command += ["-i", str(audio.resolve())]
+    drawn = texts is not None and texts.is_dir()
+    if drawn:
+        command += ["-f", "image2", "-framerate", str(FRAMES_PER_SECOND), "-start_number", "1"]
+        command += ["-i", str(texts.resolve() / TEXT_PICTURES)]
     # The name is relative, because a Windows path has characters that FFmpeg reads as orders.
-    filters = [f"subtitles={texts.name}"] if texts else []
+    filters = [f"subtitles={texts.name}"] if texts and not drawn else []
     filters.append("scale=out_color_matrix=bt709:out_range=tv,format=yuv420p")
-    command += ["-vf", ",".join(filters)]
+    if drawn:
+        # Mixed as red, green and blue, so that the colors stay exact.
+        number = 2 if audio else 1
+        layers = f"[0:v]format=gbrp[a];[{number}:v]format=gbrap[b];[a][b]overlay=format=gbrp,"
+        command += ["-filter_complex", f"{layers}{','.join(filters)}[v]", "-map", "[v]"]
+        command += ["-map", "1:a"] if audio else []
+    else:
+        command += ["-vf", ",".join(filters)]
     command += ["-c:v", "libx264", "-crf", str(quality), "-preset", "medium"]
     # Without these marks, some players would show slightly different colors.
     command += ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
@@ -165,7 +238,7 @@ def make_video(
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
             stderr=output,
-            cwd=texts.parent if texts else None,
+            cwd=texts.parent if texts and not drawn else None,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         try:

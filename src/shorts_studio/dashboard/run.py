@@ -12,7 +12,7 @@ from pathlib import Path
 
 import uvicorn
 
-from shorts_studio import demo
+from shorts_studio import demo, remotion_engine
 from shorts_studio.concepts import Concept, load_concepts
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
@@ -69,7 +69,7 @@ def worker_thread(
     finally:
         stop.set()
         # A render or Claude's 3D work can take hours. It stops now, and goes on at the next start.
-        for tool in (modules.engine, modules.claude):
+        for tool in (modules.engine, modules.claude, modules.texts):
             if close := getattr(tool, "stop", None):
                 close()
         if thread.is_alive():
@@ -140,6 +140,7 @@ def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -
             functions = real_functions(concepts)
             with only_worker(DATA):
                 update_skills()  # before any step reads them
+                remotion_engine.prepare()
                 with worker_thread(DATA, functions, real_modules(DATA), learns=True) as worker:
                     _serve(
                         DATA, port, worker, open_browser, use_demo, functions, concepts, problems

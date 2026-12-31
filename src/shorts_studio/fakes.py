@@ -8,12 +8,12 @@ import struct
 import wave
 import zlib
 from array import array
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from shorts_studio.modules import Actor, Modules, Part, Shot, Speech, Word
+from shorts_studio.modules import Actor, BadDesign, Modules, Part, Shot, Speech, Word
 from shorts_studio.pages import PageError
 
 SECONDS_PER_WORD = 0.4
@@ -170,15 +170,69 @@ class FakePages:
         return self.texts[url]
 
 
+class FakeTextEngine:
+    """Makes empty pictures. A design that holds "BAD: reason" is refused for this reason."""
+
+    def __init__(self) -> None:
+        self.mistakes: list[list[str]] = []  # the answers of the next checks
+        self.drawn: list[Path | None] = []  # the design of each full render
+
+    def check(self, design: Path | None, texts: Mapping[str, Any], folder: Path) -> list[str]:
+        self._read(design)
+        return self.mistakes.pop(0) if self.mistakes else []
+
+    def stills(
+        self,
+        design: Path | None,
+        texts: Mapping[str, Any],
+        folder: Path,
+        frames: Sequence[int],
+        percent: int,
+    ) -> list[Path]:
+        self._read(design)
+        return [self._picture(folder / "stills", number, percent) for number in frames]
+
+    def render(
+        self, design: Path | None, texts: Mapping[str, Any], folder: Path, percent: int = 100
+    ) -> Path:
+        self._read(design)
+        self.drawn.append(design)
+        for number in range(1, texts["frames"] + 1):
+            self._picture(folder / "texts", number, percent)
+        return folder / "texts"
+
+    @staticmethod
+    def _read(design: Path | None) -> None:
+        code = design.read_text(encoding="utf-8") if design else ""
+        if "BAD: " in code:
+            raise BadDesign(code.split("BAD: ")[1].splitlines()[0])
+
+    @staticmethod
+    def _picture(folder: Path, number: int, percent: int) -> Path:
+        folder.mkdir(parents=True, exist_ok=True)
+        picture = folder / f"text_{number:04}.png"
+        picture.write_bytes(_plain_png(108 * percent // 100, 192 * percent // 100, bytes(4)))
+        return picture
+
+
 def fake_modules(answers: Sequence[Any] = ()) -> Modules:
-    return Modules(FakeClaude(answers), FakeVoice(), FakeEngine3D(), FakeYouTube(), FakePages())
+    return Modules(
+        FakeClaude(answers),
+        FakeVoice(),
+        FakeEngine3D(),
+        FakeYouTube(),
+        FakePages(),
+        FakeTextEngine(),
+    )
 
 
 def _plain_png(width: int, height: int, color: bytes) -> bytes:
+    """`color` has three bytes, or four with how much it hides."""
+
     def part(kind: bytes, data: bytes) -> bytes:
         length, check = len(data), zlib.crc32(kind + data)
         return struct.pack(">I", length) + kind + data + struct.pack(">I", check)
 
-    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    header = struct.pack(">IIBBBBB", width, height, 8, 6 if len(color) == 4 else 2, 0, 0, 0)
     pixels = zlib.compress((b"\0" + color * width) * height)
     return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", header) + part(b"IDAT", pixels) + part(b"IEND", b"")

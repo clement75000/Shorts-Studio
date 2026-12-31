@@ -113,7 +113,9 @@ class Studio:
         self.store, self.engine, self.folder = Store(connection), Engine(), folder
         fakes = fake_modules()
         self.claude = ArtDirector()
-        modules = Modules(self.claude, fakes.voice, self.engine, fakes.youtube, fakes.pages)
+        modules = Modules(
+            self.claude, fakes.voice, self.engine, fakes.youtube, fakes.pages, fakes.texts
+        )
         self.jobs = []
         self.functions = functions = real_functions({CONCEPT.id: CONCEPT})
         functions |= {"shot_list": self.note(PLAN), "preview": self.note({"video": None})}
