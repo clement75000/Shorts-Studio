@@ -11,7 +11,7 @@ import pytest
 from library import CONCEPTS, NO_UNIVERSES, UNIVERSES
 from starlette.testclient import TestClient
 
-from shorts_studio import folders, storyboard
+from shorts_studio import dashboard, folders, storyboard
 from shorts_studio.claude_code import ClaudeError
 from shorts_studio.concepts import load_concepts
 from shorts_studio.dashboard.app import LABELS, LESSON_GROUPS, create_app
@@ -627,3 +627,15 @@ def test_the_demo_moves_nothing(tmp_path, monkeypatch) -> None:
             answer = click(browser, f"/settings/{path}", folder=str(tmp_path.parent / "x"))
             assert answer.status_code == 409
     assert folders.read() == folders.Choice()
+
+
+def test_the_page_can_keep_every_opened_line_open() -> None:
+    """`refresh.js` knows them by their id. Without one, a line closes by itself after a second."""
+    templates = Path(dashboard.__file__).parent / "templates"
+    lines = [
+        (path.name, tag)
+        for path in templates.glob("*.html")
+        for tag in re.findall(r"<details\b[^>]*>", path.read_text(encoding="utf-8"))
+    ]
+    assert lines
+    assert [line for line in lines if " id=" not in line[1]] == []

@@ -27,7 +27,7 @@
   {% else %}
   <p class="when">No video of this universe has a picture yet.</p>
   {% endif %}
-  {{ show_universe(universe.world) }}
+  {{ show_universe(universe.world, "universe-" ~ universe.id) }}
   {% if universe.bible %}
   <details class="fold" id="bible-{{ universe.id }}"><summary>Every rule, as Claude's skill wrote them</summary><pre>{{ universe.bible }}</pre></details>
   {% endif %}

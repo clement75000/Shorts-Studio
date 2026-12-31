@@ -1,4 +1,4 @@
-{% macro show_universe(world) %}
+{% macro show_universe(world, prefix) %}
 <div class="universe">
   <h3>{{ world.name }}</h3>
   <p>{{ world.premise }}</p>
@@ -12,12 +12,12 @@
     {% if world.saved_style %}<dt>Style of new videos</dt><dd><strong>{{ world.saved_style.name }}</strong>, version {{ world.saved_style.version }}. {{ world.saved_style.look }} A video that already has its shots keeps the style it started with, unless you change it on its page.</dd>{% endif %}
   </dl>
   {% if world.rules_changed %}
-  <details><summary>{{ world.rules_changed|length }} visual rule{{ "s" if world.rules_changed|length != 1 }} that Claude changed for a style</summary>
+  <details id="{{ prefix }}-rules"><summary>{{ world.rules_changed|length }} visual rule{{ "s" if world.rules_changed|length != 1 }} that Claude changed for a style</summary>
     <ul>{% for change in world.rules_changed %}<li><strong>{{ change.value }}</strong> {{ change.why }} <span class="when">Before: {{ change.before }}</span></li>{% endfor %}</ul>
   </details>
   {% endif %}
-  {% if world.saved_style %}<details><summary>The guide of this style</summary><pre class="guide">{{ world.saved_style.guide }}</pre></details>{% endif %}
-  {% if world.new_look %}<details><summary>The new style guide</summary><pre class="guide">{{ world.new_look.guide }}</pre></details>{% endif %}
+  {% if world.saved_style %}<details id="{{ prefix }}-style"><summary>The guide of this style</summary><pre class="guide">{{ world.saved_style.guide }}</pre></details>{% endif %}
+  {% if world.new_look %}<details id="{{ prefix }}-look"><summary>The new style guide</summary><pre class="guide">{{ world.new_look.guide }}</pre></details>{% endif %}
   {% if world.palette %}
   <ul class="palette">
     {% for color in world.palette %}
