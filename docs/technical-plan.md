@@ -82,7 +82,7 @@ These are all the steps the app knows. A concept declares which ones it uses (se
 | 5 | Script | Narration, what characters say, and on-screen text, line by line | Approve the script, with its facts and sources |
 | 6 | Voice | Who has which voice, the audio, and the time of each word | |
 | 7 | Shot list | Shots, camera, objects, and lengths taken from the voice | |
-| 8 | Storyboard | One quick picture per shot, with simple versions of the places, clothes and things | Approve the pictures, or ask Claude for changes |
+| 8 | Storyboard | One quick picture per shot, with simple versions of the places, clothes and things, joined with the voice as a video | Approve the pictures, or ask Claude for changes |
 | 9 | Texts on screen | Claude's design of the captions, countdown, source note and extra words | |
 | 10 | Preview | Low-resolution video with voice and captions | Approve the preview |
 | 11 | Full render | Image frames per shot, at full size | |
@@ -286,6 +286,7 @@ The design of the texts gets its pages about animation and timing too.
 - **Claude finds and corrects the mistakes first.** The art director looks at the pictures, in a separate conversation that can only read files, and gets what Blender measured, such as two people in the same place. It gives at most six notes. Claude corrects the shot list under the same rules, and only the changed shots are drawn again. There are at most two corrections; the version with the fewest notes is used, and what is not solved is shown.
 - A corrected shot list becomes a new attempt of its own step, marked `corrected_during`, so that everything after it uses it (`Corrected` in `worker.py`).
 - The page shows each change: the picture before, who asked for it and why. The owner approves, or says in words what to change, for one shot or the whole video. Claude does it, and the art director looks again. There are no menus to edit a shot (owner's decision, 30 December 2026).
+- **The moving storyboard** (added on 31 December 2026): the pictures are joined with the voice and plain captions, each for the exact length of its shot. The owner hears the rhythm before the long 3D work. The art director also gets the times of the shots and a page about editing from the `motion-video-design` skill, and may ask for other lengths. It still cannot feel a rhythm: the owner judges it. If the video cannot be made, the page says so and the pictures can be approved without it.
 - Pictures are kept in `data/storyboards`, so only the shots that look different are made again. Drawing takes about 26 seconds per shot, measured on 30 December 2026 on four shots: 103 seconds in all, and 225 without `--quick`. That option of `stage.py` works out only the poses that one picture needs, and gives practically the same picture.
 - A refusal goes back to the shot list. When the owner refuses a preview, they choose who gets the note: the shot list, only the 3D work, or only the texts. `REDONE_BY` in `steps.py` holds these choices.
 - Videos made before this step do not have it.

@@ -5,6 +5,9 @@ this story. They show the places, the light and what
 the camera sees, not the finished look. The art director looks at them, Claude corrects the shots,
 and only the shots that changed are drawn again. Then the owner sees the result, with what was
 changed and why.
+
+The pictures are also joined with the voice, each for the length of its shot. So the owner hears and
+sees the rhythm of the video before the long 3D work.
 """
 
 import json
@@ -15,7 +18,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import art_direction, rough_scenes, storytelling, universe
+from shorts_studio import art_direction, motion, rough_scenes, storytelling, universe
 from shorts_studio.blender_engine import is_whole
 from shorts_studio.camera import MOVES
 from shorts_studio.concepts import Concept
@@ -26,6 +29,8 @@ from shorts_studio.render import PREVIEW_PERCENT, PROGRESS, shots_of
 from shorts_studio.schemas import TEXT, fields, list_of
 from shorts_studio.shots import correct_shots
 from shorts_studio.skill_log import at_work
+from shorts_studio.texts import plain_captions
+from shorts_studio.video import make_video
 from shorts_studio.worker import Corrected, Job
 
 log = logging.getLogger(__name__)
@@ -55,6 +60,9 @@ Ask yourself:
 - Does the first picture stop someone who scrolls?
 - Do the pictures tell the story without the sound, and do they differ enough from each other?
 - Does each picture show what the voice says at that moment, or something better?
+- Imagine that each picture stays for its length while the voice speaks; the times are given. Is
+  one there longer than it has something to show, or too short to be understood? Does a cut fall
+  in the middle of a thought? Are all the shots equally long, or does the opening start slowly?
 
 Give at most {MOST_NOTES} notes, the most important first, and none if the storyboard works. Each
 names the shot, or 0 for the whole plan, says what is wrong as it is seen, and gives one change.
@@ -124,7 +132,10 @@ def draw_storyboard(job: Job, concept: Concept) -> Any:
     for i, change in enumerate(changes):
         change["picture"] = f"before-{i}" if f"before-{i}" in kept else ""
     note_pictures(job.folder, best.pictures | kept, best.plan)
+    video, silent = _moving(job, concept, best)
     output = {
+        "video": str(video.resolve()) if video else None,
+        "video_problem": silent,
         "plan": best.plan,
         "pictures": {name: str(path) for name, path in best.pictures.items()},
         "scene": str(best.code.resolve()) if best.code else None,
@@ -157,6 +168,28 @@ def _draw(
             )
             note_pictures(job.folder, ready, plan)  # the page shows each picture at once
     return {shot.name: ready[shot.name] for shot in shots}
+
+
+def _moving(job: Job, concept: Concept, version: Version) -> tuple[Path | None, str | None]:
+    """The pictures as a video with the voice, and what went wrong if something did.
+
+    The storyboard can be judged without it, so a problem here never stops the step.
+    """
+    voice = job.results.get("voice") or {}
+    if not voice.get("audio"):
+        return None, None
+    _say(job, "Joining the pictures with the voice")
+    job = replace(job, results={**job.results, "shot_list": version.plan})
+    video = job.folder / "storyboard.mp4"
+    frames = [
+        version.pictures[s["name"]] for s in version.plan["shots"] for _ in range(s["frames"])
+    ]
+    try:
+        make_video(frames, Path(voice["audio"]), plain_captions(job, concept), video)
+    except Exception as error:
+        log.warning("The moving storyboard could not be made: %s", error)
+        return None, f"The storyboard could not be played with the voice: {error}"
+    return video, None
 
 
 def note_pictures(
@@ -237,6 +270,7 @@ def _question(
         PROMPT,
         art_direction.SKILL.page(art_direction.SCORECARD),
         storytelling.for_shots(concept.real_events),
+        motion.for_rhythm(),
         concept.style_guide,
         concept.world(universe.PICTURES),
         for_prompt(job.lessons),
@@ -246,7 +280,8 @@ def _question(
     for number, shot in enumerate(plan["shots"], 1):
         picture = pictures[shot["name"]]
         parts.append(
-            f"- Shot {number}, {shot['seconds']:.1f} s: {picture.relative_to(folder).as_posix()}\n"
+            f"- Shot {number}, {shot['seconds']:.1f} s, from {shot['start']:.1f} s:"
+            f" {picture.relative_to(folder).as_posix()}\n"
             f'  Shows: {shot["what"]} The voice says: "{shot["said"]}" Light: {shot["light"]}.'
             f" Camera: {shot['camera']['framing']}, {MOVES[shot['camera']['move']]}."
         )

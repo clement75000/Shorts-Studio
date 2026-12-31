@@ -115,6 +115,7 @@ def real_functions(
 def check_skills() -> None:
     """Every page that a step needs must be there. Raises SkillError if one is missing."""
     motion.SKILL.pages([*motion.FOR_SHOTS, *motion.FOR_REVIEW, *motion.FOR_ARTIST])
+    motion.SKILL.pages(motion.FOR_RHYTHM)
     pages = (storytelling.FOR_CONCEPT, storytelling.FOR_IDEAS, storytelling.FOR_SCRIPT)
     pages += (storytelling.FOR_EDITOR, storytelling.FOR_SHOTS, storytelling.FOR_DETAILS)
     storytelling.SKILL.pages([name for names in pages for name in names])

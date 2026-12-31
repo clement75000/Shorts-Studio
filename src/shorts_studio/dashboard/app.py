@@ -556,12 +556,12 @@ def create_app(
 
     @app.get("/videos/{video}/{step}/{number}/video")
     def watch(video: int, step: str, number: int) -> Response:
-        if step not in ("preview", "edit", "final_approval"):
+        if step not in ("storyboard", "preview", "edit", "final_approval"):
             raise LookupError("This step makes no video")
         with open_store() as store:
             attempts = store.attempts(video, step)
         output = attempts[number - 1].output if 1 <= number <= len(attempts) else None
-        if not output or "video" not in output or not Path(output["video"]).is_file():
+        if not output or not output.get("video") or not Path(output["video"]).is_file():
             raise LookupError("There is no such video")
         return FileResponse(output["video"], media_type="video/mp4")
 
