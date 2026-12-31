@@ -8,4 +8,4 @@ export const SAFE = { left: 60, right: 1020, top: 100, bottom: 1440 } as const;
 export const BUTTONS = { left: 920, top: 860 } as const;
 
 /** The smallest letters of each role, in pixels. */
-export const SMALLEST: Record<Role, number> = { caption: 60, countdown: 64, note: 30, extra: 44 };
+export const SMALLEST: Record<Role, number> = { caption: 60, countdown: 64, note: 30, extra: 44, graphic: 34 };

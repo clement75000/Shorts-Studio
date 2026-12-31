@@ -44,6 +44,7 @@ const NOTHING: Texts = {
   countdown: [],
   note: "",
   extras: [],
+  graphics: [],
   shots: [],
   faces: [],
   things: [],

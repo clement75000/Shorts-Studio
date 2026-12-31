@@ -1,0 +1,23 @@
+{% from "facts.html" import show_sources %}
+{# The dates, timelines, sizes and maps of a video, with the facts that prove them. #}
+{% macro show_graphics(texts) %}
+{% if texts.graphics_problem %}<p class="error">{{ texts.graphics_problem }}</p>{% endif %}
+{% if texts.graphics %}
+<details class="fold">
+<summary>Graphics and the facts that prove them</summary>
+<ol class="facts">
+  {% for item in texts.graphics %}
+  <li>
+    <p class="claim">{{ item.kind|capitalize }}: {{ item.text }}</p>
+    <p>{{ item.why }}</p>
+    {% if item.kind == "map" %}<p class="when">Claude gave the place on the map. The app only checked that it is {% if item.country %}in {{ item.country }}, as the borders are today{% else %}at sea{% endif %}.</p>{% endif %}
+    {% for claim in item.claims %}
+    <p><span class="label {{ claim.label }}">{{ claim.label|capitalize }}</span> {{ claim.text }}</p>
+    {{ show_sources(claim) }}
+    {% endfor %}
+  </li>
+  {% endfor %}
+</ol>
+</details>
+{% endif %}
+{% endmacro %}

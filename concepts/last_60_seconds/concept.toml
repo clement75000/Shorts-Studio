@@ -7,6 +7,7 @@ style = "stylized" # cartoon people; or "realistic"
 dialogue = true # a real person says only words that a source quotes
 claude_builds = true # Claude improves the scenes with its own Blender code, without restriction
 countdown = 60 # seconds, shown on the screen; it reaches zero at the end
+graphics = ["date", "timeline", "size", "map"] # Claude may show one or two, only from checked facts
 
 steps = [
   "market_study",

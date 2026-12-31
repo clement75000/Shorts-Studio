@@ -86,6 +86,7 @@ TASKS = {
         "storyboard", "Corrects the shots, then they are drawn again", (STORY, MOTION)
     ),
     "music": Task("storyboard", "Makes music samples for the series, once", (MUSIC,)),
+    "graphics": Task("texts", "Chooses small graphics that checked facts prove", (MOTION,)),
     "texts": Task("texts", "Designs the texts on the screen", (*REMOTION, MOTION)),
     "texts_look": Task(
         "texts", "Looks at the texts over the storyboard and asks for fixes", (DIRECTOR, MOTION)

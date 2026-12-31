@@ -39,6 +39,10 @@ const wantedAt = (texts: Texts, frame: number): Partial<Record<Role, Wanted>> =>
   if (extra) {
     wanted.extra = { text: extra.text, settled: isSettled(extra, frame) };
   }
+  const graphic = at(texts.graphics, frame);
+  if (graphic) {
+    wanted.graphic = { text: graphic.text, settled: isSettled(graphic, frame) };
+  }
   if (texts.note) {
     wanted.note = { text: texts.note, settled: isSettled({ from: 0, to: texts.frames }, frame) };
   }
@@ -55,6 +59,7 @@ const allowedAt = (texts: Texts, frame: number): Record<Role, Set<string>> => {
     ),
     countdown: new Set(near(texts.countdown).map((one) => joined(one.text))),
     extra: new Set(near(texts.extras).map((one) => joined(one.text))),
+    graphic: new Set(near(texts.graphics).map((one) => joined(one.text))),
     note: new Set([joined(texts.note)]),
   };
 };
@@ -176,7 +181,8 @@ const mistakesIn = (page: Element, texts: Texts, frame: number): [string, string
     if (!due?.settled || said !== joined(due.text)) {
       continue; // it still arrives or leaves
     }
-    const box = boxOf(nodes);
+    // A graphic is more than its words: its plate counts too.
+    const box = role === "graphic" ? element.getBoundingClientRect() : boxOf(nodes);
     const seen = Math.min(...nodes.map((node) => seenThrough(node.parentElement as Element)));
     if (!box || seen < CLEAR) {
       continue; // reported below, unless another copy is clear

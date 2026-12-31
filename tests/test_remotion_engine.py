@@ -257,10 +257,22 @@ def changed(folder: Path, *changes: tuple[str, str]) -> Path:
     return design(folder, code)
 
 
+def full() -> dict:
+    """Also a graphic in place of the extra text, and a face where the captions usually are."""
+    items = [{"name": "ship", "figure": "20 m", "part": 0.5}]
+    items.append({"name": "tower", "figure": "40 m", "part": 1})
+    graphic = {"id": "graphic-1", "kind": "size", "from": 0, "to": 24, "items": items}
+    graphic["text"] = "ship 20 m tower 40 m"
+    face = {"id": "maid", "speaker": 1, "from": 24, "to": 48, "boxes": [[380, 1200, 620, 1400]]}
+    shots = [{"from": 0, "to": 24}, {"from": 24, "to": 48}]
+    return sample() | {"extras": [], "graphics": [graphic], "shots": shots, "faces": [face]}
+
+
 @real
 def test_the_apps_own_design_is_right(tmp_path: Path) -> None:
+    # One start of the browser for all, because each takes long.
     engine = Remotion(tmp_path)
-    assert engine.check(None, sample(), tmp_path / "try") == []
+    assert engine.check(None, full(), tmp_path / "try") == []
     [picture] = engine.stills(None, sample(), tmp_path / "try", [20], 40)
     start = picture.read_bytes()[:26]
     assert start[16:24] == (432).to_bytes(4) + (768).to_bytes(4)
@@ -284,14 +296,15 @@ def test_mistakes_in_a_design_are_measured(tmp_path: Path) -> None:
 
 
 @real
-def test_no_text_covers_a_face(tmp_path: Path) -> None:
-    # The usual height of the captions, for the whole video
-    face = {"id": "maid", "speaker": 1, "from": 0, "to": 48, "boxes": [[300, 1100, 700, 1400]]}
-    texts = sample() | {"shots": [{"from": 0, "to": 48}], "faces": [face]}
-    assert Remotion(tmp_path).check(None, texts, tmp_path / "own") == []
-    fixed = changed(tmp_path, ("top,\n        height: LINES", "top: 1170,\n        height: LINES"))
-    [found] = Remotion(tmp_path).check(fixed, texts, tmp_path / "try")
+def test_a_covered_face_and_a_missing_graphic_are_mistakes(tmp_path: Path) -> None:
+    wrong = changed(
+        tmp_path,
+        ("top,\n        height: LINES", "top: 1170,\n        height: LINES"),
+        ("<Graphics texts={texts} />", ""),
+    )
+    found = "\n".join(Remotion(tmp_path).check(wrong, full(), tmp_path / "try"))
     assert "covers the face of maid" in found
+    assert 'the graphic "ship 20 m tower 40 m" cannot be read' in found
 
 
 @real

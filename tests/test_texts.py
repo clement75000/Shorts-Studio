@@ -58,7 +58,11 @@ class Claude(FakeClaude):
         self.asked: list[str] = []
         self.judged: list[str] = []
 
+    chosen: dict | None = None  # the answer about the graphics
+
     def look(self, folder: Path, prompt: str, schema, on_open=None):
+        if "graphics" in schema["properties"]:
+            return self.chosen or {"graphics": []}
         if "code" in schema["properties"]:
             self.asked.append(prompt)
             on_open(r"F:\app\.claude\skills\remotion-captions\SKILL.md")
@@ -90,13 +94,15 @@ class Studio:
         self.engine, self.texts = Engine(), fake_modules().texts
         self.video = self.new_video()
 
-    def new_video(self, steps=STEPS) -> int:
+    def new_video(self, steps=STEPS, facts: dict | None = None) -> int:
         self.video = video = self.store.create_project(CONCEPT.id, "Hall", steps)
         pictures = {}
         for number, shot in enumerate(SHOTS):
             path = self.folder / f"board-{number}.png"
             path.write_bytes(_plain_png(432, 768, bytes([90, 40 * number, 0])))
             pictures[shot["name"]] = str(path)
+        if facts:
+            self.finish("fact_check", facts)
         script = {"lines": [{"id": "line-1", "on_screen": ""}], "source_note": "From Tacitus"}
         self.finish("script", script)
         self.store.approve(video, "script", self.last("script").id)
@@ -246,6 +252,38 @@ def test_a_note_on_the_texts_never_restarts_the_3d_work(studio, browser) -> None
     assert refuse(studio, browser, "More dust", "preview").status_code == 303
     studio.run(claude, "texts", "preview")
     assert claude.built == 2
+
+
+def date(figure: str) -> dict:
+    item = {"name": "", "figure": figure, "fact": 1}
+    graphic = {"kind": "date", "line": "line-1", "items": [item], "why": "It says when."}
+    return {"graphics": [graphic | {"country": "", "latitude": 0, "longitude": 0}]}
+
+
+def test_a_graphic_shows_with_the_fact_that_proves_it(studio, browser) -> None:
+    claim = {"text": "It happened in AD 41", "label": "confirmed", "sources": []}
+    studio.new_video(["fact_check", *STEPS], {"claims": [claim], "unopened": []})
+    claude = Claude([design("one")] * 2, [judged(5)] * 2)  # the other video too
+    claude.chosen = date("AD 41")
+    made = studio.run(claude)
+    assert made.error is None
+    [graphic] = made.output["graphics"]
+    assert (graphic["text"], graphic["claims"][0]["text"]) == ("AD 41", claim["text"])
+    assert '"text": "AD 41"' in claude.asked[-1]
+    page = browser.get(f"/videos/{studio.video}").text
+    assert "Graphics and the facts that prove them" in page
+    assert claim["text"] in page
+
+
+def test_a_graphic_that_no_fact_proves_is_left_out(studio) -> None:
+    claim = {"text": "It happened in AD 41", "label": "confirmed", "sources": []}
+    studio.new_video(["fact_check", *STEPS], {"claims": [claim], "unopened": []})
+    claude = Claude([design("one")] * 2, [judged(5)] * 2)  # the other video too
+    claude.chosen = date("AD 42")
+    made = studio.run(claude)
+    assert made.error is None
+    assert made.output["graphics"] == []
+    assert "is not in the words of fact 1" in made.output["graphics_problem"]
 
 
 def cover_a_face(studio, monkeypatch) -> None:

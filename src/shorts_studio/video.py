@@ -133,6 +133,7 @@ def text_data(
             for line in lines
             if (text := (extras or {}).get(line["id"], ""))
         ],
+        "graphics": [],
         "shots": [],
         "faces": [],
         "things": [],

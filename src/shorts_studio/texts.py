@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import art_direction, motion, places, universe
+from shorts_studio import art_direction, graphics, motion, places, universe
 from shorts_studio.concepts import Concept
 from shorts_studio.lessons import for_prompt
 from shorts_studio.modules import FRAMES_PER_SECOND, BadDesign, Paused, PlanLimit
@@ -25,6 +25,7 @@ from shorts_studio.paths import REMOTION, SKILLS
 from shorts_studio.processes import awake
 from shorts_studio.render import PREVIEW_PERCENT, PROGRESS
 from shorts_studio.schemas import TEXT, fields
+from shorts_studio.script import usable_facts
 from shorts_studio.skill_log import Delivery, at_work, reuse
 from shorts_studio.video import lay_over, speaker_numbers, text_data, write_texts
 from shorts_studio.worker import Job
@@ -34,6 +35,7 @@ log = logging.getLogger(__name__)
 STEP = "texts"
 DESIGN = "Design.tsx"
 SAVED = "work.json"
+SHOWN = ("id", "kind", "from", "to", "text", "items", "map")  # what a design needs of a graphic
 DATA = "texts.json"  # the texts and the places of a preview
 DRAFTS = 3  # tries for code that does not run, or that a viewer could not read
 LOOKS = 3  # so Claude corrects its design twice at most
@@ -89,6 +91,10 @@ RULES THAT THE APP CHECKS
   not smaller than SMALLEST, and never on another text.
 - No text covers more than a fifth of a face. `texts.faces` says where the faces are, in one box for
   each shot now. The 3D work comes later and may move them a little, so stay well away from them.
+- Show each item of `texts.graphics` with <Graphic item look style> of the kit, whole. The app owns
+  these pieces, because their lengths come from checked facts: never draw your own map, date or
+  chart. You give the colors and the font of your design, and a free place. Its plate counts: it
+  covers no face and no other text.
 - The app's word sizes count after every scale. Leave room for the longest text: it may wrap.
 
 WHAT MAKES IT GOOD
@@ -143,11 +149,13 @@ def design_texts(job: Job, concept: Concept) -> Any:
     started = time.monotonic()
     folder = job.folder.parents[3] / "text-designs" / str(job.project.id)
     folder.mkdir(parents=True, exist_ok=True)
-    texts = data_of(job, concept)
+    texts = data_of(job, concept) | {"graphics": []}
     boards = _copy_pictures(job, folder)
-    made, problem = None, None
+    made, problem, left_out = None, None, None
     if hasattr(job.modules.claude, "look"):
         with awake():
+            _say(job, "Claude is choosing the graphics")
+            texts["graphics"], left_out = graphics.choose(job, concept, texts, folder)
             made, problem = _by_claude(job, concept, texts, boards, folder)
     design = None
     if made:
@@ -161,12 +169,20 @@ def design_texts(job: Job, concept: Concept) -> Any:
         "review": review,
         "lessons": (review or {}).get("lessons", []),
         "problem": problem,
+        "graphics": [_with_facts(job, item) for item in texts["graphics"]],
+        "graphics_problem": left_out,
         "pictures": {
             name: str(path.resolve())
             for name, path in _show(job, design, texts, boards, job.folder / "pictures").items()
         },
         "minutes": round((time.monotonic() - started) / 60, 1),
     }
+
+
+def _with_facts(job: Job, graphic: Mapping[str, Any]) -> dict[str, Any]:
+    """What proves a graphic, so that the owner sees it beside the graphic."""
+    facts = usable_facts(job.results["fact_check"], job.confirmed_by_owner)
+    return {**graphic, "claims": [facts[number] for number in graphic["facts"]]}
 
 
 def data_of(
@@ -182,6 +198,10 @@ def data_of(
         found = found if isinstance(found, dict) else {}
         folders = {name: Path(path).parent for name, path in found.items()}
     shots, speakers = job.results["shot_list"]["shots"], speaker_numbers(voice["lines"])
+    texts["graphics"] = [
+        {name: value for name, value in item.items() if name in SHOWN}
+        for item in (job.results.get(STEP) or {}).get("graphics", [])
+    ]
     return texts | places.tracks(shots, folders, speakers, held)
 
 
@@ -205,6 +225,8 @@ def fit(job: Job, concept: Concept, folders: Mapping[str, Path]) -> dict[str, An
         "data": str(data.resolve()),
         "change": change,
         "problem": problem,
+        "graphics": job.results[STEP].get("graphics", []),
+        "graphics_problem": job.results[STEP].get("graphics_problem"),
     }
 
 
@@ -463,6 +485,12 @@ def _prompt(
         if path.name != "index.ts"
     )
     shown = dict(texts)
+    shown["graphics"] = [
+        item | {"map": item["map"] | {"shapes": "the land around the place"}}
+        if "map" in item
+        else item
+        for item in texts["graphics"]
+    ]
     for kind in ("faces", "things"):
         shown[kind] = [places.in_short(track) for track in texts[kind]]
     if len(texts["countdown"]) > 4:  # the others are alike
@@ -543,7 +571,7 @@ def _show(
 
 def moments(texts: Mapping[str, Any], shots: Sequence[Mapping[str, Any]]) -> dict[str, int]:
     """For each shot, the picture with the most texts on it, counted from 1."""
-    timed = [*texts["captions"], *texts["extras"]]
+    timed = [*texts["captions"], *texts["extras"], *texts.get("graphics", [])]
     chosen = {}
     for shot in shots:
         first = round(shot["start"] * FRAMES_PER_SECOND)
