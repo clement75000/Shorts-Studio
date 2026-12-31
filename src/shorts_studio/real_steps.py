@@ -12,6 +12,7 @@ from shorts_studio import (
     part_work,
     skills,
     storytelling,
+    style_rules,
     universe_step,
     universe_tool,
 )
@@ -34,12 +35,14 @@ from shorts_studio.render import render_video
 from shorts_studio.script import write_script
 from shorts_studio.shots import plan_shots
 from shorts_studio.soundtrack import make_soundtrack
-from shorts_studio.steps import CONCEPT
+from shorts_studio.steps import CONCEPT, CONCEPT_STEPS
 from shorts_studio.stories import find_stories, use_theme
 from shorts_studio.storyboard import draw_storyboard
 from shorts_studio.texts import design_texts
 from shorts_studio.voices import ChosenVoice
 from shorts_studio.worker import Job, StepFunction
+
+STEP_ORDER = (CONCEPT, *CONCEPT_STEPS)
 
 
 class NotConnected:
@@ -90,7 +93,15 @@ def real_functions(concepts: MutableMapping[str, Concept]) -> dict[str, StepFunc
         plan = job.results.get("shot_list")
         if job.step == "shot_list" and job.history:
             plan = job.history[-1]  # planned again, but in the same style
-        return concept.for_plan(plan) if plan else concept
+        mine = concept.for_plan(plan) if plan else concept
+        shows_pictures = STEP_ORDER.index(job.step) >= STEP_ORDER.index("shot_list")
+        # Only for a video in the current style. An older one follows its own style guide.
+        if mine is concept and shows_pictures and style_rules.match(job, concept):
+            for other in [*concepts.values()]:  # several concepts can share a universe
+                if other.universe and other.universe.id == concept.universe.id:
+                    concepts[other.id] = load_concept(other.folder, universes)
+            mine = concepts[concept.id]
+        return mine
 
     def market_study(job: Job) -> Any:
         if CONCEPT in job.results:

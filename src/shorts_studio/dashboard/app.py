@@ -18,11 +18,11 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
-from shorts_studio import chat, folders, parts, series, skill_log, soundtrack
+from shorts_studio import chat, folders, parts, series, skill_log, soundtrack, styles
 from shorts_studio.azure_voice import AzureVoice
 from shorts_studio.composer import Composer
 from shorts_studio.concept_step import LONGEST_THEME, adoption, check_free
-from shorts_studio.concepts import Concept
+from shorts_studio.concepts import STYLE_VERSION, Concept
 from shorts_studio.dashboard.connection import ClaudeConnection
 from shorts_studio.dashboard.security import OnlyFromDashboard
 from shorts_studio.database import open_database
@@ -31,8 +31,17 @@ from shorts_studio.lessons import APP, FOR, LONGEST_LESSON, check
 from shorts_studio.modules import Composes
 from shorts_studio.render import describe_progress
 from shorts_studio.steps import CONCEPT, PUBLISH, REDONE_BY, STEP_BY_NAME, Approval
-from shorts_studio.store import Attempt, NewConcept, NotAllowed, Project, StepStatus, Store
+from shorts_studio.store import (
+    SHOTS,
+    Attempt,
+    NewConcept,
+    NotAllowed,
+    Project,
+    StepStatus,
+    Store,
+)
 from shorts_studio.storyboard import pictures_of, plan_of
+from shorts_studio.styles import Style
 from shorts_studio.universe import BIBLE, describe
 from shorts_studio.universe_step import STEP as UNIVERSE
 
@@ -285,6 +294,7 @@ def _universes(concepts: Sequence[Concept], views: Sequence[VideoView]) -> list[
             world["new_look"] = asdict(universe.look)
         if saved := next((c.saved_style for c in concepts if c.universe is universe), None):
             world["saved_style"] = saved
+            world["rules_changed"] = styles.rules_note(universe.folder).get("changes", [])
             world.pop("new_look", None)  # the saved style replaces it
         path = universe.folder / BIBLE
         bible = path.read_text(encoding="utf-8") if path.is_file() else ""
@@ -294,6 +304,18 @@ def _universes(concepts: Sequence[Concept], views: Sequence[VideoView]) -> list[
             )
         )
     return made
+
+
+def _new_style(store: Store, project: Project, concepts: Mapping[str, Concept]) -> Style | None:
+    """The current style of the universe, if this video has another one and may still change."""
+    concept = concepts.get(project.concept)
+    if concept is None or concept.saved_style is None:
+        return None
+    if not (store.can_retry(project.id, SHOTS) and store.step(project.id, SHOTS).finished):
+        return None
+    shots = store.attempts(project.id, SHOTS)[-1].output
+    has_it = shots.get(STYLE_VERSION) == concept.saved_style.version
+    return None if has_it else concept.saved_style
 
 
 async def _form(request: Request) -> dict[str, str]:
@@ -496,6 +518,7 @@ def create_app(
             folder = database.parent / "videos" / str(video)
             made = {step.name: _skill_views(folder, step) for step in view.steps}
             storyboards = _storyboards(folder, view)
+            new_style = _new_style(store, view.project, concepts)
             if view.current and view.current.look == "needs_approval":
                 to_approve = store.attempt_to_approve(video, view.current.name)
             elif view.current and view.current.name == PUBLISH and view.current.look == "failed":
@@ -510,6 +533,7 @@ def create_app(
             skills=_overview(view, concepts.get(view.project.concept), made),
             skills_of=made,
             storyboards=storyboards,
+            new_style=new_style,
             voice_use=voice_use,
             voice_limits={AzureVoice.service: AzureVoice.monthly_limit},
             confirms=bool(view.current)
@@ -756,6 +780,16 @@ def create_app(
     ) -> Response:
         with open_store() as store:
             store.confirm_fact(video, attempt, claim, note)
+        return to_video(video)
+
+    @app.post("/videos/{video}/style")
+    def use_the_new_style(video: int, version: Annotated[int, Form()]) -> Response:
+        """The owner wants the current style of the universe in a video that has another one."""
+        with open_store() as store:
+            style = _new_style(store, store.project(video), concepts)
+            if style is None or style.version != version:
+                raise NotAllowed("This style is not the current one any more. Reload the page")
+            store.restyle(video, {STYLE_VERSION: version})
         return to_video(video)
 
     @app.post("/videos/{video}/{step}/retry")

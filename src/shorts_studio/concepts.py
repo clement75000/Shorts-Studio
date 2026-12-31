@@ -15,7 +15,7 @@ from shorts_studio.kit import Kit, load_kit
 from shorts_studio.paths import KITS
 from shorts_studio.settings import ConceptError, Settings
 from shorts_studio.steps import CONCEPT, check_steps
-from shorts_studio.universe import LOOK, Look, Universe, load_universe
+from shorts_studio.universe import LOOK, OTHER_STYLE, Look, Universe, load_universe
 
 # No concept can leave these out, so none can skip the owner's approval of the video.
 REQUIRED_STEPS = (
@@ -138,7 +138,11 @@ class Concept:
         """What the universe says about a kind of work, for a prompt. Empty without a universe."""
         if self.universe is None:
             return ""
-        return self.universe.text(work, real_events=self.real_events)
+        text = self.universe.text(work, real_events=self.real_events)
+        written_for = self.universe.rules_for
+        mine = self.saved_style.version if self.saved_style else None
+        # An earlier video keeps its style, but the universe has only one set of rules.
+        return f"{text}{OTHER_STYLE}" if written_for and written_for != mine else text
 
     def prompt(self, step: str, **values: Any) -> str:
         """The concept's own instructions for Claude, with $names replaced by their values."""

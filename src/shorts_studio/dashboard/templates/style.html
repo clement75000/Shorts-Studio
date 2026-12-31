@@ -1,0 +1,11 @@
+{% if new_style %}
+<details class="record"><summary>This video does not have the new style of its series, {{ new_style.name }}</summary>
+  <p>{{ new_style.look }}</p>
+  <form method="post" action="{{ address }}/style" class="again">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="version" value="{{ new_style.version }}">
+    <button>{{ icon("again") }}Use the new style</button>
+    <p class="when">The script, the voice and the shots stay. The app draws the storyboard and makes the texts, the sound and the preview again, which takes a long time and a part of your Claude plan. You approve them again.</p>
+  </form>
+</details>
+{% endif %}

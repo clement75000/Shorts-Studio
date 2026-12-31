@@ -22,6 +22,8 @@ from shorts_studio.steps import (
     check_steps,
 )
 
+SHOTS = "shot_list"
+
 
 class NotAllowed(Exception):
     """The rules do not allow this action now. The message says why, in plain words."""
@@ -283,6 +285,21 @@ class Store:
             self._set_step(project_id, step, "waiting")
             self._outdate_later_steps(project_id, step)
 
+    def restyle(self, project_id: int, mark: Mapping[str, Any]) -> None:
+        """The owner wants the video in another style. The shots stay, and are drawn again.
+
+        `mark` is what the shot list notes about its style.
+        """
+        with transaction(self._db):
+            self._check_can_retry(project_id, SHOTS)
+            # Shots that are out of date must be planned again first, for the new script.
+            if not self.step(project_id, SHOTS).finished:
+                raise NotAllowed("Wait until the shots of this video are planned")
+            last = self.attempts(project_id, SHOTS)[-1]
+            self._add_result(last, json.dumps({**last.output, **mark}), {"restyled": True})
+            self._set_step(project_id, SHOTS, "done")
+            self._outdate_later_steps(project_id, SHOTS)
+
     def can_retry(self, project_id: int, step: str) -> bool:
         try:
             self._check_can_retry(project_id, step)
@@ -316,12 +333,16 @@ class Store:
         ):
             raise NotAllowed(f"{by.step} may not correct {step}")
         last = self.attempts(by.project_id, step)[-1]
-        given = json.dumps((last.input or {}) | {"corrected_during": by.step})
+        self._add_result(last, data, {"corrected_during": by.step})
+
+    def _add_result(self, last: Attempt, data: str, why: Mapping[str, Any]) -> None:
+        """A finished attempt after the last one, made by something else than the step itself."""
+        given = json.dumps((last.input or {}) | why)
         self._db.execute(
             "INSERT INTO attempts"
             " (project_id, step, number, state, input, output, started_at, finished_at)"
             " VALUES (?, ?, ?, 'done', ?, ?, ?, ?)",
-            (by.project_id, step, last.number + 1, given, data, _now(), _now()),
+            (last.project_id, last.step, last.number + 1, given, data, _now(), _now()),
         )
 
     def fail(self, attempt_id: int, error: str) -> None:

@@ -30,6 +30,7 @@ MOTION = "motion-video-design"
 DIRECTOR = "art-director"
 UNIVERSE = "universe-architect"
 VOICES = "ttsforfree"
+RULES = "style_rules"  # a task that is only needed once for each saved style
 MUSIC = "music"
 REMOTION = ("remotion-markup", "remotion-captions")
 # What the 3D artist must open before it writes code. It chooses the other Blender skills itself.
@@ -61,6 +62,12 @@ class Task:
 
 TASKS = {
     "concept": Task("concept", "Creates a new series", (STORY,), universe=False),
+    RULES: Task(
+        "shot_list",
+        "Makes the visual rules of the universe say the same as its new style",
+        (UNIVERSE,),
+        universe=False,
+    ),
     "world": Task("universe", "Creates the world of the series", (UNIVERSE,), universe=False),
     "ideas": Task("idea", "Finds the drama in each story", (STORY,)),
     "script": Task("script", "Writes the script", (STORY,)),
@@ -179,10 +186,14 @@ def read(folder: Path) -> list[dict[str, Any]]:
 def planned(steps: Sequence[str], concept: Concept | None) -> list[tuple[str, Task]]:
     """The tasks of a video, in the order of the work."""
     builds = concept is None or concept.claude_builds
+    world, style = (concept.universe, concept.saved_style) if concept else (None, None)
+    changes_rules = bool(world and style and world.rules_for != style.version)
     return [
         (name, task)
         for name, task in TASKS.items()
-        if task.step in steps and (name not in BY_THE_ARTIST or builds)
+        if task.step in steps
+        and (name not in BY_THE_ARTIST or builds)
+        and (name != RULES or changes_rules)
     ]
 
 

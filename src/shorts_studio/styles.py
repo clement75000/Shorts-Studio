@@ -20,6 +20,7 @@ from shorts_studio.settings import ConceptError
 
 FOLDER = "styles"
 CURRENT = "current.json"
+RULES_FILE = "rules.json"  # the version that the rules of the universe were written for
 SETTINGS, CODE = "style.json", "style.py"
 PEOPLE = ("stylized", "realistic")  # the people of the 3D kit; each has its own file there
 NEUTRAL_VIEW = "None"
@@ -84,6 +85,12 @@ def load(universe: Path, version: int | None = None) -> Style | None:
     if problems := find_problems(style):
         _fail(place / SETTINGS, problems[0])
     return style
+
+
+def rules_note(universe: Path) -> dict[str, Any]:
+    """What `style_rules.py` changed in the universe for a style. Empty if it never did."""
+    path = universe / FOLDER / RULES_FILE
+    return _read(path) if path.is_file() else {}
 
 
 def versions(universe: Path) -> list[int]:

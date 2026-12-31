@@ -13,5 +13,6 @@
   {% set universe = (concepts[video.project.concept] or {}).universe %}
   {% if universe %}<p>Uses the universe <a href="/universes#universe-{{ universe.id }}">{{ universe.name }}</a>, which all videos of this concept share.</p>{% endif %}
 </div>
+{% include "style.html" %}
 {% include "steps.html" %}
 {% endblock %}
