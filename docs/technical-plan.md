@@ -56,9 +56,9 @@ VRAM is the graphics card's own memory. A scene that does not fit renders very s
 
 The owner judges pictures here, so the pages look like a grading room: neutral grey walls that do not change how colours are seen, in light and dark.
 
-- Colour is a pencil mark with one meaning. Yellow is the owner: what waits for them, and what they said. Blue is Claude: what it does, and what it corrected. Red is a problem. Nothing else has a colour.
+- Colour is a pencil mark with one meaning. Yellow is the owner: what waits for them, and what they said. Blue is Claude: what it does, and what it corrected. Red is a problem. Green is only for the dots in the bar, when something is connected. Nothing else has a colour.
 - The bar at the top stays in view, and on the page of a video so does the timeline of its steps, under it. The timeline is a row of tabs: each step has one, with what it made and its earlier attempts, and Skills is the last. The step where the video is now opens by itself, holds the decision, and the page goes on to the next step with the video. On a small screen the row slides sideways, and the tab of that step never leaves the screen. On the first page, tabs separate the videos by who has to act.
-- The bar also says if Claude is signed in, and turns red if it is not or if the app has stopped; a click gives the reason. `connection.py` asks Claude Code once a minute, in the background, which costs nothing.
+- The bar has one button for Claude, with a dot: green if Claude is signed in, red if not. On the page of a video it opens the chat, which gives the reason of a problem; on the other pages a click shows it. Beside it, a server icon without text has the same dot, for the app itself. `connection.py` asks Claude Code once a minute, in the background, which costs nothing.
 - The bar has a full screen button. A browser leaves the full screen when it opens another page, so `fullscreen.js` opens the next ones in a frame that fills the first.
 - `tabs.js` runs all the tabs, and the address remembers the choice, such as `#step-voice`. An address without a choice shows what happens now.
 - Long lists fold: the earlier attempts of a step, the lessons, what Claude did. A decision or a warning never does.

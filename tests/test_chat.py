@@ -180,6 +180,7 @@ def test_the_panel_follows_the_newest_step(store, browser, tmp_path) -> None:
     assert old["messages"] == first["messages"]
     page = browser.get(f"/videos/{video}").text
     assert 'id="chat-button"' in page
+    assert 'id="claude-button"' not in page  # one button says the state and opens the chat
     assert 'id="chat-button"' not in browser.get("/").text
 
 

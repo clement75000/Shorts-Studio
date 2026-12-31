@@ -1,5 +1,6 @@
 /* A grading room. The walls are neutral grey, so that nothing changes how the pictures look, and
    colour is a pencil mark with one meaning: yellow is the owner, blue is Claude, red is a problem.
+   Green is only for the dots in the bar: connected.
    Sitka is only for words that the viewer hears. */
 :root {
   color-scheme: light dark;
@@ -12,6 +13,7 @@
   --you: #ffd400;
   --claude: light-dark(#0a43b8, #9dbdff);
   --bad: light-dark(#a80019, #ff9a9a);
+  --good: light-dark(#0b6b2b, #5fd583);
   --on-colour: light-dark(#ffffff, #000000); /* text on blue or red */
   --poster: Bahnschrift, "DIN Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
   --body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
@@ -90,13 +92,13 @@ button.quiet { border-color: transparent; padding: 0 0.6rem; min-height: 2.25rem
 
 .tools { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
 .tools button { min-height: 2.5rem; }
-#connection { padding: 0 0.6rem; border-color: transparent; font-size: 0.875rem; }
-#connection::before { content: ""; flex: none; width: 0.7rem; height: 0.7rem; border: 2px solid currentColor; border-radius: 50%; }
-#connection[data-state="connected"]::before, #connection[data-state="problem"]::before { background: currentColor; }
-#connection[data-state="problem"] { color: var(--bad); }
-#connection:hover, #fullscreen:hover { border-color: var(--ink); }
-#connection-detail { inset: 3.75rem var(--edge) auto auto; max-width: min(26rem, 100vw - 2 * var(--edge)); padding: 0.75rem 1rem; background: var(--sheet); color: var(--ink); border: 1px solid var(--soft); }
-.notice ~ .top #connection-detail { top: 6rem; } /* under the line of the demo */
+.claude-button { border-color: var(--claude); color: var(--claude); }
+#server { padding: 0 0.6rem; border-color: transparent; }
+.dot { flex: none; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: light-dark(#c00020, #ff4d4d); }
+[data-state="connected"] > .dot { background: var(--good); }
+:is(#server, #fullscreen):hover { border-color: var(--ink); }
+.bar-detail { inset: 3.75rem var(--edge) auto auto; max-width: min(26rem, 100vw - 2 * var(--edge)); padding: 0.75rem 1rem; background: var(--sheet); color: var(--ink); border: 1px solid var(--soft); }
+.notice ~ .top .bar-detail { top: 6rem; } /* under the line of the demo */
 #fullscreen { width: 2.5rem; padding: 0; border-color: transparent; }
 #fullscreen:not(.on) .icon + .icon, #fullscreen.on .icon:first-child { display: none; }
 iframe { position: fixed; inset: 0; z-index: 4; width: 100%; height: 100%; border: 0; } /* the next pages in full screen */
@@ -276,7 +278,6 @@ q { display: block; color: var(--soft); }
 .lesson-actions { display: flex; grid-area: 1 / 2; }
 
 /* The conversations with Claude, beside the page */
-#chat-button { border-color: var(--claude); color: var(--claude); }
 #chat { position: fixed; inset: 0 0 0 auto; z-index: 3; width: min(28rem, 100%); display: flex; flex-direction: column; background: var(--sheet); border-left: 8px solid var(--claude); }
 #chat[hidden] { display: none; }
 .chat-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); }
@@ -329,7 +330,7 @@ q { display: block; color: var(--soft); }
 }
 @media (max-width: 56rem) {
   .bar { gap: 1rem; }
-  :is(#chat-button span, #connection-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .claude-button .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-width: 40rem) {
   .bar { gap: 0.5rem; font-size: 0.9375rem; }
@@ -337,14 +338,26 @@ q { display: block; color: var(--soft); }
   .top nav a { padding: 0 0.4rem; gap: 0.35rem; }
   .home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .tools { gap: 0; }
-  #chat-button { padding: 0 0.6rem; }
+  .claude-button, #server { padding: 0 0.4rem; gap: 0.3rem; }
 }
-@media (max-width: 36rem) { .top nav .icon { display: none; } } /* four pages and the tools in one row */
-@media (max-width: 24rem) { .bar { font-size: 0.8125rem; } .top nav a { padding: 0 0.25rem; } }
+@media (max-width: 36rem) { /* four pages and the tools in one row */
+  .top nav .icon { display: none; }
+  .bar { gap: 0.25rem; }
+  .tools { gap: 0.15rem; }
+  .claude-button, #server, #fullscreen { width: 2rem; padding: 0; }
+  .tools button { position: relative; }
+  .dot { position: absolute; top: 0.15rem; right: 0.1rem; }
+}
+@media (max-width: 27rem) { .bar { font-size: 0.8125rem; } .top nav a { padding: 0 0.25rem; } }
 @media (max-height: 30rem) {
   /* A phone on its side is too low for two bars that stay in view. */
   .step-tabs { position: relative; top: 0; }
   html:has(.step-tabs) { --stuck: 4.5rem; }
 }
 @media (min-width: 72rem) { .with-chat { padding-right: 28rem; } }
+@media (min-width: 72rem) and (max-width: 90rem) { /* the bar is narrower beside the chat */
+  .with-chat .bar { gap: 1rem; }
+  .with-chat .top nav .icon { display: none; }
+  .with-chat :is(.claude-button .name, .home span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 @media (prefers-reduced-motion: reduce) { .track .running { background: var(--claude); animation: none; } }
