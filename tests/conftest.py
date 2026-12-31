@@ -22,6 +22,7 @@ from shorts_studio import (  # noqa: E402
     ttsforfree,
     universe_step,
     universe_tool,
+    voice_tools,
 )
 
 
@@ -62,6 +63,7 @@ def protect_voices(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(azure_voice, "ask_azure", refuse)
     monkeypatch.setattr(ttsforfree, "ask_service", refuse_service)
+    monkeypatch.setattr(voice_tools, "play", lambda _: None)  # tests stay silent
     yield
     keyring.set_keyring(real)
 

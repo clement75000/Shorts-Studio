@@ -152,7 +152,7 @@ def test_the_check_really_asks_azure_each_time(azure, tmp_path, capsys):
     assert voice_tools.use_voice("check", data=tmp_path) == 0
     assert len(azure) == 2
     assert "44 of 500,000" in capsys.readouterr().out
-    assert not (tmp_path / "voice-check.wav").exists()
+    assert (tmp_path / "voice-check.wav").exists()  # to hear it again
 
 
 def add_script(data: Path) -> None:

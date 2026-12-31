@@ -276,11 +276,24 @@ def test_the_choice_of_service_decides_who_speaks(service, tmp_path):
     assert ChosenVoice(tmp_path).company().actors("en")[0].name == AVA
 
 
-def test_the_check_speaks_once(service, tmp_path, capsys):
+def test_the_check_speaks_once_and_plays_it(service, tmp_path, capsys, monkeypatch):
+    tone = sound.array("h", [0, 9000, 0, -9000] * (sound.RATE // 4))
+    sound.join([sound.Clip(tone, ((0.0, 1.0),))], tmp_path / "tone.wav")
+    received = (tmp_path / "tone.wav").read_bytes()
+    monkeypatch.setattr(ttsforfree, "_download", lambda _: received)
+    played = []
+    monkeypatch.setattr(voice_tools, "play", lambda audio: played.append(audio.read_bytes()))
     assert voice_tools.use_voice("check", "ttsforfree", tmp_path) == 0
     said = capsys.readouterr().out
     assert "Credits left: 2,000" in said and "Everything works" in said
+    assert "1.0 seconds" in said
     assert len(service.jobs) == 1
+    assert len(played) == 1 and played[0].startswith(b"RIFF")
+
+
+def test_the_check_explains_a_sound_that_cannot_be_read(service, tmp_path, capsys):
+    assert voice_tools.use_voice("check", "ttsforfree", tmp_path) == 1
+    assert "cannot be read" in capsys.readouterr().out
 
 
 # --- Who gets which voice ---
