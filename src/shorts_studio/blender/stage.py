@@ -483,7 +483,8 @@ class SavedStyle:
         scene.view_settings.view_transform = picture["view"]
         scene.view_settings.look = picture["contrast"]
         scene.view_settings.exposure = picture["exposure"]
-        scene.eevee.use_raytracing = picture["reflections"]
+        if not picture["reflections"]:  # a shot may also turn them off by itself
+            scene.eevee.use_raytracing = False
         if hasattr(self.code, "before_picture"):
             call(self.code.before_picture, stage, frame, whose=SAVED)
 
