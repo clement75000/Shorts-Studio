@@ -13,7 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import parts, universe
+from shorts_studio import dialogue, parts, universe
 from shorts_studio.concepts import Concept
 from shorts_studio.lessons import for_prompt
 from shorts_studio.modules import Paused, PlanLimit
@@ -176,6 +176,7 @@ def _prompt(job: Job, concept: Concept, folder: Path, asked: Sequence[str]) -> s
             pictures="\n".join(pictures),
             code=CODE,
         ),
+        *dialogue.for_artist(job.results["shot_list"]),
         concept.style_guide,
         concept.world(universe.PICTURES),
         "FACTS",

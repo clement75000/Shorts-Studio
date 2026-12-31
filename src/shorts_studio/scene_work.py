@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import art_direction, motion, parts, universe
+from shorts_studio import art_direction, dialogue, motion, parts, universe
 from shorts_studio.concepts import Concept
 from shorts_studio.lessons import for_prompt
 from shorts_studio.modules import Paused, PlanLimit, Shot
@@ -428,6 +428,7 @@ def _prompt(job: Job, concept: Concept, folder: Path) -> str:
             version=job.modules.engine.version,
             how=how_to_work(job, concept, command),
         ),
+        *dialogue.for_artist(job.results["shot_list"]),
         concept.style_guide,
         concept.world(universe.PICTURES),
         "FACTS",

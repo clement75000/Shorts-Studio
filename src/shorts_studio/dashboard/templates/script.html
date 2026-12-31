@@ -3,10 +3,19 @@
 {% macro show_script(script, prefix) %}
 <p>{{ script.words }} spoken words, about {{ script.seconds }} seconds. The real length comes from the voice.</p>
 {% if script.source_note %}<p>On screen during the whole video: <strong>{{ script.source_note }}</strong></p>{% endif %}
+{% if script.characters %}
+<p>Who speaks, besides the narrator:</p>
+<ul>
+  {% for person in script.characters %}<li><strong>{{ person.name }}</strong>: {{ person.who }}</li>{% endfor %}
+</ul>
+{% endif %}
 <ol class="script">
   {% for line in script.lines %}
   <li class="{{ "" if line.facts else "no-fact" }}">
-    <p class="spoken">{{ line.spoken }}</p>
+    <div>
+      {% if line.speaker and line.speaker != "narrator" %}<p><strong>{{ (script.characters|selectattr("id", "equalto", line.speaker)|first).name }}</strong></p>{% endif %}
+      <p class="spoken">{{ line.spoken }}</p>
+    </div>
     <div>
       {% if line.warning %}<p class="error">Please check: {{ line.warning }}</p>{% endif %}
       {% if line.on_screen %}<p>On screen: <strong>{{ line.on_screen }}</strong></p>{% endif %}

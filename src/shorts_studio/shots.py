@@ -10,7 +10,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from shorts_studio import motion, parts, shot_review, storytelling, universe
+from shorts_studio import dialogue, motion, parts, shot_review, storytelling, universe
 from shorts_studio.camera import FRAMINGS, HEIGHTS, MOVES
 from shorts_studio.concepts import Concept
 from shorts_studio.kit import Kit
@@ -112,7 +112,7 @@ def plan_shots(job: Job, concept: Concept) -> Any:
                 delivery.says(f"Corrected after the review. {_summary(plan)}")
         except BadShots as error:
             log.warning("The art director's changes are not used: %s", error)
-    return _result(plan, lines, length)
+    return _result(plan, lines, length, _said_by(job))
 
 
 def correct_shots(
@@ -129,7 +129,12 @@ def correct_shots(
     }
     question = _again(_prompt(job, concept, lines), mine, notes)
     better = _good_plan(job, concept, question, lines, length, DRAFTS_AFTER_REVIEW)
-    return _result(better, lines, length)
+    return _result(better, lines, length, _said_by(job))
+
+
+def _said_by(job: Job) -> dict[str, str]:
+    """The character of each line that the narrator does not say."""
+    return dialogue.speakers(job.results["script"])
 
 
 def _times(job: Job, concept: Concept) -> tuple[dict[str, list[Mapping[str, Any]]], float]:
@@ -162,7 +167,7 @@ def _good_plan(
     prompt, problems = base, []
     for _ in range(drafts):
         plan = _read(job.modules.claude.ask(prompt, _schema(concept.kit, list(lines))))
-        problems = find_problems(plan, concept.kit, lines, length)
+        problems = find_problems(plan, concept.kit, lines, length, _said_by(job))
         if not problems:
             return plan
         prompt = "\n".join(
@@ -215,10 +220,13 @@ def _frame(seconds: float) -> int:
 def _prompt(job: Job, concept: Concept, lines) -> str:
     story = job.results["idea"]["ideas"][job.choices["idea"]]
     script = job.results["script"]
-    narration = []
+    narration, said_by = [], _said_by(job)
     for line, words in lines.items():
+        who = f" (said by {said_by[line]})" if line in said_by else ""
         shown = " ".join(f"{i}:{w['text']}({w['start']:.1f})" for i, w in enumerate(words, 1))
-        narration.append(f"{line}, {words[0]['start']:.1f} to {words[-1]['end']:.1f} s: {shown}")
+        narration.append(
+            f"{line}{who}, {words[0]['start']:.1f} to {words[-1]['end']:.1f} s: {shown}"
+        )
     facts = [f"- {fact['text']}" for fact in script["facts"].values()]
     asks = [
         concept.prompt(
@@ -227,6 +235,7 @@ def _prompt(job: Job, concept: Concept, lines) -> str:
         RULES,
         NEUTRAL if concept.kit.neutral else "",
         ARTIST if concept.claude_builds else "",
+        *([dialogue.FOR_SHOTS, _characters(script)] if said_by else []),
         request(job),
         concept.style_guide,
         concept.world(universe.CAMERA),
@@ -252,6 +261,11 @@ def _prompt(job: Job, concept: Concept, lines) -> str:
             )
         asks.append(f"The owner refused it. Change only what they ask for:\n{job.feedback}\n")
     return "\n".join(asks)
+
+
+def _characters(script: Mapping[str, Any]) -> str:
+    people = script["characters"]
+    return "\n".join(f"- {who['id']}: {who['name']}. {who['who']}" for who in people) + "\n"
 
 
 def _show_kit(kit: Kit) -> str:
@@ -350,12 +364,21 @@ def _setting(given: Mapping[str, Any] | None) -> dict[str, Any] | None:
     return texts | {name: int(given[name]) for name in ("first_year", "last_year")}
 
 
-def find_problems(plan: Mapping[str, Any], kit: Kit, lines, length: float) -> list[str]:
+def find_problems(
+    plan: Mapping[str, Any],
+    kit: Kit,
+    lines,
+    length: float,
+    said_by: Mapping[str, str] | None = None,
+) -> list[str]:
     problems = _cast_problems(plan["cast"], kit)
     shots = plan["shots"]
     if not 1 <= len(shots) <= MOST_SHOTS:
         problems.append(f"There are {len(shots)} shots; plan 1 to {MOST_SHOTS}.")
-    problems += _length_problems(shots, lines, length)
+    wrong_lengths = _length_problems(shots, lines, length)
+    problems += wrong_lengths
+    if said_by and shots and not wrong_lengths:
+        problems += _hidden_speakers(shots, lines, length, said_by)
     models = {member["id"]: member["model"] for member in plan["cast"]}
     for number, shot in enumerate(shots, 1):
         problems += [f"Shot {number} {text}" for text in _shot_problems(shot, models, kit)]
@@ -366,6 +389,23 @@ def find_problems(plan: Mapping[str, Any], kit: Kit, lines, length: float) -> li
     for number, (one, two) in enumerate(zip(shots, shots[1:], strict=False), 2):
         if _view(one) == _view(two):
             problems.append(f"Shot {number} shows the same view as the shot before it.")
+    return problems
+
+
+def _hidden_speakers(shots, lines, length: float, said_by: Mapping[str, str]) -> list[str]:
+    """A character who speaks must be seen, or the viewer does not know who it is."""
+    cuts = cut_frames([(shot["line"], shot["word"]) for shot in shots], lines, length)
+    problems = []
+    for line, who in said_by.items():
+        seen = any(
+            who in {member["id"] for member in shot["cast"]}
+            and dialogue.speech(
+                {line: who}, lines, start / FRAMES_PER_SECOND, end / FRAMES_PER_SECOND
+            )
+            for shot, start, end in zip(shots, cuts, cuts[1:], strict=False)
+        )
+        if not seen:
+            problems.append(f"{who} says {line}, but no shot shows {who} during it.")
     return problems
 
 
@@ -509,7 +549,9 @@ def _member_problems(member, spots, present, models, kit: Kit) -> list[str]:
     return problems
 
 
-def _result(plan: Mapping[str, Any], lines, length: float) -> dict[str, Any]:
+def _result(
+    plan: Mapping[str, Any], lines, length: float, said_by: Mapping[str, str]
+) -> dict[str, Any]:
     starts = [(shot["line"], shot["word"]) for shot in plan["shots"]]
     cuts = cut_frames(starts, lines, length)
     order = [(line, number) for line, words in lines.items() for number in range(1, len(words) + 1)]
@@ -519,6 +561,9 @@ def _result(plan: Mapping[str, Any], lines, length: float) -> dict[str, Any]:
     for number, shot in enumerate(plan["shots"], 1):
         start, end = cuts[number - 1], cuts[number]
         said = " ".join(words[firsts[number - 1] : firsts[number]])
+        present = {member["id"] for member in shot["cast"]}
+        times = start / FRAMES_PER_SECOND, end / FRAMES_PER_SECOND
+        talks = [talk for talk in dialogue.speech(said_by, lines, *times) if talk["who"] in present]
         shots.append(
             {
                 "name": f"shot-{number:02}",
@@ -528,6 +573,7 @@ def _result(plan: Mapping[str, Any], lines, length: float) -> dict[str, Any]:
                 "said": said,  # for the dashboard only
                 **{name: shot[name] for name in PLANNED},
             }
+            | ({"speech": talks} if talks else {})
         )
     used = {member["id"] for shot in shots for member in shot["cast"]}
     return {

@@ -226,6 +226,7 @@ def _prompt(job: Job, concept: Concept) -> str:
         f"Each video lasts {concept.shortest} to {concept.longest} seconds,"
         f" {concept.width} x {concept.height} pixels.",
         "It has a narrator." if "voice" in concept.steps else "It has no narrator.",
+        *(["Its characters may speak."] if concept.dialogue else []),
         f"The theme of its first video, only as an example: {job.project.theme}\n",
         concept.style_guide,
         "WHAT THE 3D PARTS CAN SHOW TODAY. More can be built with code.",

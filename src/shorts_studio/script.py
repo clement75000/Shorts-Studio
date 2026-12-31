@@ -11,10 +11,17 @@ import json
 import logging
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from shorts_studio import storytelling, universe
 from shorts_studio.concepts import Concept
+from shorts_studio.dialogue import (
+    MOST_CHARACTERS,
+    NARRATOR,
+    character_problems,
+    speaker,
+)
 from shorts_studio.facts import USABLE, words
 from shorts_studio.lessons import for_prompt, request
 from shorts_studio.schemas import TEXT, fields, list_of
@@ -68,7 +75,31 @@ Rules:
 - Never show or describe violence, wounds or anything that would frighten a child.
 - "spoken" is the narration, which also appears as captions. "on_screen" is an extra text of at
   most 8 words, and is almost always empty. Use it in at most {MOST_EXTRA_TEXTS} lines.
-- Do not use quotation marks. The narrator tells what someone says.
+{{telling}}"""
+NARRATOR_TELLS = "- Do not use quotation marks. The narrator tells what someone says.\n"
+
+DIALOGUE = f"""
+WHO SPEAKS
+
+- "speaker" of a line is "{NARRATOR}", or the id of a character who says it aloud in the picture.
+  A line has one speaker, and holds only the words that are heard: no "he says", no name before
+  the words, no quotation marks around them and no stage direction.
+- "characters" lists only those who speak, at most {MOST_CHARACTERS}, and is empty if nobody does.
+  "id" is a short name in small letters, such as "engineer". "who" gives the age, the gender, the
+  temperament and the part in the story, so that a voice can be chosen. It is never in the video.
+- Let someone speak only if it makes the story stronger than the narrator would: a wish, an order,
+  a wrong idea, an answer. Few words, as people really talk. The narrator never repeats them.
+"""
+DIALOGUE_FACTS = """\
+- These are real people. A character only says words that a passage below quotes as really spoken
+  by this person, copied exactly, and at the moment when they were said. The line gives the number
+  of that fact. Never invent, shorten in the middle, translate or improve what they said. If no
+  fact has such words, nobody speaks: that is normal, and the narrator tells the story.
+"""
+REVIEW_DIALOGUE = """
+Some lines are said aloud by a character. For a real person, report such a line if its passage does
+not show that this very person spoke these words, or if they were said at another moment than the
+line suggests.
 """
 
 REVIEW = """
@@ -122,6 +153,13 @@ EDITOR_INVENTED = """\
 - The story is invented, so there are no facts. Never ask for a statement about the real world."""
 
 
+@dataclass(frozen=True)
+class Draft:
+    note: str
+    lines: list[dict[str, Any]]
+    characters: list[dict[str, str]]  # those who speak; the narrator is not one of them
+
+
 class BadScript(Exception):
     """Claude did not manage to follow the rules. Another try usually works."""
 
@@ -134,31 +172,33 @@ def write_script(job: Job, concept: Concept) -> Any:
     limits = word_limits(concept)
     base = _writing_prompt(job, concept, story, facts, limits)
     with at_work(job, "script", concept) as delivery:
-        note, lines, flags = _proven_draft(job, concept, base, facts, limits, DRAFTS)
-        delivery.says(_summary(lines))
-    if not flags and (wishes := _edit(job, concept, story, note, lines, facts)):
-        again = [base, "Your last draft:", _show(lines, note)]
+        script, flags = _proven_draft(job, concept, base, facts, limits, DRAFTS)
+        delivery.says(_summary(script))
+    if not flags and (wishes := _edit(job, concept, story, script, facts)):
+        again = [base, "Your last draft:", _show_draft(script)]
         again += ["The script editor asks for these changes. Keep what already works:", wishes]
         try:
             with at_work(job, "script", concept) as delivery:
-                better = _proven_draft(
+                better, doubts = _proven_draft(
                     job, concept, "\n".join(again), facts, limits, DRAFTS_AFTER_EDITOR
                 )
                 delivery.says(
                     "Not used: a line of the new version may lack a proof"
-                    if better[2]
-                    else f"Rewritten after the review. {_summary(better[1])}"
+                    if doubts
+                    else f"Rewritten after the review. {_summary(better)}"
                 )
         except BadScript as error:
             log.warning("The script editor's changes are not used: %s", error)
         else:
-            if not better[2]:  # a better story is never worth an unproven line
-                note, lines, _ = better
-    return _result(job, note, lines, facts, flags)
+            if not doubts:  # a better story is never worth an unproven line
+                script = better
+    return _result(job, script, facts, flags)
 
 
-def _summary(lines: Sequence[Mapping[str, Any]]) -> str:
-    return f"{len(lines)} lines, {sum(len(words(line['spoken'])) for line in lines)} words"
+def _summary(script: Draft) -> str:
+    count = sum(len(words(line["spoken"])) for line in script.lines)
+    who = ", ".join(person["name"] for person in script.characters)
+    return f"{len(script.lines)} lines, {count} words{f'. Who speaks: {who}' if who else ''}"
 
 
 def _proven_draft(
@@ -168,23 +208,29 @@ def _proven_draft(
     facts: dict[int, dict],
     limits: tuple[int, int],
     drafts: int,
-) -> tuple[str, list[dict[str, Any]], dict[int, str]]:
+) -> tuple[Draft, dict[int, str]]:
     """A draft that follows the rules, with the lines that may still lack a proof."""
     prompt, problems = base, []
     for draft in range(1, drafts + 1):
-        note, lines = _draft(job.modules.claude.ask(prompt, _script_schema()))
-        problems = find_problems(lines, facts, limits, note)
+        answer = job.modules.claude.ask(prompt, _script_schema(concept.dialogue))
+        script = _draft(answer, concept.dialogue)
+        problems = find_problems(script.lines, facts, limits, script.note)
+        if concept.dialogue:
+            spots = {spot for place in concept.kit.places.values() for spot in place.spots}
+            problems += character_problems(script.characters, script.lines, spots)
+            if concept.real_events:
+                problems += quote_problems(script.lines, facts)
         flags: dict[int, str] = {}
         if not problems:
-            flags = _review(job, concept, note, lines, facts)
+            flags = _review(job, concept, script, facts)
             if not flags or draft == drafts:
-                return note, lines, flags
+                return script, flags
             problems = [f"Line {number}: {problem}" for number, problem in flags.items()]
         prompt = "\n".join(
             [
                 base,
                 "Your last draft:",
-                _show(lines, note),
+                _show_draft(script),
                 "Correct these problems:",
                 _list(problems),
             ]
@@ -216,7 +262,7 @@ def word_limits(concept: Concept) -> tuple[int, int]:
 def _writing_prompt(job: Job, concept: Concept, story, facts, limits) -> str:
     parts = [
         _brief(concept, story),
-        RULES if concept.real_events else STORY_RULES,
+        _rules(concept),
         storytelling.for_script(concept.real_events),
         f"- Write 4 to {MOST_LINES} lines, with {limits[0]} to {limits[1]} spoken words in all.\n",
         request(job),
@@ -227,10 +273,21 @@ def _writing_prompt(job: Job, concept: Concept, story, facts, limits) -> str:
         if job.history:
             parts.append(
                 "The owner refused this script:\n"
-                + _show(job.history[-1]["lines"], job.history[-1].get("source_note", ""))
+                + _show(
+                    job.history[-1]["lines"],
+                    job.history[-1].get("source_note", ""),
+                    job.history[-1].get("characters", ()),
+                )
             )
         parts.append(f"The owner asked for:\n{job.feedback}\n")
     return "\n".join(parts)
+
+
+def _rules(concept: Concept) -> str:
+    if concept.real_events:
+        return RULES + (DIALOGUE + DIALOGUE_FACTS if concept.dialogue else "")
+    telling = "" if concept.dialogue else NARRATOR_TELLS
+    return STORY_RULES.format(telling=telling) + (DIALOGUE if concept.dialogue else "")
 
 
 def _fact_list(facts: Mapping[int, Mapping[str, Any]]) -> list[str]:
@@ -242,18 +299,20 @@ def _brief(concept: Concept, story: Mapping[str, Any]) -> str:
     return f"{concept.prompt('script', **details)}\n{concept.world(universe.WRITING)}"
 
 
-def _edit(job: Job, concept: Concept, story, note: str, lines, facts) -> str:
+def _edit(job: Job, concept: Concept, story, script: Draft, facts) -> str:
     """The changes that the script editor asks for, or nothing."""
     truth = EDITOR_FACTS if concept.real_events else EDITOR_INVENTED
     parts = [EDITOR.format(truth=truth), storytelling.for_editor(concept.real_events)]
     parts += ["THE BRIEF THAT THE WRITER GOT", _brief(concept, story)]
-    parts += [*_fact_list(facts), "SCRIPT", _show(lines, note), for_prompt(job.lessons)]
+    parts += [*_fact_list(facts), "SCRIPT", _show_draft(script), for_prompt(job.lessons)]
+    if concept.dialogue and concept.real_events:
+        parts.insert(1, "- The words of a real person are copied from a source, and are fixed.\n")
     if job.feedback:
         parts.append(f"The owner asked for this, which wins over your notes:\n{job.feedback}\n")
     wish = fields({"line": {"type": "integer"}, "problem": TEXT, "change": TEXT})
     with at_work(job, "editor", concept) as delivery:
         answer = job.modules.claude.ask("\n".join(parts), fields({"notes": list_of(wish)}))
-        notes = _notes(answer, len(lines))
+        notes = _notes(answer, len(script.lines))
         delivery.says(f"Asked for changes: {' '.join(notes)}" if notes else "No change needed")
     return _list(notes) if notes else ""
 
@@ -274,13 +333,14 @@ def _notes(answer: Any, lines: int) -> list[str]:
     ][:MOST_NOTES]
 
 
-def _review(job: Job, concept: Concept, note: str, lines, facts) -> dict[int, str]:
+def _review(job: Job, concept: Concept, script: Draft, facts) -> dict[int, str]:
     prompt = "\n".join(
         [
             REVIEW if concept.real_events else STORY_REVIEW,
+            REVIEW_DIALOGUE if concept.real_events and script.characters else "",
             *_fact_list(facts),
             "SCRIPT",
-            _show(lines, note),
+            _show_draft(script),
         ]
     )
     problem = fields({"line": {"type": "integer"}, "problem": TEXT})
@@ -289,19 +349,23 @@ def _review(job: Job, concept: Concept, note: str, lines, facts) -> dict[int, st
         found = {item["line"]: str(item["problem"]).strip() for item in answer["problems"]}
     except (KeyError, TypeError) as error:
         raise BadScript("The script could not be reviewed. Try again") from error
-    return {number: text for number, text in found.items() if 1 <= number <= len(lines) and text}
+    return {
+        number: text for number, text in found.items() if 1 <= number <= len(script.lines) and text
+    }
 
 
-def _script_schema() -> dict[str, Any]:
-    line = fields(
-        {
-            "spoken": TEXT,
-            "on_screen": TEXT,
-            "facts": list_of({"type": "integer"}),
-            "not_a_fact_because": TEXT,
-        }
-    )
-    return fields({"source_note": TEXT, "lines": list_of(line)})
+def _script_schema(dialogue: bool) -> dict[str, Any]:
+    line = {
+        "spoken": TEXT,
+        "on_screen": TEXT,
+        "facts": list_of({"type": "integer"}),
+        "not_a_fact_because": TEXT,
+    }
+    if not dialogue:
+        return fields({"source_note": TEXT, "lines": list_of(fields(line))})
+    person = fields({"id": TEXT, "name": TEXT, "who": TEXT})
+    lines = list_of(fields({"speaker": TEXT} | line))
+    return fields({"source_note": TEXT, "characters": list_of(person), "lines": lines})
 
 
 def show_facts(facts: Mapping[int, Mapping[str, Any]]) -> str:
@@ -316,29 +380,43 @@ def show_facts(facts: Mapping[int, Mapping[str, Any]]) -> str:
     return "\n".join(shown) + "\n"
 
 
-def _show(lines: Sequence[Mapping[str, Any]], note: str) -> str:
+def _show_draft(script: Draft) -> str:
+    return _show(script.lines, script.note, script.characters)
+
+
+def _show(
+    lines: Sequence[Mapping[str, Any]], note: str, characters: Sequence[Mapping[str, str]] = ()
+) -> str:
     shown = [f"Source note: {json.dumps(note)}"]
+    shown += [f"Character {who['id']}: {who['name']}. {who['who']}" for who in characters]
     for number, line in enumerate(lines, 1):
         proof = f"facts {line['facts']}" if line["facts"] else "not a fact"
         spoken, on_screen = json.dumps(line["spoken"]), json.dumps(line["on_screen"])
-        shown.append(f"{number}. spoken: {spoken}, on screen: {on_screen}, {proof}")
+        who = "" if speaker(line) == NARRATOR else f" by {speaker(line)}"
+        shown.append(f"{number}. spoken{who}: {spoken}, on screen: {on_screen}, {proof}")
     return "\n".join(shown) + "\n"
 
 
 # --- The rules that the code checks -----------------------------------------------------------
 
 
-def _draft(answer: Any) -> tuple[str, list[dict[str, Any]]]:
+def _draft(answer: Any, dialogue: bool) -> Draft:
     try:
-        return answer["source_note"].strip(), [
+        lines = [
             {
                 "spoken": line["spoken"].strip(),
                 "on_screen": line["on_screen"].strip(),
                 "facts": sorted({number for number in line["facts"] if type(number) is int}),
                 "not_a_fact_because": line["not_a_fact_because"].strip(),
             }
+            | ({"speaker": line["speaker"].strip()} if dialogue else {})
             for line in answer["lines"]
         ]
+        characters = [
+            {name: " ".join(person[name].split()) for name in ("id", "name", "who")}
+            for person in (answer["characters"] if dialogue else ())
+        ]
+        return Draft(answer["source_note"].strip(), lines, characters)
     except (KeyError, TypeError, AttributeError) as error:
         raise BadScript("Claude's script is incomplete. Try again") from error
 
@@ -395,6 +473,29 @@ def line_problems(
     return problems
 
 
+def quote_problems(
+    lines: Sequence[Mapping[str, Any]], facts: Mapping[int, Mapping[str, Any]]
+) -> list[str]:
+    """A real person only says words that a page really has."""
+    problems = []
+    for number, line in enumerate(lines, 1):
+        if speaker(line) == NARRATOR or not line["spoken"]:
+            continue
+        passages = [
+            source["passage"]
+            for fact in line["facts"]
+            if fact in facts
+            for source in facts[fact]["sources"]
+            if source["verdict"] == "supports"
+        ]
+        if not any(_within(line["spoken"], passage) for passage in passages):
+            problems.append(
+                f"Line {number} makes {speaker(line)} say words that are in no passage of its"
+                " facts. Copy them exactly, or let the narrator tell it."
+            )
+    return problems
+
+
 def quotes(text: str) -> list[str]:
     """What stands between quotation marks. An apostrophe is not a quotation mark."""
     found = re.findall(r"[\"“”„«]([^\"“”„«»\n]+)[\"”“»]", text)
@@ -414,8 +515,9 @@ def count_words(lines: Sequence[Mapping[str, Any]]) -> int:
     return sum(len(line["spoken"].split()) for line in lines)
 
 
-def _result(job: Job, note: str, lines, facts, flags: Mapping[int, str]) -> dict[str, Any]:
+def _result(job: Job, script: Draft, facts, flags: Mapping[int, str]) -> dict[str, Any]:
     """The script, with a copy of the facts it uses, so that it can always be explained."""
+    lines, note = script.lines, script.note
     named = [
         {"id": f"line-{number}", **line, "warning": flags.get(number, "")}
         for number, line in enumerate(lines, 1)
@@ -432,6 +534,7 @@ def _result(job: Job, note: str, lines, facts, flags: Mapping[int, str]) -> dict
     return {
         "language": job.project.language,
         "source_note": note,
+        "characters": script.characters,
         "lines": named,
         "facts": {str(number): facts[number] for number in used},
         "words": count_words(lines),

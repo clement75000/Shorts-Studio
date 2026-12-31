@@ -75,7 +75,7 @@ These are all the steps the app knows. A concept declares which ones it uses (se
 | 2 | Universe, only until the concept has one | The world of the series, checked, with its packages | Approve it, once per concept |
 | 3 | Idea | Scored story ideas | Pick the idea |
 | 4 | Fact check | Claims with their sources | |
-| 5 | Script | Narration and on-screen text, line by line | Approve the script, with its facts and sources |
+| 5 | Script | Narration, what characters say, and on-screen text, line by line | Approve the script, with its facts and sources |
 | 6 | Voice | Who has which voice, the audio, and the time of each word | |
 | 7 | Shot list | Shots, camera, objects, and lengths taken from the voice | |
 | 8 | Storyboard | One quick picture per shot, with simple versions of the places, clothes and things | Approve the pictures, or ask Claude for changes |
@@ -318,6 +318,18 @@ Added on 30 December 2026, at the owner's request, to test the whole pipeline wi
 - `claude_builds` is on, by the owner's decision of 30 December 2026: Claude improves the scenes of the kit before the preview, which can take hours.
 - It needed one change to the pipeline: the script step always asked for checked facts. Nothing in this change is about Tiny Stories.
 - Not tested yet: a whole video with the real Claude.
+
+### Dialogue
+
+Added on 31 December 2026, at the owner's request. `dialogue = true` in `concept.toml` lets characters speak beside the narrator. It needs the TTSForFree voices, and a universe that allows it.
+
+- **Script**: at most two characters, each with an id, a name, and an age, a gender and a temperament for the choice of a voice. Every line names its speaker.
+- **Real events**: a character only says words that a checked passage quotes, copied exactly. The fact check looks for such words, the code compares them, and the second call to Claude checks that this very person said them. If no page has such words, nobody speaks.
+- **Shots**: while a character speaks, at least one shot must show them. Each shot gets `speech`: who talks, and from when to when.
+- **3D**: the artist moves the mouth during these times, and the art director checks it. The kits have no talking mouth of their own. The prompts only change for a video where someone speaks, so earlier 3D work is not done again.
+- **Captions**: the narrator is white, and each character has a color. The description says that all the voices are synthetic.
+- An older script has no speakers, and works as before.
+- Not tested yet: a whole video where a character speaks, with the real Claude and Blender.
 
 ### Check on paper: a physics marble race
 
