@@ -101,6 +101,8 @@ def shots_of(job: Job, concept: Concept, code: str | Path | None = None) -> list
     code = code or (job.results.get("preview", {}).get("scene") or {}).get("code")
     scene = {"plan": plan, "kit": str(concept.kit.folder), "style": concept.style}
     scene["code"] = str(code) if code else None
+    if concept.saved_style:
+        scene["saved_style"] = str(concept.saved_style.folder)
     return [Shot(shot["name"], shot["seconds"], scene) for shot in plan["shots"]]
 
 

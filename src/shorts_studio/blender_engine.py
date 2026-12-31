@@ -18,6 +18,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import IO, Any
 
+from shorts_studio import styles
 from shorts_studio.modules import Paused, Shot
 from shorts_studio.paths import ASSETS
 from shorts_studio.processes import awake, tie_to_app
@@ -66,6 +67,8 @@ class Blender:
                 made.update(path.name.encode() + path.read_bytes())
         if code := shot.scene.get("code"):
             made.update(Path(code).read_bytes() if Path(code).is_file() else b"missing")
+        if saved := shot.scene.get("saved_style"):
+            made.update(styles.what_matters(Path(saved)))
         return self._data / "frames" / made.hexdigest()[:20]
 
     def stop(self) -> None:
@@ -105,7 +108,7 @@ class Blender:
 
     def try_command(self, shot: Shot, plan: Path) -> list[str]:
         """Starts Blender on the scenes of a plan. `--shot` and `--out` must be added."""
-        code = shot.scene.get("code")
+        code, saved = shot.scene.get("code"), shot.scene.get("saved_style")
         return [
             *(str(self._blender or find_blender()), "--background", "--factory-startup"),
             *("--python-exit-code", "1", "--python", str(SCRIPTS / "stage.py"), "--"),
@@ -113,6 +116,7 @@ class Blender:
             *("--style", shot.scene["style"], "--assets", str(ASSETS)),
             *("--ready", str((self._data / "models").resolve())),
             *(("--code", str(Path(code).resolve())) if code else ()),
+            *(("--saved-style", str(Path(saved).resolve())) if saved else ()),
         ]
 
     def part_command(self, kit: Path, style: str) -> list[str]:

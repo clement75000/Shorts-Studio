@@ -112,7 +112,7 @@ def plan_shots(job: Job, concept: Concept) -> Any:
                 delivery.says(f"Corrected after the review. {_summary(plan)}")
         except BadShots as error:
             log.warning("The art director's changes are not used: %s", error)
-    return _result(plan, lines, length, _said_by(job))
+    return _result(plan, lines, length, _said_by(job)) | concept.style_mark
 
 
 def correct_shots(
@@ -129,7 +129,7 @@ def correct_shots(
     }
     question = _again(_prompt(job, concept, lines), mine, notes)
     better = _good_plan(job, concept, question, lines, length, DRAFTS_AFTER_REVIEW)
-    return _result(better, lines, length, _said_by(job))
+    return _result(better, lines, length, _said_by(job)) | concept.style_mark
 
 
 def _said_by(job: Job) -> dict[str, str]:

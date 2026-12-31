@@ -13,6 +13,7 @@ import importlib
 import importlib.util
 import json
 import math
+import shutil
 import sys
 import traceback
 from pathlib import Path
@@ -23,6 +24,7 @@ from mathutils import Matrix, Vector
 
 FPS = 24
 STYLES = ("stylized", "realistic")
+SAVED = "The saved style of the series"
 SENSOR = 36.0  # millimeters, along the height of the picture
 LENS = 50.0
 VIEW = SENSOR / LENS  # height seen at one meter
@@ -445,23 +447,50 @@ def note_places(stage: Stage, frame: int, out: Path) -> None:
         file.write(f"{line}\n")
 
 
-def load_code(path: Path | None):
-    """Claude's own work on the scenes of this video, if there is any."""
+def load_code(path: Path | None, whose: str = "Claude's 3D code"):
+    """Claude's own work on the scenes of this video, if there is any, or that of a style."""
     if path is None:
         return None
     found = importlib.util.spec_from_file_location("scene_code", path)
     module = importlib.util.module_from_spec(found)
-    call(found.loader.exec_module, module)
+    call(found.loader.exec_module, module, whose=whose)
     return module
 
 
-def call(work, *values) -> None:
+def call(work, *values, whose: str = "Claude's 3D code") -> None:
     try:
         work(*values)
     except Exception as error:
         where = traceback.extract_tb(error.__traceback__)[-1]
         name = type(error).__name__
-        raise RuntimeError(f"Claude's 3D code, line {where.lineno}: {name}: {error}") from error
+        raise RuntimeError(f"{whose}, line {where.lineno}: {name}: {error}") from error
+
+
+class SavedStyle:
+    """A saved style of the series: settings of the picture, and code that finishes the scenes."""
+
+    def __init__(self, folder: Path):
+        given = json.loads((folder / "style.json").read_text(encoding="utf-8"))
+        self.picture, code = given["picture"], folder / "style.py"
+        self.code = load_code(code, SAVED) if code.is_file() else None
+
+    def improve(self, stage: Stage) -> None:
+        if hasattr(self.code, "improve"):
+            call(self.code.improve, stage, whose=SAVED)
+
+    def before_picture(self, stage: Stage, frame: int) -> None:
+        scene, picture = bpy.context.scene, self.picture
+        scene.view_settings.view_transform = picture["view"]
+        scene.view_settings.look = picture["contrast"]
+        scene.view_settings.exposure = picture["exposure"]
+        if not picture["reflections"]:  # a shot may also turn them off by itself
+            scene.eevee.use_raytracing = False
+        if hasattr(self.code, "before_picture"):
+            call(self.code.before_picture, stage, frame, whose=SAVED)
+
+    def shown(self, frame: int) -> int:
+        """The picture that is really seen: in stop motion, several in a row are the same."""
+        return frame - (frame - 1) % self.picture["hold"]
 
 
 def set_render(engine: str, width: int, height: int, percent: int, samples: int) -> None:
@@ -494,6 +523,7 @@ def main() -> None:
     parser.add_argument("--ready", type=Path, required=True, help="where prepared models are kept")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--code", type=Path, help="Claude's work on these scenes")
+    parser.add_argument("--saved-style", type=Path, help="how the series looks, after that work")
     parser.add_argument("--frames", type=int, nargs="+", help="only these; all if left out")
     parser.add_argument("--quick", action="store_true", help="one picture, for a storyboard")
     parser.add_argument("--check", action="store_true", help="look for mistakes, without pictures")
@@ -520,6 +550,9 @@ def main() -> None:
     stage.animate()
     if hasattr(code, "improve"):
         call(code.improve, stage)
+    saved = SavedStyle(options.saved_style) if options.saved_style else None
+    if saved:
+        saved.improve(stage)
     # One or two pictures cannot be seen.
     few = 0 if options.quick else FPS / 12
     mistakes = [what for what, frames in stage.mistakes.items() if len(frames) > few]
@@ -534,9 +567,11 @@ def main() -> None:
             actor.before_render()
         if hasattr(code, "before_picture"):
             call(code.before_picture, stage, frame)
+        if saved:  # last, so that every video of the series ends up with the same colors
+            saved.before_picture(stage, frame)
 
     if options.check:
-        if code:
+        if code or saved:
             get_ready(1)
         return
     set_render(options.engine, 1080, 1920, options.percent, options.samples)
@@ -546,10 +581,15 @@ def main() -> None:
         picture = options.out / f"frame_{frame:04}.png"
         if picture.is_file():
             continue  # made before an interruption
-        get_ready(frame)
+        shown = saved.shown(frame) if saved else frame
+        get_ready(shown)
         new = options.out / f"new_{frame:04}.png"
         scene.render.filepath = str(new)
-        bpy.ops.render.render(write_still=True)
+        same = options.out / f"frame_{shown:04}.png"
+        if shown != frame and same.is_file():
+            shutil.copyfile(same, new)
+        else:
+            bpy.ops.render.render(write_still=True)
         note_places(stage, frame, options.out)
         new.replace(picture)  # a picture with its final name is always complete
 

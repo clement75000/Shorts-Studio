@@ -238,7 +238,7 @@ def _notices(job: Job, concept: Concept) -> list[str]:
     if "voice" in job.results:
         speak = dialogue.speakers(job.results["script"])
         notices.append(texts["voices"] if speak else texts["voice"])
-    if concept.style == "realistic":
+    if concept.lifelike:
         notices.append(texts["pictures"])
     shown = {member["model"] for member in job.results["shot_list"]["cast"]}
     credits = [
@@ -287,7 +287,7 @@ def _result(job: Job, concept: Concept, title, sentences, hashtags, facts, flags
     (folder / f"{job.project.language}.json").write_text(
         json.dumps(saved, indent=2, ensure_ascii=False), encoding="utf-8"
     )
-    altered = concept.style == "realistic"
+    altered = concept.lifelike
     return saved | {
         "altered": {"answer": altered, "reason": ALTERED[altered]},
         "for_children": {

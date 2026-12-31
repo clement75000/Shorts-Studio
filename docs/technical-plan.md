@@ -191,7 +191,17 @@ A concept that needs parts of its own, such as a marble race, may have its own `
 
 Each part is added by the pull request that first uses it: the prompts with the Claude steps, the kit and template in phase 2.
 
-**The look** is a setting of each concept, `style`: `stylized` (toys with big heads) or `realistic`. The owner chose realistic people for Last 60 Seconds on 29 December 2026, then a cartoon look (`stylized`) on 30 December 2026. Its universe says so since version 2.0.0. Only the drawing is a cartoon: places, clothes and things stay true to the facts. Each look has its own file in the kit, `stylized.py` or `realistic.py`, with the same models and actions, so a shot list works with both. Choosing the look in the dashboard is not built yet.
+**The look** is a setting of each concept, `style`: `stylized` (toys with big heads) or `realistic`. The owner chose realistic people for Last 60 Seconds on 29 December 2026, then a cartoon look (`stylized`) on 30 December 2026. Its universe says so since version 2.0.0. Only the drawing is a cartoon: places, clothes and things stay true to the facts. Each look has its own file in the kit, `stylized.py` or `realistic.py`, with the same models and actions, so a shot list works with both. A saved style of the universe, below, replaces it.
+
+**Saved styles** (owner's request, 31 December 2026: better pictures, without a fixed list of styles). A style that is only words is made up again for every video, so a universe can keep one as code, in `universes/<id>/styles/<version>`:
+
+- `style.json` has its name in free words, one sentence, the style guide, the kit's people that it starts from, whether a viewer could take it for real (`lifelike`), and a few settings of the picture: how light becomes color, contrast, exposure, reflections, and `hold`, how many pictures in a row stay the same, as in stop motion.
+- `style.py` is optional. Blender runs it after Claude's 3D work, in every shot and every try, so it finishes the materials and the light of all videos in the same way. Held pictures are copied, not rendered again.
+- A version is never changed or deleted. `current.json` names the one that new videos get, so going back is only another choice.
+- **A video keeps the version that its shot list was made with**, also when its shots are planned again. A video from before the first saved style keeps the look that it had.
+- 3D parts are offered only to the style that they were made for, by its `id`. An improved version keeps the `id`, so it keeps the parts.
+- `styles.py` checks everything, also that no word belongs to one time or story. Without a saved style, nothing changes.
+- **Not built yet:** making and choosing one in the app. See phase 2c.
 
 **Where the people come from**
 
@@ -363,7 +373,7 @@ A **universe** is a world with its own rules: shapes, light, movement, sound and
 - The app reads three packages that the skill makes: `screenwriting` for the ideas, the script and its editor, `motion` for the shot list, and `video` for the 3D work and the art director.
 - A concept whose universe is missing, a draft or out of date is not loaded, and the app says why.
 - The rules of each step and the 3D kit win over the universe. In a concept with a fact check, it decides only how real events are shown and told, and never adds a person, an object, a place or an event.
-- A new version of a universe also counts for the videos in progress: their next steps use it.
+- A new version of a universe also counts for the videos in progress: their next steps use it. A saved style does not: see "Saved styles" above.
 - The Universes page (since 30 December 2026) shows each one: the newest pictures of its videos, its look, colors, characters and places, main rules, and the whole bible, folded. A video's page names its universe and links to it, because later videos have no Universe step. The page only shows; it changes nothing.
 - Not tested yet: how good the proposals of the real Claude are.
 - Not built yet: what a video adds to its world does not go back into the universe by itself.
@@ -542,7 +552,7 @@ The owner chose on 31 December 2026 that all voices, narrator included, come fro
 - YouTube's altered-content label is a separate setting, `containsSyntheticMedia`. YouTube asks for it on realistic altered or generated content and exempts clearly unrealistic animation. The app proposes an answer with its reason; the owner confirms it at the final approval.
 - Titles are limited to 100 characters and descriptions to 5,000. The app checks both. Facts in them must link to claims, like script lines.
 - Claude writes the title, a few sentences and the hashtags, and a second question to Claude looks for anything the facts do not prove. The app then adds the sources, the synthetic voice sentence, and the credit of each 3D model that the video shows, from `kit.toml`. The final approval refuses a description without them.
-- For the realistic style, the app proposes "yes" for the altered-content label. YouTube asks for it on realistic scenes that did not happen as shown, and its help page does not say how realistic 3D animation counts (read on 29 December 2026). `for_children` in `concept.toml` answers the audience question; it is "no" unless a concept says otherwise.
+- For the realistic style, or a saved style that says `lifelike`, the app proposes "yes" for the altered-content label. YouTube asks for it on realistic scenes that did not happen as shown, and its help page does not say how realistic 3D animation counts (read on 29 December 2026). `for_children` in `concept.toml` answers the audience question; it is "no" unless a concept says otherwise.
 
 ## 7. Fact checking
 
@@ -680,6 +690,20 @@ Right after the first finished video, because that video shows what is really ne
 4. **Stories** that need few new parts score better.
 
 Very detailed models may still need a download by the owner. **Not tested:** how good the parts made this way look.
+
+### Phase 2c: a style for each universe
+
+The owner's request of 31 December 2026. Claude proposes styles, and the owner chooses from pictures or asks for changes in words. There is no list of styles in the app: examples such as clay, comic or stop motion only inspire Claude.
+
+**Trial on 31 December 2026, outside the app:** three styles over the finished scenes of one video, with the same models, cameras and movements. All three were ranked above the current look, twice, by a Claude that did not know which was which. Three small pictures took about 20 seconds for each style, and a clip of 2 seconds 27 to 42 seconds. The first try of each style had clear faults, so corrections before the owner looks are essential. Scores were not stable: the pictures of the current look got other scores the second time. So the app compares styles side by side.
+
+1. **Saved styles**: versions, settings of the picture, and a style for each video. Built, as section 5 describes.
+2. **"Improve the look" on the Universes page**: Claude makes three styles, from close to the current one to a surprise. Each shows the same scenes beside the current look. A separate Claude ranks them side by side, twice, with their strong and weak points, and says when the two results differ. Faults are corrected before the owner looks. The owner uses one, asks for a change or asks for others, and approves only after a short clip. The owner allowed unrestricted Blender code for this work on 31 December 2026. The visual rules of the universe change with the style, through its skill, and the design of the texts is checked again.
+3. **References**: pictures, then links. A Claude that cannot run commands describes them, and only its words reach the one that runs Blender. They never appear in a video.
+4. **Improvement**: the art director compares each video with the approved pictures, and the app may suggest a better version.
+5. **New universes**: the style is chosen with the universe.
+
+**Finished when:** the owner gets a clearly better look for a series without knowing any word of 3D.
 
 ### Phase 3: YouTube
 

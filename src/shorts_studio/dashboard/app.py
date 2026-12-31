@@ -283,6 +283,9 @@ def _universes(concepts: Sequence[Concept], views: Sequence[VideoView]) -> list[
         world = describe(universe.folder)
         if universe.look:
             world["new_look"] = asdict(universe.look)
+        if saved := next((c.saved_style for c in concepts if c.universe is universe), None):
+            world["saved_style"] = saved
+            world.pop("new_look", None)  # the saved style replaces it
         path = universe.folder / BIBLE
         bible = path.read_text(encoding="utf-8") if path.is_file() else ""
         made.append(

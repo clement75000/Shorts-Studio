@@ -9,7 +9,9 @@
     {% if world.feeling %}<dt>What viewers feel</dt><dd>{{ world.feeling }}</dd>{% endif %}
     {% if world.tone %}<dt>The tone</dt><dd>{{ world.tone }}</dd>{% endif %}
     {% if world.new_look %}<dt>New style of the series</dt><dd>{{ world.new_look.look }} It replaces the style in the concept's settings.</dd>{% endif %}
+    {% if world.saved_style %}<dt>Style of new videos</dt><dd><strong>{{ world.saved_style.name }}</strong>, version {{ world.saved_style.version }}. {{ world.saved_style.look }} A video that already has its shots keeps the style it started with.</dd>{% endif %}
   </dl>
+  {% if world.saved_style %}<details><summary>The guide of this style</summary><pre class="guide">{{ world.saved_style.guide }}</pre></details>{% endif %}
   {% if world.new_look %}<details><summary>The new style guide</summary><pre class="guide">{{ world.new_look.guide }}</pre></details>{% endif %}
   {% if world.palette %}
   <ul class="palette">
