@@ -11,6 +11,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from shorts_studio import storyboard
+from shorts_studio.claude_code import ClaudeError
 from shorts_studio.concepts import load_concepts
 from shorts_studio.dashboard.app import LABELS, LESSON_GROUPS, create_app
 from shorts_studio.dashboard.run import hide_closed_connections, worker_thread
@@ -383,6 +384,35 @@ def test_stopped_worker_is_announced(tmp_path: Path) -> None:
         assert "The worker has stopped" in browser.get("/").text
 
 
+def _connection(browser: TestClient) -> dict[str, str]:
+    deadline = time.monotonic() + 10
+    while (found := browser.get("/connection").json())["state"] == "checking":
+        assert time.monotonic() < deadline, "The check never ended"
+        time.sleep(0.02)
+    return found
+
+
+def test_the_bar_says_if_claude_is_signed_in(tmp_path: Path) -> None:
+    checks = []
+    app = make_app(tmp_path, check_login=lambda: checks.append(1))
+    with TestClient(app, base_url=SITE) as browser:
+        assert _connection(browser)["label"] == "Claude connected"
+        assert 'data-state="connected"' in browser.get("/lessons").text
+    assert len(checks) == 1  # it starts Claude Code, so the answer is kept for a while
+
+
+def test_the_bar_says_why_claude_is_not_connected(tmp_path: Path) -> None:
+    def check_login() -> None:
+        raise ClaudeError("Not signed in to Claude. Run: <this>")
+
+    app = make_app(tmp_path, check_login=check_login)
+    with TestClient(app, base_url=SITE) as browser:
+        assert _connection(browser)["state"] == "problem"
+        page = browser.get("/").text
+    assert "Claude not connected" in page
+    assert "Not signed in to Claude. Run: &lt;this&gt;" in page
+
+
 def test_worker_runs_beside_the_dashboard(store, tmp_path) -> None:
     video = add_demo_video(store)
     with worker_thread(tmp_path, FUNCTIONS, demo_modules()) as thread:
@@ -540,7 +570,7 @@ def test_protective_headers(browser: TestClient) -> None:
     cookie = answer.headers["set-cookie"]
     assert "HttpOnly" in cookie
     assert "SameSite=Strict" in cookie
-    assert "frame-ancestors 'none'" in answer.headers["content-security-policy"]
+    assert "frame-ancestors 'self'" in answer.headers["content-security-policy"]
     assert "access-control-allow-origin" not in answer.headers
 
 

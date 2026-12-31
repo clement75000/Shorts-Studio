@@ -47,7 +47,7 @@ function fillMenu(chats, at) {
 }
 
 async function load() {
-  if (loading || panel.hidden || document.hidden || !document.getSelection().isCollapsed) return;
+  if (loading || !panel.isConnected || panel.hidden || document.hidden || !document.getSelection().isCollapsed) return;
   loading = true;
   try {
     const wanted = menu.value;

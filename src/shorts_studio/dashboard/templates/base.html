@@ -10,6 +10,8 @@
   <script src="/static/tabs.js" defer></script>
   <script src="/static/refresh.js" defer></script>
   <script src="/static/new-video.js" defer></script>
+  <script src="/static/connection.js" defer></script>
+  <script src="/static/fullscreen.js" defer></script>
 </head>
 <body>
   {% if demo %}<p class="notice">Demo: fake tools and pretend videos. Everything is deleted when you stop the app.</p>{% endif %}
@@ -21,7 +23,13 @@
         <a href="/universes"{% if request.url.path == "/universes" %} aria-current="page"{% endif %}>{{ icon("universe") }}Universes</a>
         <a href="/lessons"{% if request.url.path == "/lessons" %} aria-current="page"{% endif %}>{{ icon("lessons") }}Lessons</a>
       </nav>
-      {% block tools %}{% endblock %}
+      <div class="tools">
+        {% block tools %}{% endblock %}
+        {% set now = connection() %}
+        <button id="connection" type="button" popovertarget="connection-detail" data-state="{{ now.state }}"><span id="connection-label" role="status">{{ now.label }}</span></button>
+        <p id="connection-detail" popover>{{ now.detail }}</p>
+        <button id="fullscreen" type="button" aria-label="Full screen" title="Full screen" hidden>{{ icon("fullscreen") }}{{ icon("leave_fullscreen") }}</button>
+      </div>
     </div>
   </header>
   <main id="page">

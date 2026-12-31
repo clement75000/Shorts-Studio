@@ -21,7 +21,7 @@ function isBusy() {
 }
 
 async function refresh() {
-  if (isBusy()) return;
+  if (!page.isConnected || isBusy()) return; // fullscreen.js can end this page
   try {
     const answer = await fetch(location.href);
     if (!answer.ok) return;
