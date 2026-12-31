@@ -329,6 +329,7 @@ Added on 31 December 2026, at the owner's request. `dialogue = true` in `concept
 - **3D**: the artist moves the mouth during these times, and the art director checks it. The kits have no talking mouth of their own. The prompts only change for a video where someone speaks, so earlier 3D work is not done again.
 - **Captions**: the narrator is white, and each character has a color. The description says that all the voices are synthetic.
 - An older script has no speakers, and works as before.
+- It is on in both concepts since 31 December 2026, by the owner's decision, and both universes were released again for it. Tiny Stories 1.1.0: Dib and its visitors may speak, at most 2 lines of 6 words. Last 60 Seconds 3.0.0: a person may say what a source quotes, in at most 2 short lines, and the last second stays silent.
 - Not tested yet: a whole video where a character speaks, with the real Claude and Blender.
 
 ### Check on paper: a physics marble race

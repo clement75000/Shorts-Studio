@@ -4,6 +4,7 @@ name = "Last 60 Seconds"
 summary = "The final minute before a famous historical event, told as a countdown."
 look = "Cinematic cartoon 3D: expressive people with big heads and large eyes, simple rounded shapes, clear colors, warm light, shallow focus."
 style = "stylized" # cartoon people; or "realistic"
+dialogue = true # a real person says only words that a source quotes
 claude_builds = true # Claude improves the scenes with its own Blender code, without restriction
 countdown = 60 # seconds, shown on the screen; it reaches zero at the end
 

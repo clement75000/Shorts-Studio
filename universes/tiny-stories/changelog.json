@@ -8,5 +8,17 @@
     "changes": [
       "first release"
     ]
+  },
+  {
+    "version": "1.1.0",
+    "date": "2026-12-31",
+    "summary": "The owner lets Dib and its visitors speak, in at most two short lines. They never give away the secret of the garden",
+    "bump": "minor",
+    "digest": "b7b55d39d37c1f44",
+    "changes": [
+      "universe: sound.voices changed",
+      "characters/dib: performance.limits changed",
+      "characters/dib: voice changed"
+    ]
   }
 ]

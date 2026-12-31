@@ -196,8 +196,8 @@ Dib is a small round creature of matte coral clay, one squashed ball for head an
   - **Body**: Low and soft weight. The belly leads, and arms and leaf follow.
   - **Movement**: Short steps of 0.3 seconds, or small hops of at most 0.4 units. It moves at most 1 unit in a video.
   - **Exaggeration**: Squash and stretch of at most 15 percent, with the same volume
-  - **Limits**: Before the answer it never looks at the answer place. It never touches or looks at its own leaf, unless the leaf or Dib is the answer. It never speaks, floats or cries for more than one second.
-- **Voice**: none
+  - **Limits**: Before the answer it never looks at the answer place. It never touches or looks at its own leaf, unless the leaf or Dib is the answer. It never floats or cries for more than one second. It speaks only as "voice" says, and its mouth is closed the rest of the time.
+- **Voice**: A small, light and warm voice, a little hesitant, in plain words of a young child but never a baby voice. At most 6 words at a time, and often fewer. It says what it wants or what it tries, with full seriousness. It never mentions the plants or its own leaf, never explains the joke, and is silent while the answer arrives.
 - **Variations**:
   - **Performance.gestures**:
     - **Note**: Each video may add one gesture that belongs to its problem.
@@ -336,7 +336,7 @@ _None._
 
 ## 13. Sound identity
 
-- **Voices**: One narrator, close and calm, like a friend who tells a secret at a small table. 16 to 22 words per video, sentences of at most 9 words, present tense, everyday words. The first sentence names the problem. The narrator smiles, and never shouts or imitates a baby. Characters do not speak.
+- **Voices**: One narrator, close and calm, like a friend who tells a secret at a small table. 16 to 22 words per video, sentences of at most 9 words, present tense, everyday words. The first sentence names the problem. The narrator smiles, and never shouts or imitates a baby. Dib and its visitors may speak too: at most 2 short lines per video between them, of at most 6 words each, counted in the 16 to 22 words. Each one sounds different from the narrator, in range and in rhythm. They never mention the leaning plants or where to look, and nobody speaks while the answer arrives.
 - **Silence**: The narrator stops for 0.6 seconds while the answer arrives. Then comes one last short sentence of at most 7 words, which does not explain the joke.
 - **Emotions**: Feeling changes the speed, not the loudness: a little slower for worry, a little lighter after the answer.
 - **Restrictions**:
@@ -433,11 +433,19 @@ _None._
 
 ## 19. Version information
 
-- **Version**: 1.0.0
-- **Digest**: fcb89a595b2ae765
+- **Version**: 1.1.0
+- **Digest**: b7b55d39d37c1f44
 - **Format**: universe/1
 
 ## 20. Change history
+
+### 1.1.0 · 2026-12-31
+
+The owner lets Dib and its visitors speak, in at most two short lines. They never give away the secret of the garden
+
+- universe: sound.voices changed
+- characters/dib: performance.limits changed
+- characters/dib: voice changed
 
 ### 1.0.0 · 2026-12-30
 

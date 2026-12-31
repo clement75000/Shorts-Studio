@@ -81,5 +81,31 @@
         "to": "glossy plastic, product shot, cheap game graphics"
       }
     ]
+  },
+  {
+    "version": "3.0.0",
+    "date": "2026-12-31",
+    "summary": "The owner lets a person in the picture say words that a source quotes. The narrator still leads",
+    "bump": "major",
+    "digest": "3f721496c0585ce4",
+    "changes": [
+      "universe: anchors.voice-runs-short.rule changed",
+      "universe: anchors.voice-runs-short.check changed",
+      "universe: sound.voices changed"
+    ],
+    "unlocked": [
+      {
+        "record": "universe",
+        "path": "anchors.voice-runs-short.rule",
+        "from": "One narrator speaks in the present tense. Sentences have at most 14 words in the first half and at most 9 in the second half. The last sentence has at most 6 words. The last 1 second of the video has no voice.",
+        "to": "One narrator leads, in the present tense. A person in the picture may say only words that a source quotes, in at most 2 short lines. The narrator's sentences have at most 14 words in the first half and at most 9 in the second half. The last sentence has at most 6 words. The last 1 second of the video has no voice."
+      },
+      {
+        "record": "universe",
+        "path": "anchors.voice-runs-short.check",
+        "from": "Is the narration in the present tense, within the limits of 14, 9 and 6 words, and silent for the last second?",
+        "to": "Is the narration in the present tense, within the limits of 14, 9 and 6 words, and silent for the last second? Does a source quote every word that a person says?"
+      }
+    ]
   }
 ]

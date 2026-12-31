@@ -41,7 +41,7 @@ Essential: always true.
 | near-dark-edge | In the first picture, in the last picture and in at least one other, a dark, out-of-focus edge of something close to the lens fills one vertical side of the frame, on the side away from the main light. It covers 8 to 15 percent of the width in the first picture and 18 to 25 percent in the last. It is a plain part of the place or of a person: a wall, a post, a door, a sleeve or a shoulder. | Do the first and last pictures both have one dark, soft edge on the side away from the light, wider in the last picture than in the first? | visual, environment |
 | one-lit-red | At most one deep red thing per picture is in the main light, and it is what matters in the story. If the facts give a second red thing, it stays in shadow or outside the frame. If the facts support no red thing, there is no deep red at all. | In each picture, is lit deep red either absent or only on the one thing that matters? | visual, object |
 | camera-comes-to-rest | The camera makes one slow, smooth move per picture, or none. The frame grows or slides by at most 3 percent of its width per second, and each move is no faster than the one before. In the last 2 seconds of the video the camera does not move at all. | Are all camera moves slow and smooth, and is the camera completely still for the last 2 seconds? | motion |
-| voice-runs-short | One narrator speaks in the present tense. Sentences have at most 14 words in the first half and at most 9 in the second half. The last sentence has at most 6 words. The last 1 second of the video has no voice. | Is the narration in the present tense, within the limits of 14, 9 and 6 words, and silent for the last second? | sound, narrative |
+| voice-runs-short | One narrator leads, in the present tense. A person in the picture may say only words that a source quotes, in at most 2 short lines. The narrator's sentences have at most 14 words in the first half and at most 9 in the second half. The last sentence has at most 6 words. The last 1 second of the video has no voice. | Is the narration in the present tense, within the limits of 14, 9 and 6 words, and silent for the last second? Does a source quote every word that a person says? | sound, narrative |
 
 Supporting: true by default, with controlled variation.
 
@@ -211,7 +211,7 @@ _None._
 
 ## 13. Sound identity
 
-- **Voices**: One adult narrator, close to the microphone, low and calm, at 2.2 to 2.6 words per second. No whispering, no shouting and no trailer voice. People in the picture do not speak.
+- **Voices**: One adult narrator, close to the microphone, low and calm, at 2.2 to 2.6 words per second. No whispering, no shouting and no trailer voice. A person in the picture may say only words that a source quotes as theirs, in at most 2 short lines per video. They speak calmly, without shouting, and the narrator leads the rest.
 - **Rhythm**: Pauses last 0.3 seconds at the start and 0.6 to 0.9 seconds in the second half. The speed of the words stays the same, and only the sentences get shorter.
 - **Silence**: The last 1 second has no voice. This is the strongest moment of the sound.
 - **Emotions**: Feeling is shown by shorter sentences and longer pauses, never by a louder or trembling voice.
@@ -301,11 +301,24 @@ _None._
 
 ## 19. Version information
 
-- **Version**: 2.0.0
-- **Digest**: 4b6f44807772e9ef
+- **Version**: 3.0.0
+- **Digest**: 3f721496c0585ce4
 - **Format**: universe/1
 
 ## 20. Change history
+
+### 3.0.0 · 2026-12-31
+
+The owner lets a person in the picture say words that a source quotes. The narrator still leads
+
+- universe: anchors.voice-runs-short.rule changed
+- universe: anchors.voice-runs-short.check changed
+- universe: sound.voices changed
+
+Locked decisions changed on purpose:
+
+- **Universe: anchors.voice runs short.rule**: "One narrator speaks in the present tense. Sentences have at most 14 words in the first… → "One narrator leads, in the present tense. A person in the picture may say only words t…
+- **Universe: anchors.voice runs short.check**: "Is the narration in the present tense, within the limits of 14, 9 and 6 words, and sil… → "Is the narration in the present tense, within the limits of 14, 9 and 6 words, and sil…
 
 ### 2.0.0 · 2026-12-30
 
