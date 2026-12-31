@@ -1,3 +1,4 @@
+import { fitText } from "@remotion/layout-utils";
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from "remotion";
 import {
   at,
@@ -31,6 +32,11 @@ const Caption = ({ texts }: { texts: Texts }) => {
   const under = texts.graphics.some((one) => one.from < caption.to && caption.from < one.to);
   const tops = under ? [1360 - LINES, 1430 - LINES] : [1360 - LINES, 960, 760, 540];
   const top = clearTop(texts, caption, { height: LINES }, tops);
+  // The longest word stays on one line, also when it grows.
+  const font = { fontFamily: FONTS.plain, fontWeight: 800 };
+  const sizes = caption.words.map(
+    (word) => fitText({ ...font, text: word.text, withinWidth: 820 / 1.06 }).fontSize,
+  );
   const color = SPEAKERS[caption.speaker] ?? SPEAKERS[0];
   const enters = interpolate(frame, [caption.from, caption.from + 4], [0, 1], {
     extrapolateRight: "clamp",
@@ -52,7 +58,7 @@ const Caption = ({ texts }: { texts: Texts }) => {
         columnGap: 22,
         fontFamily: FONTS.plain,
         fontWeight: 800,
-        fontSize: 82,
+        fontSize: Math.min(82, ...sizes),
         lineHeight: 1.15,
         opacity: enters,
         translate: `0 ${(1 - enters) * 18}px`,

@@ -13,19 +13,20 @@ import re
 import shutil
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import art_direction, graphics, motion, places, universe
+from shorts_studio import art_direction, graphics, motion, places, series, universe
 from shorts_studio.concepts import Concept
 from shorts_studio.lessons import for_prompt
 from shorts_studio.modules import FRAMES_PER_SECOND, BadDesign, Paused, PlanLimit
 from shorts_studio.paths import REMOTION, SKILLS
 from shorts_studio.processes import awake
 from shorts_studio.render import PREVIEW_PERCENT, PROGRESS
-from shorts_studio.schemas import TEXT, fields
+from shorts_studio.schemas import TEXT, fields, list_of
 from shorts_studio.script import usable_facts
+from shorts_studio.series import DESIGN
 from shorts_studio.skill_log import Delivery, at_work, reuse
 from shorts_studio.video import lay_over, speaker_numbers, text_data, write_texts
 from shorts_studio.worker import Job
@@ -33,7 +34,6 @@ from shorts_studio.worker import Job
 log = logging.getLogger(__name__)
 
 STEP = "texts"
-DESIGN = "Design.tsx"
 SAVED = "work.json"
 SHOWN = ("id", "kind", "from", "to", "text", "items", "map")  # what a design needs of a graphic
 DATA = "texts.json"  # the texts and the places of a preview
@@ -56,6 +56,8 @@ TO_OPEN = (
 ANSWER = fields(
     {
         "code": TEXT | {"description": f"The whole file {DESIGN}"},
+        "look": list_of(fields({"name": TEXT, "value": TEXT}))
+        | {"description": "The settings that the code reads"},
         "summary": TEXT | {"description": "What the design does, in two plain sentences"},
     }
 )
@@ -69,8 +71,16 @@ HOW IT WORKS
 
 - Answer with the whole code of one file of React for Remotion. You run nothing: the app draws it,
   measures every picture, and tells you what a viewer could not read.
-- The default export is a component that gets `{ texts }`. The type `Texts` of the kit below says
-  what is in it. Its times are picture numbers, at 24 pictures a second.
+- The default export is a component that gets `{ texts, look }`. The type `Texts` of the kit below
+  says what is in it. Its times are picture numbers, at 24 pictures a second.
+- `look` holds your settings, and you answer with them beside the code: every color, font, size,
+  place, and number of pictures that a text takes to arrive or to leave. Usually 8 to 20, each with
+  a simple name such as captionSize. A value is a number, a color, or a key of FONTS. The code reads
+  each one as `look.captionSize`, in this way only, and holds none of these values itself. Then one
+  setting can change for the whole series, without new code.
+- This design serves every later video of the series, with no new code if possible: longer or
+  shorter words, one to three speakers, with or without a note, an extra text or a graphic. So
+  nothing in the code belongs to this story. The app also tries it with the texts of another video.
 - The background is transparent and stays so. Never cover the 3D picture with a large shape.
 - Import only from: "react" (useMemo, Fragment and types), "remotion" (AbsoluteFill, Sequence,
   Series, Easing, interpolate, interpolateColors, measureSpring, random, spring, useCurrentFrame,
@@ -143,6 +153,9 @@ class Made:
     code: str
     summary: str
     review: dict[str, Any] | None = None
+    look: dict[str, Any] = field(default_factory=dict)
+    trial: dict[str, Any] | None = None  # the setting that only this video tries
+    reusable: bool = True  # it also suits the texts of other videos
 
 
 def design_texts(job: Job, concept: Concept) -> Any:
@@ -160,13 +173,15 @@ def design_texts(job: Job, concept: Concept) -> Any:
     design = None
     if made:
         design = job.folder / DESIGN  # each attempt keeps its own copy
-        design.write_text(made.code, encoding="utf-8")
+        series.write(design, made.code, made.look)
     _say(job, "Drawing the texts over the storyboard")
     review = made.review if made else None
     return {
         "design": str(design.resolve()) if design else None,
         "summary": made.summary if made else "",
         "review": review,
+        "trial": made.trial if made else None,
+        "reusable": bool(made and made.reusable),
         "lessons": (review or {}).get("lessons", []),
         "problem": problem,
         "graphics": [_with_facts(job, item) for item in texts["graphics"]],
@@ -241,20 +256,20 @@ def _fit(
         return design, "", None
     found = "; ".join(mistakes)
     if hasattr(job.modules.claude, "look"):
-        code = design.read_text(encoding="utf-8")
+        last = Made(design.read_text(encoding="utf-8"), "", look=series.read_look(design))
         job = replace(job, history=[], feedback=None)  # those are about the 3D scenes
         asked = "The 3D pictures are ready, and people are not exactly where the storyboard had"
         asked += " them. Correct only this, and keep the look:\n"
         asked += "\n".join(f"- {mistake}" for mistake in mistakes)
         try:
             made = _write(
-                job, concept, _prompt(job, concept, texts, {}, folder), code, asked, texts, folder
+                job, concept, _prompt(job, concept, texts, {}, folder), last, asked, texts, folder
             )
         except BadTexts as error:
             log.warning("The texts could not be moved: %s", error)
         else:
             new = (job.folder / DESIGN).resolve()
-            new.write_text(made.code, encoding="utf-8")
+            series.write(new, made.code, made.look)
             return new, f"{made.summary} The reason: {found}", None
     return design, "", f"With the final pictures, the automatic check finds: {found[:600]}"
 
@@ -295,22 +310,6 @@ def _common(job: Job, concept: Concept, script: Mapping[str, Any]) -> dict[str, 
     }
 
 
-# --- The look of a series ---------------------------------------------------------------------
-
-
-def series_design(data: Path, concept: str) -> Path:
-    """The design of the last approved video. The next one starts from it."""
-    return data / "designs" / concept / DESIGN
-
-
-def keep(data: Path, concept: str, design: str | None) -> None:
-    """The owner approved a video, so later videos of its concept should look like it."""
-    if design and Path(design).is_file():
-        place = series_design(data, concept)
-        place.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(design, place)
-
-
 # --- Claude and the art director --------------------------------------------------------------
 
 
@@ -327,6 +326,8 @@ def _by_claude(
         best = _best(versions)
         reuse(job, "texts", concept, best.summary)
         return best, state["problem"]
+    if not versions and built is None:
+        built = _from_series(job, concept, texts, folder)
     problem = None
 
     def save(finished: bool = False) -> None:
@@ -339,8 +340,7 @@ def _by_claude(
         if built is None:
             try:
                 asked = art_direction.order(last.review) if last else ""
-                code = last.code if last else None
-                built = _write(job, concept, prompt, code, asked, texts, folder)
+                built = _write(job, concept, prompt, last, asked, texts, folder)
             except BadTexts as error:
                 log.warning("Claude's texts cannot be used: %s", error)
                 if not versions:
@@ -358,14 +358,47 @@ def _by_claude(
             if not versions:
                 return built, problem  # it can be read: the app measured it
             break
-        versions.append(Made(built.code, built.summary, review | {"looks": len(versions) + 1}))
+        versions.append(replace(built, review=review | {"looks": len(versions) + 1}))
         built = None
         save()
     save(finished=problem is None)
     lessons = [lesson for version in versions for lesson in version.review["lessons"]]
     best = _best(versions)
     review = best.review | {"looks": len(versions), "lessons": list(dict.fromkeys(lessons))}
-    return Made(best.code, best.summary, review), problem
+    return replace(best, review=review), problem
+
+
+def _from_series(job: Job, concept: Concept, texts: Mapping[str, Any], folder: Path) -> Made | None:
+    """The design of the series, if it can be used as it is. Claude writes no code then."""
+    data = job.folder.parents[3]
+    if job.feedback or not series.is_ready(data, concept.id):
+        return None
+    kept = series.design_of(data, concept.id)
+    code, look = kept.read_text(encoding="utf-8"), series.read_look(kept)
+    before = (job.history[-1] or {}).get("design") if job.history else None
+    if before and Path(before).is_file() and Path(before).read_text(encoding="utf-8") != code:
+        return None  # this video has its own design already, perhaps after a note of the owner
+    trial = None
+    if series.wants_trial(data, concept.id):
+        trial = series.choose_trial(job, concept, look, data)
+    said = "The texts of the series, used again without new code."
+    for tried in (trial, None) if trial else (None,):
+        made = Made(code, said, look=look, trial=tried)
+        if tried:
+            made = replace(made, look=look | {tried["name"]: tried["after"]})
+        _say(job, "Measuring the texts of the series with the words of this video")
+        if not series.find_problems(code, made.look) and not _measure(job, made, texts, folder):
+            return made
+    return None
+
+
+def _measure(job: Job, made: Made, texts: Mapping[str, Any], folder: Path) -> list[str]:
+    path = folder / DESIGN
+    series.write(path, made.code, made.look)
+    try:
+        return job.modules.texts.check(path, texts, folder / "check")
+    except BadDesign as error:
+        return [f"This code may not run, or it stops:\n{error}"]
 
 
 def _is_enough(review: Mapping[str, Any]) -> bool:
@@ -381,40 +414,44 @@ def _write(
     job: Job,
     concept: Concept,
     prompt: str,
-    last: str | None,
+    last: Made | None,
     asked: str,
     texts: Mapping[str, Any],
     folder: Path,
 ) -> Made:
-    """A design that runs, and that a viewer can read. `last` is the code to change, if any."""
+    """A design that runs, and that a viewer can read. `last` is the design to change, if any."""
     question = _again(prompt, last, asked) if last else prompt
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / DESIGN
     reason = ""
+    good = None  # it suits this video, but not every other one
     for draft in range(1, DRAFTS + 1):
         _say(job, "Claude is correcting the texts" if last else "Claude is designing the texts")
         with at_work(job, "texts", concept) as delivery:
-            code, summary = _ask(job, folder, question, delivery)
-            delivery.says(summary)
-            path.write_text(code, encoding="utf-8")
+            made = _ask(job, folder, question, delivery)
+            if last and last.trial and made.look.get(last.trial["name"]) == last.trial["after"]:
+                made = replace(made, trial=last.trial)
+            delivery.says(made.summary)
             _say(job, f"Measuring Claude's texts, try {draft} of at most {DRAFTS}")
-            try:
-                mistakes = job.modules.texts.check(path, texts, folder / "check")
-            except BadDesign as error:
-                reason = str(error)
-                asked = f"This code may not run, or it stops:\n{reason}"
-            else:
+            asked = "The app found these mistakes. Look for the same ones elsewhere:\n"
+            mistakes = series.find_problems(made.code, made.look)
+            mistakes = mistakes or _measure(job, made, texts, folder)
+            if not mistakes:
+                good = replace(made, reusable=False)
+                mistakes = _measure(job, made, series.other_video(concept), folder)
                 if not mistakes:
-                    return Made(code, summary)
-                reason = "; ".join(mistakes)
-                asked = "The app measured these mistakes. Look for the same ones elsewhere:\n"
-                asked += "\n".join(f"- {mistake}" for mistake in mistakes)
-            delivery.says(f"{summary} The automatic check found: {reason}")
-        question = _again(prompt, code, asked)
+                    return made
+                asked = "It works for this video. With the texts of another video, long words, two"
+                asked += " characters who speak and no note, the app found:\n"
+            reason = "; ".join(mistakes)
+            asked += "\n".join(f"- {mistake}" for mistake in mistakes)
+            delivery.says(f"{made.summary} The automatic check found: {reason}")
+        question = _again(prompt, made, asked)
+    if good:
+        return good
     raise BadTexts(f"After {DRAFTS} tries, the automatic check still finds: {reason[:600]}")
 
 
-def _ask(job: Job, folder: Path, question: str, delivery: Delivery) -> tuple[str, str]:
+def _ask(job: Job, folder: Path, question: str, delivery: Delivery) -> Made:
     def note(text: str) -> None:
         for skill in re.findall(r"skills[\\/]+(remotion-[\w-]+)[\\/]", text):
             delivery.opens(skill)
@@ -422,15 +459,19 @@ def _ask(job: Job, folder: Path, question: str, delivery: Delivery) -> tuple[str
     answer = job.modules.claude.look(folder, question, ANSWER, note)
     try:
         code, summary = answer["code"].strip(), " ".join(answer["summary"].split())
+        look = {one["name"]: series.value_of(one["value"]) for one in answer.get("look", [])}
     except (KeyError, TypeError, AttributeError) as error:
         raise BadTexts("Claude's design cannot be read") from error
     if fenced := re.fullmatch(r"```\w*\n(.*)\n```", code, re.DOTALL):
         code = fenced[1]
-    return f"{code}\n", summary
+    return Made(f"{code}\n", summary, look=look)
 
 
-def _again(prompt: str, code: str, asked: str) -> str:
-    return f"{prompt}\nYOUR LAST DESIGN\n{code}\nCHANGE IT, and keep what already works.\n{asked}\n"
+def _again(prompt: str, last: Made, asked: str) -> str:
+    design = f"{last.code}\nITS SETTINGS\n{json.dumps(last.look)}"
+    return (
+        f"{prompt}\nYOUR LAST DESIGN\n{design}\nCHANGE IT, and keep what already works.\n{asked}\n"
+    )
 
 
 def _look(
@@ -444,7 +485,7 @@ def _look(
 ) -> dict[str, Any]:
     _say(job, "The art director is looking at the texts")
     path = folder / DESIGN
-    path.write_text(made.code, encoding="utf-8")
+    series.write(path, made.code, made.look)
     with at_work(job, "texts_look", concept) as delivery:
         place = folder / "look"
         pictures = _show(job, path, texts, boards, place)
@@ -524,19 +565,24 @@ def _prompt(
         parts += [
             "\nYOUR LAST DESIGN FOR THIS VIDEO. The owner may have seen it, so keep its look, and"
             " fit it to the texts and the pictures of now:\n",
-            Path(seen).read_text(encoding="utf-8"),
+            _whole(Path(seen)),
         ]
-    elif (before := series_design(job.folder.parents[3], concept.id)).is_file():
+    elif (before := series.design_of(job.folder.parents[3], concept.id)).is_file():
         parts += [
             "\nTHE DESIGN OF THE LAST APPROVED VIDEO of this series. Viewers must recognize the"
             " series, so keep its fonts, colors, places and movements, and fit it to this video:\n",
-            before.read_text(encoding="utf-8"),
+            _whole(before),
         ]
     if job.feedback:
         parts.append(
             f"The owner refused the last preview. Change what they ask for:\n{job.feedback}\n"
         )
     return "\n".join(parts)
+
+
+def _whole(design: Path) -> str:
+    settings = json.dumps(series.read_look(design))
+    return f"{design.read_text(encoding='utf-8')}\nITS SETTINGS\n{settings}"
 
 
 # --- The pictures -----------------------------------------------------------------------------

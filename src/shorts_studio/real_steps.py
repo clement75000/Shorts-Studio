@@ -96,8 +96,10 @@ def real_functions(
         concept = concept_of(job)
         shown = ask_final_approval(job, concept) | {"kept": part_work.keep(job, concept)}
         # The preview may have moved the texts away from the faces.
-        texts = (job.results.get("preview") or {}).get("texts") or job.results.get("texts") or {}
-        return shown | {"design": texts.get("design")}
+        made = job.results.get("texts") or {}
+        texts = (job.results.get("preview") or {}).get("texts") or made
+        kept = {name: made.get(name) for name in ("trial", "reusable")}
+        return shown | {"design": texts.get("design")} | kept
 
     return {
         CONCEPT: lambda job: concept_step.propose_concept(job, folder, universes),
