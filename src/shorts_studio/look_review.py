@@ -5,6 +5,7 @@ looks are judged together, twice, in another order, and the page says when the t
 """
 
 import random
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -112,9 +113,10 @@ def _judge(job: Job, concept: Concept, looks: Sequence[Look], time: int) -> dict
             raise ValueError(f"The looks could not be compared. {problem}")
         by_name = {item["look"]: item for item in answer["looks"]}
         ranking = [names[name] for name in answer["ranking"]]
-        why = answer["why"]
-        for name, look in names.items():
-            why = why.replace(name, f"“{look.name}”")
+        why = _with_names(answer["why"], names)
+        for item in answer["looks"]:
+            item["strong"] = _with_names(item["strong"], names)
+            item["weak"] = _with_names(item["weak"], names)
         delivery.says(f"Order: {', '.join(look.name for look in ranking)}. {why}")
     return {
         "looks": {
@@ -124,6 +126,16 @@ def _judge(job: Job, concept: Concept, looks: Sequence[Look], time: int) -> dict
         "ranking": [look.key for look in ranking],
         "why": why,
     }
+
+
+def _with_names(text: str, names: Mapping[str, Look]) -> str:
+    """The owner knows the looks by their names. The judge writes “look-4”, or “Look 4”."""
+
+    def name(found: re.Match[str]) -> str:
+        look = names.get(f"look-{found[1]}")
+        return f"“{look.name}”" if look else found[0]
+
+    return re.sub(r"\blook[ -](\d+)\b", name, text, flags=re.IGNORECASE)
 
 
 def _prompt(job: Job, concept: Concept, names: Mapping[str, Look], folder: Path) -> str:

@@ -44,6 +44,7 @@ class Artist(FakeClaude):
         self.faults = {}  # by look: what the first judge sees
         self.rankings = []  # for each comparison, the looks as the test wants them
         self.stops = []  # raised at the next sessions
+        self.why = "{} is warmer."
         self.job = None
 
     def work(self, folder: Path, prompt: str, schema, on_open=None):
@@ -75,7 +76,7 @@ class Artist(FakeClaude):
             for name in names
         ]
         ranking = self.rankings.pop(0) if self.rankings else names
-        return {"looks": judged, "ranking": ranking, "why": f"{ranking[0]} is warmer."}
+        return {"looks": judged, "ranking": ranking, "why": self.why.format(ranking[0])}
 
 
 class Engine(FakeEngine3D):
@@ -216,6 +217,17 @@ def test_the_page_says_if_the_two_comparisons_differ(studio, monkeypatch, second
     assert made["agree"] is agree
     assert ("did not put the same one first" in studio.page) is not agree
     assert "look-" not in made["why"]
+
+
+@pytest.mark.parametrize("written", ["look-1", "Look 1", "look 1"])
+def test_the_reasons_name_the_looks(studio: Studio, written: str) -> None:
+    # Seen for real: “Look 4 comes first” means nothing to the owner
+    studio.claude.why = f"{written} is warmer, look 12 is not there."
+    studio.ask()
+    studio.worker.run_next()
+    why = studio.asked.output["why"]
+    assert why.endswith("” is warmer, look 12 is not there.")
+    assert why.startswith("“")
 
 
 def test_mistakes_are_corrected_before_the_owner_looks(studio: Studio, monkeypatch) -> None:
