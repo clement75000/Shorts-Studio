@@ -30,6 +30,7 @@ MOTION = "motion-video-design"
 DIRECTOR = "art-director"
 UNIVERSE = "universe-architect"
 VOICES = "ttsforfree"
+REMOTION = ("remotion-markup", "remotion-captions")
 # What the 3D artist must open before it writes code. It chooses the other Blender skills itself.
 FOR_THE_ARTIST = (
     "blender-character-rigging",
@@ -81,6 +82,10 @@ TASKS = {
     ),
     "storyboard_fix": Task(
         "storyboard", "Corrects the shots, then they are drawn again", (STORY, MOTION)
+    ),
+    "texts": Task("texts", "Designs the texts on the screen", (*REMOTION, MOTION)),
+    "texts_look": Task(
+        "texts", "Looks at the texts over the storyboard and asks for fixes", (DIRECTOR, MOTION)
     ),
     "build": Task(
         "preview",

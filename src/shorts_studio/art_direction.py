@@ -101,7 +101,8 @@ def look_at(
         large = dict.fromkeys([made[0], made[len(made) // 2], made[-1]])
         pictures[shot.name] = [*large, motion.strip(made)]
     prompt = _prompt(job, concept, pictures, folder, earlier)
-    return _read(job.modules.claude.look(folder, prompt, _schema(list(pictures))), list(pictures))
+    names = list(pictures)
+    return read(job.modules.claude.look(folder, prompt, schema(names)), names)
 
 
 def order(review: dict[str, Any]) -> str:
@@ -168,17 +169,17 @@ def _prompt(
     return "\n".join(parts)
 
 
-def _schema(shots: list[str]) -> dict[str, Any]:
+def schema(shots: list[str], names: Sequence[str] = SCORES) -> dict[str, Any]:
     score = {"type": "integer", "enum": [1, 2, 3, 4, 5]}
     fix = {
         "shot": one_of([*shots, ALL]),
-        "criterion": one_of(SCORES),
+        "criterion": one_of(names),
         "problem": TEXT | {"description": "What is wrong, as it is seen in the picture"},
         "fix": TEXT | {"description": "One action that the artist can do and check"},
     }
     return fields(
         {
-            "scores": fields(dict.fromkeys(SCORES, score)),
+            "scores": fields(dict.fromkeys(names, score)),
             "fixes": list_of(fields(fix)),
             "for_shot_list": list_of(TEXT),
             "lessons": list_of(TEXT | {"description": f"At most {LONGEST_LESSON} characters"}),
@@ -186,9 +187,9 @@ def _schema(shots: list[str]) -> dict[str, Any]:
     )
 
 
-def _read(answer: Any, shots: list[str]) -> dict[str, Any]:
+def read(answer: Any, shots: list[str], names: Sequence[str] = SCORES) -> dict[str, Any]:
     try:
-        scores = {name: answer["scores"][name] for name in SCORES}
+        scores = {name: answer["scores"][name] for name in names}
         fixes = [
             {name: _line(fix[name]) for name in ("shot", "criterion", "problem", "fix")}
             for fix in answer["fixes"][:MOST_FIXES]

@@ -1,0 +1,14 @@
+{% from "preview.html" import show_scores %}
+{# The texts of the video over its storyboard. The words are those that the owner approved. #}
+{% macro show_texts(texts, address) %}
+{% if texts.problem %}<p class="error">{% if not texts.design %}These are the app's own texts, because Claude's design could not be used. {% endif %}{{ texts.problem }}</p>{% endif %}
+{% if texts.design %}<p>{{ texts.summary }}</p>
+{% elif not texts.problem %}<p>These are the app's own texts.</p>{% endif %}
+{% if texts.review and texts.review.scores %}{{ show_scores(texts.review, "texts") }}{% endif %}
+<ol class="pictures">
+  {% for name in texts.pictures if name != "strip" %}
+  <li><a href="{{ address }}/{{ name }}"><img src="{{ address }}/{{ name }}" alt="{{ name|shot_name }} with its texts" loading="lazy" width="432" height="768"></a></li>
+  {% endfor %}
+</ol>
+<p class="when">The pictures under the texts are those of the storyboard. The preview shows the texts over the finished 3D scenes, and that is where you approve them.</p>
+{% endmacro %}

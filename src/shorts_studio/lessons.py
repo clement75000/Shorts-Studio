@@ -25,9 +25,11 @@ FOR = {
     "shot_list": "Planning the shots: places, people, actions and camera",
     "preview": "Improving the 3D scenes: light, colors, materials, dust, background, framing,"
     " movement",
+    "texts": "Designing the texts on the screen: how captions, the countdown and the source note"
+    " look, where they stand and how they move",
     "details": "Writing the title, the description and the hashtags for YouTube",
     APP: "Only a change of the app's own code can fix it: how a movement, a hand, a face or an"
-    " object looks in 3D, the voice's sound, the captions' design, or the app's pages",
+    " object looks in 3D, the voice's sound, or the app's pages",
 }
 
 PROMPT = """
