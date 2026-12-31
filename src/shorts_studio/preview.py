@@ -9,7 +9,7 @@ from shorts_studio.modules import Paused
 from shorts_studio.render import PREVIEW_PERCENT, render_shots
 from shorts_studio.scene_work import CODE, SceneWork, reject, work_on_scenes
 from shorts_studio.soundtrack import audio_of
-from shorts_studio.texts import over_video
+from shorts_studio.texts import fit, over_video
 from shorts_studio.video import make_video
 from shorts_studio.worker import Job
 
@@ -17,9 +17,13 @@ from shorts_studio.worker import Job
 def make_preview(job: Job, concept: Concept) -> Any:
     frames, result = _render(job, concept)
     video = job.folder / "preview.mp4"
-    make_video(frames, audio_of(job), over_video(job, concept, PREVIEW_PERCENT), video)
-    made = {"video": str(video), "seconds": job.results["shot_list"]["seconds"]}
-    return made | {"made_from": _made_from(job), "texts_problem": _texts_problem(job)} | result
+    texts = fit(job, concept, {shot["name"]: Path(shot["folder"]) for shot in result["shots"]})
+    over = over_video(job, concept, PREVIEW_PERCENT, texts)
+    make_video(frames, audio_of(job), over, video)
+    made = {"video": str(video), "seconds": job.results["shot_list"]["seconds"], "texts": texts}
+    problems = [_texts_problem(job), (texts or {}).get("problem")]
+    made["texts_problem"] = " ".join(problem for problem in problems if problem) or None
+    return made | {"made_from": _made_from(job)} | result
 
 
 def _render(job: Job, concept: Concept) -> tuple[list[Path], dict[str, Any]]:

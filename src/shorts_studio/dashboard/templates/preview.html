@@ -33,6 +33,7 @@
 {% elif preview.scene %}
 <p class="error">These are the app's own scenes, because Claude's 3D work could not be used: {{ preview.scene.problem }}</p>
 {% endif %}
+{% if preview.texts and preview.texts.change %}<p><strong>Texts moved for the 3D pictures:</strong> {{ preview.texts.change }}</p>{% endif %}
 {% if preview.texts_problem %}<p class="error">{{ preview.texts_problem }}</p>{% endif %}
 {% if preview.mistakes %}
 <h3>The automatic check found mistakes</h3>

@@ -12,6 +12,22 @@ export type Caption = {
 
 export type Timed = { from: number; to: number; text: string };
 
+/**
+ * Where a face or a thing is, during one shot. `boxes` has one box for each picture of the shot,
+ * or only one if it was measured once. A picture without it has null.
+ */
+export type Track = {
+  id: string;
+  /** For a face, the number of the person in `captions`; 0 if they never speak. */
+  speaker: number;
+  from: number;
+  to: number;
+  boxes: (Box | null)[];
+};
+
+/** Left, top, right and bottom, in pixels. */
+export type Box = [number, number, number, number];
+
 export type Texts = {
   width: number;
   height: number;
@@ -25,6 +41,12 @@ export type Texts = {
   note: string;
   /** Extra words on the screen, such as a place and a year. */
   extras: Timed[];
+  /** The pictures of each shot. A place may change with a cut, and should not between two cuts. */
+  shots: { from: number; to: number }[];
+  /** The faces, from the eyes to the mouth. No text may cover them. */
+  faces: Track[];
+  /** The other things that the story is about. */
+  things: Track[];
 };
 
 export type Role = "caption" | "countdown" | "note" | "extra";
