@@ -9,6 +9,7 @@ from typing import Any
 
 import imageio_ffmpeg
 
+from shorts_studio import dialogue
 from shorts_studio.modules import FRAMES_PER_SECOND
 
 WIDTH, HEIGHT = 1080, 1920  # the texts are placed for this size, then follow the video's
@@ -43,7 +44,8 @@ Style: extra,Arial,54,&H00B4E6FF,&H00FFFFFF,&H00100C0A,&H80000000,-1,0,0,0,100,1
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
 SPOKEN_NOW = r"{\c&H3CC8FF&}"  # warm yellow
-SPOKEN = r"{\c&HFFFFFF&}"
+NARRATOR = r"{\c&HFFFFFF&}"
+CHARACTERS = (r"{\c&HFFD9A0&}", r"{\c&HD9B9FF&}")  # light blue, then pink
 
 
 class VideoError(Exception):
@@ -60,19 +62,21 @@ def write_texts(
     countdown: int | None = None,
 ) -> None:
     """Writes the captions, the countdown, the source note and the extra texts of the video."""
-    events = []
+    events, colors = [], _colors(lines)
     captions = group_words(words)
     for number, caption in enumerate(captions):
         after = captions[number + 1][0]["start"] if number + 1 < len(captions) else seconds
         last = min(after, caption[-1]["end"] + STAYS)
+        color = colors.get(caption[0]["line"], "")
+        after_word = color or NARRATOR
         for place, word in enumerate(caption):
             start = word["start"]
             end = caption[place + 1]["start"] if place + 1 < len(caption) else last
             shown = [
-                f"{SPOKEN_NOW}{_plain(w['text'])}{SPOKEN}" if w is word else _plain(w["text"])
+                f"{SPOKEN_NOW}{_plain(w['text'])}{after_word}" if w is word else _plain(w["text"])
                 for w in caption
             ]
-            events.append((start, end, "caption", " ".join(shown)))
+            events.append((start, end, "caption", color + " ".join(shown)))
     if countdown:
         # It reaches zero half a second before the end, so that the zero can be seen.
         each = max(0.1, seconds - 0.5) / countdown
@@ -92,6 +96,17 @@ def write_texts(
         if end > start
     )
     path.write_text(STYLES + body, encoding="utf-8")
+
+
+def _colors(lines: Sequence[Mapping[str, Any]]) -> dict[str, str]:
+    """The color of the lines that a character says. The narrator's captions stay white."""
+    said = {line["id"]: line["speaker"] for line in lines if line.get("speaker", "")}
+    people = [who for who in dict.fromkeys(said.values()) if who != dialogue.NARRATOR]
+    return {
+        line: CHARACTERS[people.index(who) % len(CHARACTERS)]
+        for line, who in said.items()
+        if who in people
+    }
 
 
 def group_words(words: Sequence[Mapping[str, Any]]) -> list[list[Mapping[str, Any]]]:

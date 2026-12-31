@@ -12,6 +12,7 @@ from typing import Any
 
 from shorts_studio import casting, sound
 from shorts_studio.concepts import Concept
+from shorts_studio.dialogue import speaker, speakers
 from shorts_studio.modules import Part, VoiceActors, Word
 from shorts_studio.worker import Job
 
@@ -42,6 +43,11 @@ def narrate(job: Job, concept: Concept, pronunciations: Path) -> Any:
     company = getattr(job.modules.voice, "company", lambda: None)()
     if company is not None:
         return perform(job, concept, company, lines, names)
+    if speakers(job.results["script"]):
+        raise NarrationError(
+            "Characters speak in this script, and the voice in use only has a narrator. Choose the"
+            " one with many voices: shorts-studio voice use ttsforfree. Then run this step again"
+        )
     text, places = prepare(lines, names)
 
     audio, speed = job.folder / "voice.audio", 0
@@ -94,10 +100,10 @@ def perform(
     language = job.project.language
     cast = casting.choose_voices(job, concept, lines, company.actors(language))
     voices = {person["id"]: person["voice"] for person in cast}
-    speakers = {line["id"]: line.get("speaker", casting.NARRATOR) for line in lines}
+    said_by = {line["id"]: speaker(line) for line in lines}
     texts = [prepare([line], names) for line in lines]
     parts = [
-        Part(text, voices[speakers[line["id"]]])
+        Part(text, voices[said_by[line["id"]]])
         for (text, _), line in zip(texts, lines, strict=True)
     ]
     files = company.speak_all(parts, language, job.folder)
@@ -123,7 +129,7 @@ def perform(
         "is_draft": company.is_draft,
         "speed": speed,
         "seconds": seconds,
-        "lines": [line | {"speaker": speakers[line["id"]]} for line in time_lines(words)],
+        "lines": [line | {"speaker": said_by[line["id"]]} for line in time_lines(words)],
         "words": words,
         "said": {name: heard for name, heard in names.items() if heard in said},
         "cast": cast,

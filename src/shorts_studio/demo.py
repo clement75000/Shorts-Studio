@@ -14,7 +14,7 @@ from typing import Any
 
 from shorts_studio.chat import Talk
 from shorts_studio.database import open_database
-from shorts_studio.fakes import FakeEngine3D, FakePages, FakeVoice, FakeYouTube
+from shorts_studio.fakes import FakeCompany, FakeEngine3D, FakePages, FakeYouTube
 from shorts_studio.modules import FRAMES_PER_SECOND, Modules, Shot
 from shorts_studio.narration import narrate
 from shorts_studio.paths import PRONUNCIATIONS
@@ -95,9 +95,11 @@ ANSWERS = {
     "script": {
         "language": "en",
         "source_note": "According to nobody",
+        "characters": [{"id": "nobody", "name": "Nobody", "who": "A pretend person of 40"}],
         "lines": [
             {
                 "id": "line-1",
+                "speaker": "narrator",
                 "spoken": "This is a pretend line about a pretend fact.",
                 "on_screen": "Pretend text",
                 "facts": [1],
@@ -106,6 +108,7 @@ ANSWERS = {
             },
             {
                 "id": "line-2",
+                "speaker": "nobody",
                 "spoken": "And this is a question, is it not?",
                 "on_screen": "",
                 "facts": [],
@@ -119,8 +122,17 @@ ANSWERS = {
     },
     "details": {
         "title": "Demo video",
-        "description": "The narration uses a synthetic voice.",
+        "description": "The narrator and the characters have synthetic voices.",
     },
+}
+
+
+CASTING = "the voices"
+ANSWERS[CASTING] = {
+    "voices": [
+        {"speaker": "narrator", "voice": 1, "why": "A pretend reason."},
+        {"speaker": "nobody", "voice": 4, "why": "Another pretend reason."},
+    ]
 }
 
 
@@ -128,17 +140,18 @@ class DemoClaude:
     """Gives the same answer each time a step is run, so that steps can be retried."""
 
     def ask(self, prompt: str, schema: dict[str, Any], tools: Sequence[str] = ()) -> Any:
-        talk = Talk(f"A pretend question about: {prompt}")
+        subject = prompt if prompt in ANSWERS else CASTING
+        talk = Talk(f"A pretend question about: {subject}")
         said = [
             {"type": "text", "text": "This is a pretend message. The real Claude is not asked."}
         ]
         talk.event({"message": {"content": said}})
-        talk.answer(ANSWERS[prompt])
-        return ANSWERS[prompt]
+        talk.answer(ANSWERS[subject])
+        return ANSWERS[subject]
 
 
 def demo_modules() -> Modules:
-    return Modules(DemoClaude(), FakeVoice(), FakeEngine3D(), FakeYouTube(), FakePages())
+    return Modules(DemoClaude(), FakeCompany(), FakeEngine3D(), FakeYouTube(), FakePages())
 
 
 def add_demo_video(store: Store, title: str = "Demo video") -> int:
@@ -150,7 +163,8 @@ def _ask_claude(job: Job) -> Any:
 
 
 def _voice(job: Job) -> Any:
-    return narrate(job, SimpleNamespace(longest=60), PRONUNCIATIONS)
+    concept = SimpleNamespace(id="demo", longest=60, universe=None, world=lambda _: "")
+    return narrate(job, concept, PRONUNCIATIONS)
 
 
 def _shot_list(job: Job) -> Any:

@@ -11,6 +11,7 @@ from typing import Any
 
 from shorts_studio import paths, universe
 from shorts_studio.concepts import Concept
+from shorts_studio.dialogue import NARRATOR, speaker
 from shorts_studio.lessons import for_prompt
 from shorts_studio.modules import Actor
 from shorts_studio.schemas import TEXT, fields, list_of, one_of
@@ -18,7 +19,6 @@ from shorts_studio.skill_log import at_work
 from shorts_studio.skills import SkillError
 from shorts_studio.worker import Job
 
-NARRATOR = "narrator"
 NARRATOR_IS = {"id": NARRATOR, "name": "Narrator", "who": "Tells the story"}
 FIRST_NARRATORS = ("AvaMultilingual (Natural)", "Ava (Natural)")  # chosen by the owner by ear
 KEPT = "voice-cast.json"
@@ -72,9 +72,9 @@ def choose_voices(
             said = [f"{x['name']}: {short(now[x['id']])}. {reasons[x['id']]}" for x in speakers]
             delivery.says(" ".join(said))
     return [
-        {**speaker, "voice": now[speaker["id"]], "why": reasons[speaker["id"]]}
-        | {name: getattr(offered[now[speaker["id"]]], name) for name in ("gender", "about")}
-        for speaker in speakers
+        {**person, "voice": now[person["id"]], "why": reasons[person["id"]]}
+        | {name: getattr(offered[now[person["id"]]], name) for name in ("gender", "about")}
+        for person in speakers
     ]
 
 
@@ -98,7 +98,7 @@ def remember(job: Job, concept: Concept, cast: Sequence[Mapping[str, str]]) -> N
 def _speakers(job: Job, lines: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
     known = {person["id"]: person for person in job.results["script"].get("characters", [])}
     known[NARRATOR] = NARRATOR_IS
-    used = dict.fromkeys(line.get("speaker", NARRATOR) for line in lines)
+    used = dict.fromkeys(speaker(line) for line in lines)
     return [{key: known[name][key] for key in NARRATOR_IS} for name in used]
 
 
@@ -115,9 +115,9 @@ def _voices_so_far(job: Job, concept: Concept, speakers, offered) -> dict[str, s
     before = {person["id"]: person for person in last}
     kept = _read(_kept_file(job)).get(concept.id, {})
     now = {}
-    for speaker in speakers:
-        name, old = speaker["id"], before.get(speaker["id"])
-        same = old and all(old[key] == speaker[key] for key in NARRATOR_IS)
+    for person in speakers:
+        name, old = person["id"], before.get(person["id"])
+        same = old and all(old[key] == person[key] for key in NARRATOR_IS)
         voice = old["voice"] if same else kept.get(name)
         if voice not in offered and name == NARRATOR:
             firsts = (v for start in FIRST_NARRATORS for v in offered if v.startswith(start))
@@ -130,17 +130,17 @@ def _voices_so_far(job: Job, concept: Concept, speakers, offered) -> dict[str, s
 def _ask(job: Job, concept: Concept, speakers, lines, actors, now):
     numbers = {actor.name: number for number, actor in enumerate(actors, 1)}
     parts = [PROMPT, concept.world(universe.WRITING), "ADVICE", skill_rules(), "", "SPEAKERS"]
-    for speaker in speakers:
-        voice = f" Now: {numbers[now[speaker['id']]]}" if speaker["id"] in now else ""
-        parts.append(f"- {speaker['id']}: {speaker['name']}. {speaker['who']}.{voice}")
+    for person in speakers:
+        voice = f" Now: {numbers[now[person['id']]]}" if person["id"] in now else ""
+        parts.append(f"- {person['id']}: {person['name']}. {person['who']}.{voice}")
     parts += ["", "THE SCRIPT"]
-    parts += [f"- {line.get('speaker', NARRATOR)}: {line['spoken']}" for line in lines]
+    parts += [f"- {speaker(line)}: {line['spoken']}" for line in lines]
     parts += ["", "VOICES"]
     parts += [f"{numbers[a.name]}. {short(a.name)}, {a.gender}, {a.about}" for a in actors]
     parts += ["", for_prompt(job.lessons)]
     if job.feedback:
         parts.append(f"The owner heard the last version and says:\n{job.feedback}\n")
-    names = [speaker["id"] for speaker in speakers]
+    names = [person["id"] for person in speakers]
     choice = fields({"speaker": one_of(names), "voice": {"type": "integer"}, "why": TEXT})
     question = base = "\n".join(parts)
     for _ in range(TRIES):

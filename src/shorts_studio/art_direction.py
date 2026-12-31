@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import motion, universe
+from shorts_studio import dialogue, motion, universe
 from shorts_studio.camera import MOVES
 from shorts_studio.concepts import Concept
 from shorts_studio.lessons import LONGEST_LESSON, check, for_prompt
@@ -153,6 +153,7 @@ def _prompt(
             f"- {shot['name']}: {shot['what']} Light: {shot['light']}."
             f" Camera: {MOVES[shot['camera']['move']]}."
         )
+    parts += dialogue.for_director(job.results["shot_list"])
     if missing := job.results["shot_list"].get("missing"):
         parts.append("\nWHAT THE ARTIST HAD TO BUILD, because the kit does not have it")
         parts += [f"- {thing}" for thing in missing]

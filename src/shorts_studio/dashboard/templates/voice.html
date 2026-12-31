@@ -3,11 +3,11 @@
 {% if speech.is_draft %}<p>This is a draft voice, for your ears only. The published video will need an official one.</p>{% endif %}
 <ol class="times">
   {% for line in speech.lines %}
-  <li><span class="when">{{ "%.1f"|format(line.start) }} to {{ "%.1f"|format(line.end) }} s</span> {% if speech.cast and speech.cast|length > 1 %}<strong>{{ (speech.cast|selectattr("id", "equalto", line.speaker)|first).name }}:</strong> {% endif %}<span class="spoken">{{ speech.words|selectattr("line", "equalto", line.id)|map(attribute="text")|join(" ") }}</span></li>
+  <li><span class="when">{{ "%.1f"|format(line.start) }} to {{ "%.1f"|format(line.end) }} s</span> <span>{% if speech.cast and speech.cast|length > 1 %}<strong>{{ (speech.cast|selectattr("id", "equalto", line.speaker)|first).name }}:</strong> {% endif %}<span class="spoken">{{ speech.words|selectattr("line", "equalto", line.id)|map(attribute="text")|join(" ") }}</span></span></li>
   {% endfor %}
 </ol>
 {% if speech.cast %}
-<h4>Who speaks</h4>
+<p><strong>Who speaks</strong></p>
 <ul>
   {% for person in speech.cast %}
   <li><strong>{{ person.name }}</strong>: {{ person.voice|replace("(Natural)", "") }}, {{ person.gender }}. {{ person.why }}</li>

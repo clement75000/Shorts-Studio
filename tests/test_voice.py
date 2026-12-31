@@ -251,6 +251,12 @@ def test_the_owner_can_listen_in_the_dashboard(tmp_path):
             name: FUNCTIONS[name]
             for name in ("market_study", "universe", "idea", "fact_check", "script")
         }
+        # This voice only has a narrator.
+        written = FUNCTIONS["script"]
+        only["script"] = lambda job: (
+            written(job)
+            | {"lines": [line | {"speaker": "narrator"} for line in written(job)["lines"]]}
+        )
         only["voice"] = lambda job: narrate(job, concept, PRONUNCIATIONS)
         modules = demo_modules()
         saved = SavedVoice(FakeVoice(), tmp_path)

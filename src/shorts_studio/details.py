@@ -12,7 +12,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import storytelling
+from shorts_studio import dialogue, storytelling
 from shorts_studio.concepts import Concept
 from shorts_studio.lessons import for_prompt
 from shorts_studio.schemas import TEXT, fields, list_of
@@ -139,7 +139,7 @@ def _prompt(job: Job, concept: Concept, script: Mapping[str, Any], facts) -> str
     parts = [concept.prompt("details", title=story["title"]), rules, guide]
     if facts:
         parts += ["FACTS", show_facts(facts)]
-    spoken = "\n".join(line["spoken"] for line in script["lines"])
+    spoken = dialogue.spoken_text(script)
     parts.append(f"THE SCRIPT\n{spoken}\n" if spoken else f"THE VIDEO\n{story['story']}\n")
     if script["source_note"]:
         parts.append(f"On the screen during the whole video: {script['source_note']}\n")
@@ -205,7 +205,7 @@ def find_problems(
 
 def _review(job: Job, concept: Concept, script, items, facts) -> dict[int, str]:
     """What a second look finds, by position: 0 is the title."""
-    spoken = "\n".join(line["spoken"] for line in script["lines"])
+    spoken = dialogue.spoken_text(script)
     parts = [REVIEW if concept.real_events else STORY_REVIEW]
     if facts:
         parts += ["FACTS", show_facts(facts)]
@@ -234,7 +234,10 @@ def _show(items: Sequence[Mapping[str, Any]]) -> str:
 def _notices(job: Job, concept: Concept) -> list[str]:
     """The sentences that the description of this video must have."""
     texts = _texts(job.project.language)
-    notices = [texts["voice"]] if "voice" in job.results else []
+    notices = []
+    if "voice" in job.results:
+        speak = dialogue.speakers(job.results["script"])
+        notices.append(texts["voices"] if speak else texts["voice"])
     if concept.style == "realistic":
         notices.append(texts["pictures"])
     shown = {member["model"] for member in job.results["shot_list"]["cast"]}
@@ -268,7 +271,8 @@ def _result(job: Job, concept: Concept, title, sentences, hashtags, facts, flags
     if sources:
         parts.append("\n".join([texts["sources"], *list(sources.values())[:MOST_SOURCES]]))
     notices = _notices(job, concept)
-    credits = [notice for notice in notices if notice not in (texts["voice"], texts["pictures"])]
+    ours = (texts["voice"], texts["voices"], texts["pictures"])
+    credits = [notice for notice in notices if notice not in ours]
     parts.append(" ".join(notice for notice in notices if notice not in credits))
     if credits:
         parts.append("\n".join([texts["credits"], *credits]))

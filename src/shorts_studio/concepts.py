@@ -60,6 +60,7 @@ class Concept:
     claude_builds: bool  # Claude writes and runs Blender code for the scenes, unrestricted
     countdown: int | None  # seconds shown on the screen, down to zero
     for_children: bool  # YouTube asks it for every video
+    dialogue: bool  # characters may speak, not only the narrator
     steps: tuple[str, ...]
     shortest: int  # seconds
     longest: int
@@ -128,6 +129,7 @@ def load_concept(folder: Path, universes: Path = UNIVERSES) -> Concept:
         countdown=settings.number("countdown") if "countdown" in settings.values else None,
         for_children="for_children" in settings.values
         and settings.take("for_children", bool, "true or false"),
+        dialogue="dialogue" in settings.values and settings.take("dialogue", bool, "true or false"),
         steps=_steps(settings),
         shortest=length.number("shortest"),
         longest=length.number("longest"),
@@ -146,6 +148,8 @@ def load_concept(folder: Path, universes: Path = UNIVERSES) -> Concept:
         for style in model.credits:
             if style not in STYLES:
                 settings.fail(f"kit.toml: the credits of {name} name an unknown style: {style}")
+    if concept.dialogue and "voice" not in concept.steps:
+        settings.fail("dialogue needs the voice step")
     if concept.width >= concept.height:
         size.fail("a Short is taller than it is wide")
     if concept.width % 2 or concept.height % 2:

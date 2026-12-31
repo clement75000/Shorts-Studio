@@ -1,6 +1,7 @@
 # Sentences that the app itself adds to the descriptions of English videos.
 
 voice = "The narration uses a synthetic voice."
+voices = "The narrator and the characters have synthetic voices." # if characters speak
 pictures = "The pictures are computer-generated 3D animation, not real footage."
 sources = "Sources:"
 credits = "3D models:"
