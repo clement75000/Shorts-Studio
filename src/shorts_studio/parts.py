@@ -107,7 +107,7 @@ def find(
     for path in sorted((concept.universe.folder / FOLDER).glob(f"[a-z]*/{LABEL}")):
         try:
             label = json.loads(path.read_text(encoding="utf-8"))
-            fits = matches(label, setting) and label["style"] == concept.style
+            fits = matches(label, setting) and label["style"] == concept.style_id
             if fits and label["video"] != video and (path.parent / SOURCE).is_file():
                 found.append((path.parent, label))
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:

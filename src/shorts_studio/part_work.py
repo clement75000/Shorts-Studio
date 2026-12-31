@@ -193,7 +193,7 @@ def _check(job: Job, concept: Concept, folder: Path, given, setting):
             "town": town,
             "first_year": item["first_year"],
             "last_year": item["last_year"],
-            "style": concept.style,
+            "style": concept.style_id,
             "video": job.project.id,
         }
         source, picture = folder / FOLDER / f"{name}.py", folder / "pictures" / f"{name}.png"

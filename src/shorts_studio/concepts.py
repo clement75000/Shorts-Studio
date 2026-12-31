@@ -5,10 +5,12 @@ A concept is a folder of settings. Adding one never needs a change to the pipeli
 
 import re
 import string
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from shorts_studio import styles
 from shorts_studio.kit import Kit, load_kit
 from shorts_studio.paths import KITS
 from shorts_studio.settings import ConceptError, Settings
@@ -35,7 +37,8 @@ PROMPTS = {
     "details": ("title",),
 }
 GRAPHICS = ("date", "timeline", "size", "map")  # from checked facts, over the pictures
-STYLES = ("stylized", "realistic")  # how the people look; each has its own file in the kit
+STYLES = styles.PEOPLE  # how the people look; each has its own file in the kit
+STYLE_VERSION = "style_version"  # in a shot list; left out without a saved style
 LONGEST_SHORT = 180  # seconds; YouTube treats longer videos as normal ones
 
 
@@ -70,6 +73,18 @@ class Concept:
     height: int
     scoring: tuple[Criterion, ...]
     kit: Kit
+    saved_style: styles.Style | None = None  # of the universe; it gives the three texts above
+    first_look: Look | None = None  # what they were without a saved style
+
+    @property
+    def style_id(self) -> str:
+        """Names the exact look, so that 3D parts of one style never end up in another."""
+        return self.saved_style.id if self.saved_style else self.style
+
+    @property
+    def lifelike(self) -> bool:
+        """Whether a viewer could take the pictures for real ones."""
+        return self.saved_style.lifelike if self.saved_style else self.style == "realistic"
 
     @property
     def real_events(self) -> bool:
@@ -89,6 +104,35 @@ class Concept:
 
     def with_look(self, look: Look) -> Concept:
         return replace(self, style=look.style, look=look.look, art_direction=look.guide)
+
+    def with_style(self, saved: styles.Style | None) -> Concept:
+        """The concept in a saved style of its universe. None gives its look without any."""
+        first = self.first_look or Look(self.style, self.look, self.art_direction)
+        if saved is None:
+            return replace(self.with_look(first), saved_style=None, first_look=None)
+        if saved.people not in self.styles:
+            raise ConceptError(
+                f"The saved style {saved.name} needs {saved.people} people, and the 3D kit of"
+                f" {self.id} has none"
+            )
+        look = Look(saved.people, saved.look, saved.guide)
+        return replace(self.with_look(look), saved_style=saved, first_look=first)
+
+    def for_plan(self, plan: Mapping[str, Any]) -> Concept:
+        """The concept in the style that a shot list was made with, whatever is saved since."""
+        version = plan.get(STYLE_VERSION)
+        if version == (self.saved_style.version if self.saved_style else None):
+            return self
+        if version is None:
+            return self.with_style(None)
+        if self.universe is None:
+            raise ConceptError(f"The universe of {self.id} is missing, and its videos need it")
+        return self.with_style(styles.load(self.universe.folder, version))
+
+    @property
+    def style_mark(self) -> dict[str, int]:
+        """What a shot list notes, for `for_plan`."""
+        return {STYLE_VERSION: self.saved_style.version} if self.saved_style else {}
 
     def world(self, work: str) -> str:
         """What the universe says about a kind of work, for a prompt. Empty without a universe."""
@@ -172,6 +216,8 @@ def load_concept(folder: Path, universes: Path) -> Concept:
                 f" {look.style} style"
             )
         concept = concept.with_look(look)
+    if concept.universe and (saved := styles.load(concept.universe.folder)):
+        concept = concept.with_style(saved)
     return concept
 
 

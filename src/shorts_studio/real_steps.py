@@ -87,7 +87,10 @@ def real_functions(concepts: MutableMapping[str, Concept]) -> dict[str, StepFunc
         if approved and concept.universe is None:
             universe_step.install(approved, concept, universes)
             concept = concepts[concept.id] = load_concept(concept.folder, universes)
-        return concept
+        plan = job.results.get("shot_list")
+        if job.step == "shot_list" and job.history:
+            plan = job.history[-1]  # planned again, but in the same style
+        return concept.for_plan(plan) if plan else concept
 
     def market_study(job: Job) -> Any:
         if CONCEPT in job.results:
