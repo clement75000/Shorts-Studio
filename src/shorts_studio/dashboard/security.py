@@ -4,6 +4,7 @@ A website open in the owner's browser can send requests to this computer. Withou
 it could approve or publish a video. See section 8 of the technical plan.
 """
 
+import re
 import secrets
 from urllib.parse import parse_qs
 
@@ -14,6 +15,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 COOKIE = "shorts_studio_session"
 LARGEST_FORM = 100_000  # bytes
+LARGEST_WITH_PICTURES = 6_000_000  # the page makes the owner's examples smaller first
+WITH_PICTURES = re.compile(r"/universes/[^/]+/looks")
 HEADERS = {
     # Only the dashboard's own files may load, and no other site may show it in a frame. Its own
     # pages may: fullscreen.js needs it.
@@ -64,7 +67,8 @@ class OnlyFromDashboard:
             await self.app(scope, receive, send_protected)
             return
 
-        body = await _read(receive)
+        with_pictures = WITH_PICTURES.fullmatch(scope["path"])
+        body = await _read(receive, LARGEST_WITH_PICTURES if with_pictures else LARGEST_FORM)
         if scope["method"] != "POST" or body is None or not self._is_ours(headers, body):
             answer = PlainTextResponse(
                 "This request was refused. Go back, reload the page and try again.", 403
@@ -85,7 +89,7 @@ class OnlyFromDashboard:
         )
 
 
-async def _read(receive: Receive) -> bytes | None:
+async def _read(receive: Receive, largest: int) -> bytes | None:
     """Reads the whole form, or returns None if it is too large or was cut."""
     body = b""
     while True:
@@ -93,7 +97,7 @@ async def _read(receive: Receive) -> bytes | None:
         if message["type"] != "http.request":
             return None
         body += message.get("body", b"")
-        if len(body) > LARGEST_FORM:
+        if len(body) > largest:
             return None
         if not message.get("more_body"):
             return body

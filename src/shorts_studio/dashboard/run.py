@@ -18,7 +18,7 @@ from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
 from shorts_studio.folders import FolderError, Folders
 from shorts_studio.modules import Modules
-from shorts_studio.real_steps import real_functions, real_modules, update_skills
+from shorts_studio.real_steps import look_function, real_functions, real_modules, update_skills
 from shorts_studio.store import Store
 from shorts_studio.worker import AlreadyRunning, Job, StepFunction, Worker, only_worker
 
@@ -50,7 +50,11 @@ def hide_cut_downloads(record: logging.LogRecord) -> bool:
 
 @contextmanager
 def worker_thread(
-    data: Path, functions: Mapping[str, StepFunction], modules: Modules, learns: bool = False
+    data: Path,
+    functions: Mapping[str, StepFunction],
+    modules: Modules,
+    learns: bool = False,
+    looks: StepFunction | None = None,
 ) -> Iterator[threading.Thread]:
     """Runs the worker beside the dashboard, and lets it finish its step at the end."""
     stop = threading.Event()
@@ -58,7 +62,7 @@ def worker_thread(
     def work() -> None:
         try:
             with closing(open_database(data / "studio.db")) as connection:
-                Worker(Store(connection), functions, modules, data, learns).run(stop)
+                Worker(Store(connection), functions, modules, data, learns, looks).run(stop)
         except Exception:
             log.exception("The worker stopped. Restart the app")
 
@@ -155,7 +159,8 @@ def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -
                 update_skills()  # before any step reads them
                 remotion_engine.prepare()
                 modules = real_modules(home.data)
-                with worker_thread(home.data, functions, modules, learns=True) as worker:
+                looks = look_function(concepts)
+                with worker_thread(home.data, functions, modules, True, looks) as worker:
                     _serve(
                         home.data,
                         port,

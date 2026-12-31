@@ -1,6 +1,6 @@
 """The steps that are really built, with the real tools."""
 
-from collections.abc import MutableMapping
+from collections.abc import Mapping, MutableMapping
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +25,7 @@ from shorts_studio.details import ask_final_approval, write_details
 from shorts_studio.edit import edit_video
 from shorts_studio.facts import check_facts
 from shorts_studio.folders import Folders
+from shorts_studio.looks import improve_look
 from shorts_studio.modules import Modules
 from shorts_studio.narration import narrate
 from shorts_studio.pages import WebPages
@@ -69,6 +70,18 @@ def real_modules(data: Path) -> Modules:
 
 def folders_of(job: Job) -> Folders:
     return Folders(job.folder.parents[3])  # the attempt is in videos/<video>/<step>/<number>
+
+
+def look_function(concepts: Mapping[str, Concept]) -> StepFunction:
+    """Makes new looks for the universe of a concept, over the scenes of one of its videos."""
+
+    def make(job: Job) -> Any:
+        concept = concepts.get(job.project.concept)
+        if concept is None or concept.universe is None:
+            raise LookupError(f"The universe of {job.project.concept} is missing or has a mistake")
+        return improve_look(job, concept)
+
+    return make
 
 
 def real_functions(concepts: MutableMapping[str, Concept]) -> dict[str, StepFunction]:

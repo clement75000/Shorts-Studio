@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
-from shorts_studio import chat, folders, parts, series, skill_log, soundtrack, styles
+from shorts_studio import chat, folders, looks, parts, series, skill_log, soundtrack, styles
 from shorts_studio.azure_voice import AzureVoice
 from shorts_studio.composer import Composer
 from shorts_studio.concept_step import LONGEST_THEME, adoption, check_free
@@ -34,6 +34,7 @@ from shorts_studio.steps import CONCEPT, PUBLISH, REDONE_BY, STEP_BY_NAME, Appro
 from shorts_studio.store import (
     SHOTS,
     Attempt,
+    LookRequest,
     NewConcept,
     NotAllowed,
     Project,
@@ -44,10 +45,12 @@ from shorts_studio.storyboard import pictures_of, plan_of
 from shorts_studio.styles import Style
 from shorts_studio.universe import BIBLE, describe
 from shorts_studio.universe_step import STEP as UNIVERSE
+from shorts_studio.worker import looks_folder
 
 HERE = Path(__file__).parent
 NEW_CONCEPT = "+"  # in the list of concepts; no concept can have this name
 LONGEST_WISH = 500  # characters, for one shot
+LONGEST_LOOK_WISH = 1000
 LONGEST_TITLE = 60  # until a story is chosen; the page shows the whole theme below it
 PICTURES_OF_A_UNIVERSE = 6
 LONGEST_RESULT = 5000  # characters shown on the page
@@ -272,6 +275,15 @@ def _storyboards(folder: Path, view: VideoView) -> dict[int, Storyboard]:
 
 
 @dataclass(frozen=True)
+class LookView:
+    """A request for new looks, with what Claude has done for it."""
+
+    request: LookRequest
+    skills: list[SkillView]
+    progress: str
+
+
+@dataclass(frozen=True)
 class UniverseView:
     """A universe, the concepts that share it and the newest pictures of their videos."""
 
@@ -280,9 +292,29 @@ class UniverseView:
     concepts: list[str]  # their names
     videos: list[VideoView]
     bible: str
+    asked: list[LookView]  # the requests for a new look, the newest first
+    can_ask: bool  # one of its videos has scenes to show the looks on
 
 
-def _universes(concepts: Sequence[Concept], views: Sequence[VideoView]) -> list[UniverseView]:
+def _look_views(store: Store, data: Path, universe: str) -> list[LookView]:
+    """The newest first."""
+    views = []
+    for asked in reversed(store.look_requests(universe)):
+        folder, runs = looks_folder(data, universe, asked.id), asked.state == "running"
+        made = _skills_in(folder, "", runs)
+        views.append(LookView(asked, made, describe_progress(folder) if runs else ""))
+    return views
+
+
+def _video_for_looks(store: Store, views: Sequence[VideoView], concepts: Collection[str]) -> int:
+    """The newest video whose scenes can show new looks, or 0. The views come newest first."""
+    mine = [view.project for view in views if view.project.concept in concepts]
+    return next((p.id for p in mine if looks.scenes_of(store.made(p.id))), 0)
+
+
+def _universes(
+    concepts: Sequence[Concept], views: Sequence[VideoView], store: Store, data: Path
+) -> list[UniverseView]:
     """Every installed universe. The videos come with the newest first."""
     found = {concept.universe.id: concept.universe for concept in concepts if concept.universe}
     made = []
@@ -300,7 +332,13 @@ def _universes(concepts: Sequence[Concept], views: Sequence[VideoView]) -> list[
         bible = path.read_text(encoding="utf-8") if path.is_file() else ""
         made.append(
             UniverseView(
-                universe.id, world, [*shared.values()], shown[:PICTURES_OF_A_UNIVERSE], bible
+                universe.id,
+                world,
+                [*shared.values()],
+                shown[:PICTURES_OF_A_UNIVERSE],
+                bible,
+                _look_views(store, data, universe.id),
+                bool(_video_for_looks(store, views, shared)),
             )
         )
     return made
@@ -316,6 +354,35 @@ def _new_style(store: Store, project: Project, concepts: Mapping[str, Concept]) 
     shots = store.attempts(project.id, SHOTS)[-1].output
     has_it = shots.get(STYLE_VERSION) == concept.saved_style.version
     return None if has_it else concept.saved_style
+
+
+@dataclass(frozen=True)
+class Talk:
+    """Where one conversation with Claude is kept."""
+
+    at: str  # its name in an address
+    label: str
+    folder: Path
+    is_running: bool
+
+
+def _conversation(talks: Sequence[Talk], at: str, seen: str, after: int | None) -> dict[str, Any]:
+    """What the panel beside the page shows. The newest talk comes first."""
+    chats = {talk.at: talk for talk in talks if (talk.folder / chat.FILE).is_file()}
+    at = at or next(iter(chats), "")
+    if at and at not in chats:
+        raise LookupError("There is no such conversation")
+    messages, following, skipped = (
+        chat.read(chats[at].folder, after if seen == at else None) if at else ([], 0, 0)
+    )
+    return {
+        "at": at,
+        "running": bool(at) and chats[at].is_running,
+        "messages": messages,
+        "next": following,
+        "skipped": skipped,
+        "chats": [{"at": talk.at, "label": talk.label} for talk in chats.values()],
+    }
 
 
 async def _form(request: Request) -> dict[str, str]:
@@ -342,24 +409,29 @@ def _skill_views(folder: Path, step: StepView) -> dict[int, list[SkillView]]:
     """What the skills did in each attempt of a step."""
     views = {}
     for attempt in step.attempts:
-        made = []
-        for entry in skill_log.read(folder / step.name / str(attempt.number)):
-            state = entry.get("state")
-            if state not in SKILL_STATES or (state == "working" and attempt.state != "running"):
-                state = "stopped"  # the app was closed
-            task = skill_log.TASKS[entry["task"]]
-            made.append(
-                SkillView(
-                    step.label,
-                    task.work,
-                    entry.get("skills", task.skills),
-                    state,
-                    entry.get("delivered", ""),
-                    entry.get("opened", ()),
-                )
-            )
-        views[attempt.number] = made
+        place = folder / step.name / str(attempt.number)
+        views[attempt.number] = _skills_in(place, step.label, attempt.state == "running")
     return views
+
+
+def _skills_in(folder: Path, label: str, is_running: bool) -> list[SkillView]:
+    made = []
+    for entry in skill_log.read(folder):
+        state = entry.get("state")
+        if state not in SKILL_STATES or (state == "working" and not is_running):
+            state = "stopped"  # the app was closed
+        task = skill_log.TASKS[entry["task"]]
+        made.append(
+            SkillView(
+                label,
+                task.work,
+                entry.get("skills", task.skills),
+                state,
+                entry.get("delivered", ""),
+                entry.get("opened", ()),
+            )
+        )
+    return made
 
 
 def _overview(
@@ -456,6 +528,7 @@ def create_app(
         "new_concept": NEW_CONCEPT,
         "longest_theme": LONGEST_THEME,
         "longest_wish": LONGEST_WISH,
+        "longest_look_wish": LONGEST_LOOK_WISH,
         "redone_by": REDONE_BY,
         "redo_labels": REDO_LABELS,
     }
@@ -532,6 +605,7 @@ def create_app(
             progress=progress,
             skills=_overview(view, concepts.get(view.project.concept), made),
             skills_of=made,
+            chat_address=f"/videos/{video}/chat",
             storyboards=storyboards,
             new_style=new_style,
             voice_use=voice_use,
@@ -552,28 +626,16 @@ def create_app(
             tries = [a for step in store.steps(video) for a in store.attempts(video, step.name)]
         folder = database.parent / "videos" / str(video)
         tries.sort(key=lambda attempt: attempt.id, reverse=True)
-        chats = {
-            f"{attempt.step}/{attempt.number}": attempt
+        talks = [
+            Talk(
+                f"{attempt.step}/{attempt.number}",
+                f"{LABELS[attempt.step]}, attempt {attempt.number}",
+                folder / attempt.step / str(attempt.number),
+                attempt.state == "running",
+            )
             for attempt in tries
-            if (folder / attempt.step / str(attempt.number) / chat.FILE).is_file()
-        }
-        at = at or next(iter(chats), "")
-        if at and at not in chats:
-            raise LookupError("There is no such conversation")
-        messages, following, skipped = (
-            chat.read(folder / at, after if seen == at else None) if at else ([], 0, 0)
-        )
-        return {
-            "at": at,
-            "running": bool(at) and chats[at].state == "running",
-            "messages": messages,
-            "next": following,
-            "skipped": skipped,
-            "chats": [
-                {"at": name, "label": f"{LABELS[attempt.step]}, attempt {attempt.number}"}
-                for name, attempt in chats.items()
-            ],
-        }
+        ]
+        return _conversation(talks, at, seen, after)
 
     @app.get("/videos/{video}/still")
     def still(video: int) -> Response:
@@ -836,7 +898,85 @@ def create_app(
         with open_store() as store:
             projects = reversed(store.projects())
             views = [_view(store, project, built, database.parent) for project in projects]
-        return page(request, "universes.html", universes=_universes([*concepts.values()], views))
+            found = _universes([*concepts.values()], views, store, database.parent)
+        return page(request, "universes.html", universes=found, chat_address="/universes/chat")
+
+    @app.get("/universes/chat")
+    def conversation_about_looks(
+        at: str = "", seen: str = "", after: int | None = None
+    ) -> dict[str, Any]:
+        """The same as for a video, for the requests of all universes. `at` is such as "3"."""
+        with open_store() as store:
+            asked = store.look_requests()[::-1]
+        names = {one.id: one.name for c in [*concepts.values()] if (one := c.universe)}
+        talks = [
+            Talk(
+                str(one.id),
+                f"{names.get(one.universe, one.universe)}, looks {one.id}",
+                looks_folder(database.parent, one.universe, one.id),
+                one.state == "running",
+            )
+            for one in asked
+        ]
+        return _conversation(talks, at, seen, after)
+
+    @app.post("/universes/{universe}/looks")
+    async def improve_the_look(request: Request, universe: str) -> Response:
+        """Claude makes three looks. The owner may say what they want, and add examples."""
+        if demo:
+            raise NotAllowed("The demo has no real scenes to show new looks on")
+        form = await request.form()
+        wish = " ".join(str(form.get("wish", "")).split())
+        if len(wish) > LONGEST_LOOK_WISH:
+            raise NotAllowed(f"Describe the look in at most {LONGEST_LOOK_WISH} characters")
+        given = [str(text) for text in form.getlist("example") if text]
+        names = [c.id for c in [*concepts.values()] if c.universe and c.universe.id == universe]
+        if not names:
+            raise LookupError("There is no such universe")
+        with open_store() as store:
+            projects = reversed(store.projects())
+            views = [VideoView(project, []) for project in projects]
+            video = _video_for_looks(store, views, names)
+            if not video:
+                raise NotAllowed("Make the storyboard of a first video, so that looks can be shown")
+            seen = [
+                f"{look['name']}: {look['look']}"
+                for one in store.look_requests(universe)
+                for look in (one.output or {}).get("looks", [])
+                if look["key"] != looks.CURRENT
+            ]
+            saved = looks.save_examples(database.parent, universe, given)
+            store.ask_for_looks(universe, video, {"wish": wish, "seen": seen, **saved})
+        return to_universe(universe)
+
+    @app.post("/universes/{universe}/looks/{number}/retry")
+    def go_on_with_looks(universe: str, number: int) -> Response:
+        with open_store() as store:
+            _asked(store, universe, number)
+            store.retry_looks(number)
+        return to_universe(universe)
+
+    @app.get("/universes/{universe}/looks/{number}/{look}/{shot}")
+    def look_picture(universe: str, number: int, look: str, shot: str) -> Response:
+        """A scene in a look. The address only gives names that the app knows."""
+        with open_store() as store:
+            made = _asked(store, universe, number).output or {}
+        if look not in [one["key"] for one in made.get("looks", [])] or shot not in made["shots"]:
+            raise LookupError("There is no such picture")
+        folder = looks_folder(database.parent, universe, number)
+        path = folder / looks.PICTURES / look / f"{shot}.png"
+        if not path.is_file():
+            raise LookupError("The picture was deleted")
+        return FileResponse(path, media_type="image/png")
+
+    def _asked(store: Store, universe: str, number: int) -> LookRequest:
+        asked = store.look_request(number)
+        if asked.universe != universe:
+            raise LookupError("This request is for another universe")
+        return asked
+
+    def to_universe(universe: str) -> RedirectResponse:
+        return RedirectResponse(f"/universes#universe-{universe}", 303)
 
     @app.get("/lessons")
     def lessons(request: Request) -> Response:

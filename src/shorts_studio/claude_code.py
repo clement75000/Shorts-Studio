@@ -9,6 +9,7 @@ import logging
 import math
 import os
 import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -54,6 +55,7 @@ WORK_TOOLS = (SHELL, "Read", "Write", "Edit", "Glob", "Grep")
 LOOK_TOOLS = ("Read",)  # for the art director, who only looks at pictures
 WORK_SETTINGS = {"CLAUDE_CODE_USE_POWERSHELL_TOOL": "1"} if sys.platform == "win32" else {}
 WAIT_WITHOUT_TIME = timedelta(minutes=30)
+LIMIT_REACHED = re.compile(r"\bhit your\b.{0,30}\blimit\b|\busage limit reached\b", re.IGNORECASE)
 INSTALL = "irm https://claude.ai/install.ps1 | iex"
 LOGIN = r".\.venv\Scripts\shorts-studio.exe claude login"
 CREDITS_PAGE = "https://claude.ai/settings/usage"
@@ -329,12 +331,14 @@ class ClaudeCode:
     def _answer(self, result: dict[str, Any], started: bool) -> Any:
         if result.get("is_error") or result.get("subtype") != "success":
             kind = result.get("api_error")
-            if kind == "rate_limit" or (self._pause and kind is None):
+            reason = result.get("result") or "; ".join(result.get("errors", []))
+            # A limit reached in the middle of a long work can come with another code, or none.
+            reached = kind == "rate_limit" or LIMIT_REACHED.search(reason)
+            if reached or (self._pause and kind is None):
                 self._pause = self._pause or PlanLimit("Your Claude plan's limit is reached", None)
                 raise self._pause
             if kind in ("no_credential", "authentication_failed"):
                 raise ClaudeError(f"Not signed in to Claude. Run: {LOGIN}")
-            reason = result.get("result") or "; ".join(result.get("errors", []))
             raise ClaudeError(f"Claude stopped: {reason or result.get('subtype')}")
         if not started:
             raise ClaudeError("Stopped: Claude Code did not say which login and tools it used")

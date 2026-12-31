@@ -110,6 +110,23 @@ MIGRATIONS = (
     """
     ALTER TABLE approvals ADD COLUMN redo TEXT;
     """,
+    # New looks for a universe. They belong to no video, but show the scenes of one.
+    """
+    CREATE TABLE look_requests (
+        id INTEGER PRIMARY KEY,
+        universe TEXT NOT NULL,
+        project_id INTEGER NOT NULL REFERENCES projects(id),
+        request TEXT NOT NULL CHECK (json_valid(request)),
+        state TEXT NOT NULL DEFAULT 'waiting' CHECK (
+            state IN ('waiting', 'running', 'done', 'failed')
+        ),
+        output TEXT CHECK (output IS NULL OR json_valid(output)),
+        error TEXT,
+        created_at TEXT NOT NULL
+    ) STRICT;
+    CREATE UNIQUE INDEX one_look_request ON look_requests(universe)
+        WHERE state IN ('waiting', 'running');
+    """,
 )
 
 

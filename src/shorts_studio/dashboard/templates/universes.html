@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% from "tabs.html" import tab %}
 {% from "universe.html" import show_universe %}
+{% from "looks.html" import show_looks with context %}
+{% block claude_id %}chat-button{% endblock %}
+{% block claude_opens %}aria-controls="chat" aria-expanded="false"{% endblock %}
+{% block claude_name %}Claude's chat{% endblock %}
+{% block side %}{% include "chat.html" %}{% endblock %}
 {% block title %}Universes – Shorts Studio{% endblock %}
 {% block page %}
 <div class="heading">
@@ -27,6 +32,7 @@
   {% else %}
   <p class="when">No video of this universe has a picture yet.</p>
   {% endif %}
+  {{ show_looks(universe) }}
   {{ show_universe(universe.world, "universe-" ~ universe.id) }}
   {% if universe.bible %}
   <details class="fold" id="bible-{{ universe.id }}"><summary>Every rule, as Claude's skill wrote them</summary><pre>{{ universe.bible }}</pre></details>

@@ -250,6 +250,21 @@ def test_limit_without_a_time_waits_half_an_hour(fake: Fake) -> None:
     assert timedelta(minutes=28) < wait < timedelta(minutes=32)
 
 
+@pytest.mark.parametrize("code", [None, "unknown", "invalid_request"])
+def test_a_limit_reached_during_a_long_work_is_known_by_its_words(fake: Fake, code) -> None:
+    # Seen for real: a look was marked as failed, when Claude only had to wait
+    words = "You've hit your 5-hour limit · resets 9:50pm (Europe/Paris)"
+    fake.will(start(), result(is_error=True, api_error=code, result=words))
+    with pytest.raises(PlanLimit, match="limit is reached"):
+        fake.ask()
+
+
+def test_another_problem_about_a_limit_is_not_the_limit_of_the_plan(fake: Fake) -> None:
+    fake.will(start(), result(is_error=True, api_error="unknown", result="Prompt over the limit"))
+    with pytest.raises(ClaudeError, match="over the limit"):
+        fake.ask()
+
+
 def test_app_pauses_before_usage_credits_are_spent(fake: Fake) -> None:
     warning = limit(status="allowed_warning", overageEnabled=True, resetsAt=soon())
     fake.will(start(), warning, result())
