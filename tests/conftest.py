@@ -19,6 +19,7 @@ from shorts_studio import (  # noqa: E402
     motion,
     skills,
     storytelling,
+    ttsforfree,
     universe_step,
     universe_tool,
 )
@@ -45,8 +46,8 @@ class MemoryKeyring(keyring.backend.KeyringBackend):
 
 
 @pytest.fixture(autouse=True)
-def protect_azure(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keeps tests away from the owner's real key, and from Azure.
+def protect_voices(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keeps tests away from the owner's real key and sign-in, and from the voice services.
 
     Azure's package does not use Python's sockets, so `block_internet` cannot stop it.
     """
@@ -56,7 +57,11 @@ def protect_azure(monkeypatch: pytest.MonkeyPatch) -> None:
     def refuse(*_args):
         pytest.fail("A test tried to call Azure")
 
+    def refuse_service(*_args):
+        pytest.fail("A test tried to call TTSForFree")
+
     monkeypatch.setattr(azure_voice, "ask_azure", refuse)
+    monkeypatch.setattr(ttsforfree, "ask_service", refuse_service)
     yield
     keyring.set_keyring(real)
 

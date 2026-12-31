@@ -68,6 +68,39 @@ class Voice(Protocol):
 
 
 @dataclass(frozen=True)
+class Actor:
+    """A voice that can play a person. The name is what the service calls it."""
+
+    name: str
+    gender: str
+    about: str  # accent and personality
+
+
+@dataclass(frozen=True)
+class Part:
+    """A line, and the name of the voice that says it."""
+
+    text: str
+    actor: str
+
+
+class VoiceActors(Protocol):
+    """A service with many voices, for a narrator and characters. It gives no word timings."""
+
+    service: str
+    is_draft: bool
+
+    def actors(self, language: str) -> list[Actor]:
+        """The voices that may be used."""
+
+    def speak_all(self, parts: Sequence[Part], language: str, folder: Path) -> list[Path]:
+        """Says each line, and gives one audio file per line, in the same order."""
+
+    def credits(self) -> float | None:
+        """What is left on the account, if the service says it. Never fails."""
+
+
+@dataclass(frozen=True)
 class Shot:
     name: str
     seconds: float

@@ -12,6 +12,7 @@ from shorts_studio.paths import CONCEPTS, DATA
 from shorts_studio.real_steps import update_skills
 from shorts_studio.settings import ConceptError
 from shorts_studio.skills import SkillError
+from shorts_studio.ttsforfree import SERVICE
 from shorts_studio.universe_tool import ToolError, check_skill
 from shorts_studio.voice_tools import use_voice
 from shorts_studio.voices import CHOICES
@@ -34,14 +35,17 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("login", "check"),
         help="login opens your browser; check asks Claude one short question",
     )
-    voice = commands.add_parser("voice", help="set up the official Azure voice, or change voice")
+    voice = commands.add_parser("voice", help="set up the official voices, or change voice")
     voice.add_argument(
         "action",
-        choices=("key", "check", "compare", "use", "forget-key"),
-        help="key saves your Azure key; check says one short sentence; compare reads your newest"
-        " script with every voice; use changes the voice of the next narrations",
+        choices=("login", "logout", "key", "check", "compare", "use", "forget-key"),
+        help="login opens your browser to sign in to TTSForFree; key saves your Azure key;"
+        " check says one short sentence; compare reads your newest script with every voice;"
+        " use changes the voice of the next narrations",
     )
-    voice.add_argument("choice", nargs="?", choices=CHOICES, help="only for use")
+    voice.add_argument(
+        "choice", nargs="?", choices=CHOICES, help="for use, and for check ttsforfree"
+    )
     dashboard = commands.add_parser("dashboard", help="open the dashboard in your browser")
     dashboard.add_argument("--demo", action="store_true", help="use fake tools and pretend videos")
     dashboard.add_argument("--port", type=int, default=PORT, help=f"default: {PORT}")
@@ -104,8 +108,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     elif options.command == "claude":
         return use_claude(options.action)
     elif options.command == "voice":
-        if options.choice and options.action != "use":
-            parser.error("a voice can only be named after: voice use")
+        checks = options.action == "check" and options.choice == SERVICE
+        if options.choice and options.action != "use" and not checks:
+            parser.error("write: voice use, then a voice, or: voice check ttsforfree")
         return use_voice(options.action, options.choice)
     elif options.command == "dashboard":
         return run_dashboard(options.demo, options.port, not options.no_browser)

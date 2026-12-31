@@ -3,15 +3,17 @@
 They are quick, free and never use the internet.
 """
 
+import math
 import struct
 import wave
 import zlib
+from array import array
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from shorts_studio.modules import Modules, Shot, Speech, Word
+from shorts_studio.modules import Actor, Modules, Part, Shot, Speech, Word
 from shorts_studio.pages import PageError
 
 SECONDS_PER_WORD = 0.4
@@ -58,6 +60,58 @@ class FakeVoice:
             file.setframerate(SAMPLES_PER_SECOND)
             file.writeframes(bytes(2 * round(seconds * SAMPLES_PER_SECOND)))
         return Speech(audio, words, seconds, self.service, self.voice, self.is_draft)
+
+
+class FakeActors:
+    """Four pretend voices, each with its own tone. A word lasts as long as for FakeVoice."""
+
+    service, is_draft = "fake", False
+
+    def __init__(self) -> None:
+        self.asked: list[Part] = []
+
+    def actors(self, language: str) -> list[Actor]:
+        people = (("Ann", "female"), ("Bea", "female"), ("Carl", "male"), ("Dan", "male"))
+        return [Actor(name, gender, f"{language}, pretend") for name, gender in people]
+
+    def speak_all(self, parts: Sequence[Part], language: str, folder: Path) -> list[Path]:
+        self.asked += parts
+        files = []
+        for number, part in enumerate(parts, 1):
+            files.append(folder / f"part-{number:02}.audio")
+            tone = 220 + 110 * [actor.name for actor in self.actors(language)].index(part.actor)
+            _tone(files[-1], len(part.text.split()) * SECONDS_PER_WORD, tone)
+        return files
+
+    def credits(self) -> float | None:
+        return 1000
+
+
+class FakeCompany(FakeVoice):
+    """Like the real voice when the owner chose a service with many voices."""
+
+    def __init__(self) -> None:
+        self.people = FakeActors()
+
+    def company(self) -> FakeActors:
+        return self.people
+
+
+def _tone(audio: Path, seconds: float, tone: int) -> None:
+    """A quiet sound, with silence around it, as real voices have."""
+    loud = array(
+        "h",
+        (
+            round(6000 * math.sin(2 * math.pi * tone * i / SAMPLES_PER_SECOND))
+            for i in range(round(seconds * SAMPLES_PER_SECOND))
+        ),
+    )
+    silence = bytes(2 * SAMPLES_PER_SECOND // 5)
+    with wave.open(str(audio), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(SAMPLES_PER_SECOND)
+        file.writeframes(silence + loud.tobytes() + silence)
 
 
 class FakeEngine3D:

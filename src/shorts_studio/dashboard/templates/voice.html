@@ -1,13 +1,23 @@
 {% macro show_voice(speech, address, voice_use, voice_limits) %}
 <audio controls preload="metadata" src="{{ address }}"></audio>
-{% if speech.is_draft %}<p>This is a draft voice, for your ears only. The published video will need the official one, from Azure.</p>{% endif %}
+{% if speech.is_draft %}<p>This is a draft voice, for your ears only. The published video will need an official one.</p>{% endif %}
 <ol class="times">
   {% for line in speech.lines %}
-  <li><span class="when">{{ "%.1f"|format(line.start) }} to {{ "%.1f"|format(line.end) }} s</span> <span class="spoken">{{ speech.words|selectattr("line", "equalto", line.id)|map(attribute="text")|join(" ") }}</span></li>
+  <li><span class="when">{{ "%.1f"|format(line.start) }} to {{ "%.1f"|format(line.end) }} s</span> {% if speech.cast and speech.cast|length > 1 %}<strong>{{ (speech.cast|selectattr("id", "equalto", line.speaker)|first).name }}:</strong> {% endif %}<span class="spoken">{{ speech.words|selectattr("line", "equalto", line.id)|map(attribute="text")|join(" ") }}</span></li>
   {% endfor %}
 </ol>
+{% if speech.cast %}
+<h4>Who speaks</h4>
+<ul>
+  {% for person in speech.cast %}
+  <li><strong>{{ person.name }}</strong>: {{ person.voice|replace("(Natural)", "") }}, {{ person.gender }}. {{ person.why }}</li>
+  {% endfor %}
+</ul>
+<p class="when">This service gives no time for each word, so the moment when a word lights up in the captions is estimated.</p>
+{% endif %}
 <p>{{ "%.1f"|format(speech.seconds) }} seconds{% if speech.speed %}, spoken {{ speech.speed }}% faster to fit{% endif %}. Voice: {{ speech.voice }} ({{ speech.service }}).</p>
 {% if speech.said %}<p>Names respelled for the voice: {% for name, said in speech.said.items() %}{{ name }} as “{{ said }}”{{ ", " if not loop.last }}{% endfor %}.</p>{% endif %}
+{% if speech.credits_left is not none and speech.credits_left is defined %}<p class="when">Credits left on the account after this: {{ "{:,.0f}".format(speech.credits_left) }}.</p>{% endif %}
 {% for service, characters in voice_use.items() %}
 {% set limit = voice_limits.get(service) %}
 <p class="when">Characters sent to {{ service }} this month: {{ "{:,}".format(characters) }}{% if limit %} of {{ "{:,}".format(limit) }} free{% endif %}.</p>
