@@ -93,7 +93,8 @@ class Engine(FakeEngine3D):
         self.drawn.append((shot.name, frames, saved, shot.scene["code"]))
         if saved and "broken" in (Path(saved) / styles.CODE).read_text(encoding="utf-8"):
             raise EngineError("The saved style of the series, line 3: NameError")
-        return self.render(shot, folder / shot.name, percent)[-1:]
+        pictures = self.render(shot, folder / shot.name)  # FFmpeg needs even sizes
+        return [pictures[number - 1] for number in frames]
 
 
 class Studio:
@@ -166,7 +167,8 @@ def test_claude_makes_three_looks_and_the_owner_compares_them(studio: Studio) ->
     assert len(studio.claude.judged) == 1 + look_review.TIMES
     # Every look shows the same picture of the same scenes, over a copy of the video's code.
     drawn = {(name, *frames, Path(code).name) for name, frames, _, code in studio.engine.drawn}
-    assert drawn == {(s["name"], s["frames"], "scene.py") for s in PLAN["shots"]}
+    clip = ("shot-01", *range(1, 7), "scene.py")
+    assert drawn == {(s["name"], s["frames"], "scene.py") for s in PLAN["shots"]} | {clip}
     page = studio.page
     assert "New looks, the best first" in page and "Your look now" in page
     for look in made["looks"]:
@@ -339,6 +341,95 @@ def test_only_this_form_may_be_large(studio: Studio) -> None:
     assert studio.ask(example=[large] * 3).status_code < 400
     assert click(studio.browser, "/lessons", text="x" * 200_000).status_code == 403
     assert studio.ask(wish="x" * LARGEST_WITH_PICTURES).status_code == 403
+
+
+# --- Choosing and changing ---
+
+
+def propose(studio: Studio) -> None:
+    studio.claude.answers = [{"directions": IDEAS}]
+    studio.ask()
+    studio.worker.run_next()
+
+
+def press(studio: Studio, address: str, **form):
+    return click(studio.browser, f"/universes/harbor/{address}", **form)
+
+
+def test_the_owner_uses_a_look(studio: Studio) -> None:
+    studio.save_style()
+    propose(studio)
+    clip = studio.browser.get("/universes/harbor/looks/1/step/clip")
+    assert clip.headers["content-type"] == "video/mp4"
+    assert press(studio, "looks/1/step/use").status_code < 400
+    assert styles.versions(studio.harbor) == [1, 2]  # the earlier one stays
+    [concept] = studio.concepts.values()  # the worker uses it from now on
+    assert (concept.saved_style.name, concept.saved_style.version) == ("Paper world", 2)
+    assert "New videos get Paper world." in studio.page
+    press(studio, "looks/1/step/use")
+    assert styles.versions(studio.harbor) == [1, 2]  # a second click saves nothing new
+
+
+def test_the_owner_goes_back_to_an_earlier_style(studio: Studio) -> None:
+    studio.save_style()
+    propose(studio)
+    press(studio, "looks/1/surprise/use")
+    assert "Use it for new videos" in studio.page
+    assert press(studio, "style", version="1").status_code < 400
+    [concept] = studio.concepts.values()
+    assert concept.saved_style.name == FELT.name
+    assert press(studio, "style", version="9").status_code == 409
+
+
+def test_a_look_without_a_clip_cannot_be_used(studio: Studio, monkeypatch) -> None:
+    def fail(*_):
+        raise RuntimeError("The disk is full")
+
+    monkeypatch.setattr(looks, "make_video", fail)
+    propose(studio)
+    assert "could not make a clip" in studio.page and "Use this look" not in studio.page
+    assert press(studio, "looks/1/step/use").status_code == 409
+    assert not styles.versions(studio.harbor)
+
+
+def test_the_current_look_is_not_a_new_one(studio: Studio) -> None:
+    propose(studio)
+    assert press(studio, "looks/1/current/use").status_code == 409
+    assert press(studio, "looks/1/other/use").status_code == 404
+
+
+def test_the_owner_changes_a_look_in_words(studio: Studio) -> None:
+    propose(studio)
+    better = f"{CODE}# less grain\n"
+    studio.claude.code = {"changed": [better]}
+    assert press(studio, "looks/1/step/change", note="Less grain").status_code < 400
+    assert "Claude is changing the look “Paper world”" in studio.page
+    studio.worker.run_next()
+    made = studio.asked.output
+    assert {look["key"] for look in made["looks"]} == {"current", "before", "changed"}
+    folder, order = studio.claude.orders[-1]
+    assert folder == "changed" and "Less grain" in order
+    press(studio, "looks/2/changed/use")
+    assert styles.load(studio.harbor).code.read_text(encoding="utf-8") == better
+    press(studio, "looks/2/before/use")
+    assert styles.load(studio.harbor).code.read_text(encoding="utf-8") == CODE
+    # The style stays the same one, only better, so it keeps its 3D parts.
+    assert {styles.load(studio.harbor, n).id for n in (1, 2)} == {"look-1-step"}
+
+
+def test_the_owner_changes_the_current_look(studio: Studio) -> None:
+    studio.save_style()
+    propose(studio)
+    press(studio, "looks/1/current/change", note="A darker sky")
+    studio.worker.run_next()
+    assert {look["key"] for look in studio.asked.output["looks"]} == {"current", "changed"}
+    changed = styles.load_draft(looks_folder(studio.folder, "harbor", 2) / "changed")
+    assert changed.id == "felt"
+
+
+def test_a_change_needs_words(studio: Studio) -> None:
+    propose(studio)
+    assert press(studio, "looks/1/step/change", note="  ").status_code == 409
 
 
 # --- When it is possible ---

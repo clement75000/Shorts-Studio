@@ -4,7 +4,7 @@ import json
 import shutil
 import textwrap
 import threading
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, MutableMapping, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
@@ -22,7 +22,7 @@ from shorts_studio import chat, folders, looks, parts, series, skill_log, soundt
 from shorts_studio.azure_voice import AzureVoice
 from shorts_studio.composer import Composer
 from shorts_studio.concept_step import LONGEST_THEME, adoption, check_free
-from shorts_studio.concepts import STYLE_VERSION, Concept
+from shorts_studio.concepts import STYLE_VERSION, Concept, load_concept
 from shorts_studio.dashboard.connection import ClaudeConnection
 from shorts_studio.dashboard.security import OnlyFromDashboard
 from shorts_studio.database import open_database
@@ -43,7 +43,7 @@ from shorts_studio.store import (
 )
 from shorts_studio.storyboard import pictures_of, plan_of
 from shorts_studio.styles import Style
-from shorts_studio.universe import BIBLE, describe
+from shorts_studio.universe import BIBLE, Universe, describe
 from shorts_studio.universe_step import STEP as UNIVERSE
 from shorts_studio.worker import looks_folder
 
@@ -281,6 +281,7 @@ class LookView:
     request: LookRequest
     skills: list[SkillView]
     progress: str
+    in_use: str  # the key of the look that new videos get, if it is one of these
 
 
 @dataclass(frozen=True)
@@ -296,13 +297,23 @@ class UniverseView:
     can_ask: bool  # one of its videos has scenes to show the looks on
 
 
-def _look_views(store: Store, data: Path, universe: str) -> list[LookView]:
+def _look_in_use(asked: LookRequest, folder: Path, universe: Universe) -> str:
+    current = styles.load(universe.folder)
+    keys = [look["key"] for look in (asked.output or {}).get("looks", [])]
+    if current is None:
+        return ""
+    mine = (key for key in keys if looks.saved_as(folder, key, universe.folder) == current.version)
+    return next(mine, "")
+
+
+def _look_views(store: Store, data: Path, universe: Universe) -> list[LookView]:
     """The newest first."""
     views = []
-    for asked in reversed(store.look_requests(universe)):
-        folder, runs = looks_folder(data, universe, asked.id), asked.state == "running"
+    for asked in reversed(store.look_requests(universe.id)):
+        folder, runs = looks_folder(data, universe.id, asked.id), asked.state == "running"
         made = _skills_in(folder, "", runs)
-        views.append(LookView(asked, made, describe_progress(folder) if runs else ""))
+        progress = describe_progress(folder) if runs else ""
+        views.append(LookView(asked, made, progress, _look_in_use(asked, folder, universe)))
     return views
 
 
@@ -326,6 +337,8 @@ def _universes(
             world["new_look"] = asdict(universe.look)
         if saved := next((c.saved_style for c in concepts if c.universe is universe), None):
             world["saved_style"] = saved
+            others = [one for one in styles.versions(universe.folder) if one != saved.version]
+            world["other_styles"] = [styles.load(universe.folder, one) for one in others[::-1]]
             world["rules_changed"] = styles.rules_note(universe.folder).get("changes", [])
             world.pop("new_look", None)  # the saved style replaces it
         path = universe.folder / BIBLE
@@ -337,7 +350,7 @@ def _universes(
                 [*shared.values()],
                 shown[:PICTURES_OF_A_UNIVERSE],
                 bible,
-                _look_views(store, data, universe.id),
+                _look_views(store, data, universe),
                 bool(_video_for_looks(store, views, shared)),
             )
         )
@@ -496,7 +509,7 @@ def _local_time(saved: str) -> str:
 def create_app(
     database: Path,
     address: str,
-    concepts: Mapping[str, Concept],
+    concepts: MutableMapping[str, Concept],
     worker_is_on: Callable[[], bool],
     demo: bool = False,
     problems: Sequence[str] = (),
@@ -949,6 +962,60 @@ def create_app(
             store.ask_for_looks(universe, video, {"wish": wish, "seen": seen, **saved})
         return to_universe(universe)
 
+    @app.post("/universes/{universe}/looks/{number}/{look}/change")
+    def change_a_look(
+        universe: str, number: int, look: str, note: Annotated[str, Form()] = ""
+    ) -> Response:
+        """The owner says in words what should be different in one of the looks."""
+        note = " ".join(note.split())
+        if not note or len(note) > LONGEST_LOOK_WISH:
+            raise NotAllowed(f"Say what should change, in 1 to {LONGEST_LOOK_WISH} characters")
+        with open_store() as store:
+            asked = _asked(store, universe, number)
+            name = _shown_look(asked, look)["name"]
+            change = {"request": number, "look": look, "name": name, "note": note}
+            store.ask_for_looks(universe, asked.project_id, {"wish": note, "change": change})
+        return to_universe(universe)
+
+    @app.post("/universes/{universe}/looks/{number}/{look}/use")
+    def use_a_look(universe: str, number: int, look: str) -> Response:
+        """The look becomes the style of new videos. The earlier versions stay."""
+        with open_store() as store:
+            shown = _shown_look(_asked(store, universe, number), look)
+        if look not in looks.LOOKS_TO_USE or not shown.get("clip"):
+            raise NotAllowed("This look cannot be used, because it has no clip that you could see")
+        looks.use(looks_folder(database.parent, universe, number), look, _folder_of(universe))
+        return _style_changed(universe)
+
+    @app.post("/universes/{universe}/style")
+    def use_an_earlier_style(universe: str, version: Annotated[int, Form()]) -> Response:
+        folder = _folder_of(universe)
+        if version not in styles.versions(folder):
+            raise NotAllowed("This version does not exist")
+        styles.choose(folder, version)
+        return _style_changed(universe)
+
+    def _folder_of(universe: str) -> Path:
+        mine = [c.universe for c in [*concepts.values()] if c.universe]
+        found = next((one.folder for one in mine if one.id == universe), None)
+        if found is None:
+            raise LookupError("There is no such universe")
+        return found
+
+    def _style_changed(universe: str) -> Response:
+        """The worker and the pages see the new style at once."""
+        for concept in [*concepts.values()]:
+            if concept.universe and concept.universe.id == universe:
+                concepts[concept.id] = load_concept(concept.folder, home.universes)
+        return to_universe(universe)
+
+    def _shown_look(asked: LookRequest, key: str) -> dict[str, Any]:
+        shown = (asked.output or {}).get("looks", [])
+        look = next((one for one in shown if one["key"] == key), None)
+        if look is None:
+            raise LookupError("There is no such look")
+        return look
+
     @app.post("/universes/{universe}/looks/{number}/retry")
     def go_on_with_looks(universe: str, number: int) -> Response:
         with open_store() as store:
@@ -961,13 +1028,16 @@ def create_app(
         """A scene in a look. The address only gives names that the app knows."""
         with open_store() as store:
             made = _asked(store, universe, number).output or {}
-        if look not in [one["key"] for one in made.get("looks", [])] or shot not in made["shots"]:
+        if look not in [one["key"] for one in made.get("looks", [])] or shot not in [
+            *made["shots"],
+            "clip",
+        ]:
             raise LookupError("There is no such picture")
         folder = looks_folder(database.parent, universe, number)
-        path = folder / looks.PICTURES / look / f"{shot}.png"
+        path = folder / looks.PICTURES / look / (looks.CLIP if shot == "clip" else f"{shot}.png")
         if not path.is_file():
             raise LookupError("The picture was deleted")
-        return FileResponse(path, media_type="image/png")
+        return FileResponse(path, media_type="video/mp4" if shot == "clip" else "image/png")
 
     def _asked(store: Store, universe: str, number: int) -> LookRequest:
         asked = store.look_request(number)

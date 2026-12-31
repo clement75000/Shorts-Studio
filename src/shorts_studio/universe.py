@@ -101,6 +101,7 @@ def describe(folder: Path) -> dict[str, Any]:
     palette = _part(_part(visual, "color"), "palette")
     anchors = _parts(canon, "anchors")
     return {
+        "id": folder.name,
         "name": canon.get("name", folder.name),
         "version": canon.get("version", ""),
         "premise": identity.get("premise", ""),

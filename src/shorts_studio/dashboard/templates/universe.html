@@ -1,3 +1,4 @@
+{% from "icons.html" import icon %}
 {% macro show_universe(world, prefix) %}
 <div class="universe">
   <h3>{{ world.name }}</h3>
@@ -17,6 +18,12 @@
   </details>
   {% endif %}
   {% if world.saved_style %}<details id="{{ prefix }}-style"><summary>The guide of this style</summary><pre class="guide">{{ world.saved_style.guide }}</pre></details>{% endif %}
+  {% if world.other_styles %}
+  <details id="{{ prefix }}-versions"><summary>Other versions of the style</summary>
+    <ul>{% for style in world.other_styles %}<li><strong>{{ style.name }}</strong>, version {{ style.version }}. {{ style.look }}
+      <form method="post" action="/universes/{{ world.id }}/style"><input type="hidden" name="form_token" value="{{ form_token }}"><input type="hidden" name="version" value="{{ style.version }}"><button>{{ icon("again") }}Use it for new videos</button></form></li>{% endfor %}</ul>
+  </details>
+  {% endif %}
   {% if world.new_look %}<details id="{{ prefix }}-look"><summary>The new style guide</summary><pre class="guide">{{ world.new_look.guide }}</pre></details>{% endif %}
   {% if world.palette %}
   <ul class="palette">
