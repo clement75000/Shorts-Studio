@@ -4,10 +4,11 @@ import json
 from pathlib import Path
 
 import pytest
-from test_texts import Claude, design, judged, studio  # noqa: F401 - pytest finds the fixture
+from test_texts import Claude, browser, design, judged, studio  # noqa: F401 - pytest finds the fixture
 from theatre import CONCEPT
 
 from shorts_studio import remotion_engine, series
+from shorts_studio.fakes import FakeClaude
 
 CODE = "size = look.captionSize; color = look.ink"
 
@@ -50,11 +51,13 @@ def test_the_next_video_uses_the_design_without_new_code(studio) -> None:  # noq
     assert "without new code" in second.output["summary"]
 
 
-def test_a_video_tries_one_setting_and_the_series_keeps_its_look(studio) -> None:  # noqa: F811
+def test_a_video_tries_one_setting_and_the_series_keeps_its_look(studio, browser) -> None:  # noqa: F811
     approve_first(studio)
     second = studio.run(Trying([], [judged(5)]))
     assert second.output["trial"]["before"] == 82
     assert look_of(second.output)["captionSize"] == 94
+    studio.run(FakeClaude(), "preview")
+    assert browser.get(f"/videos/{studio.video}").text.count("This video tries something") == 2
     series.keep(studio.folder, CONCEPT.id, studio.video, second.output)
     assert series.read_look(series.design_of(studio.folder, CONCEPT.id))["captionSize"] == 82
     assert [bool(one["trial"]) for one in series.videos(studio.folder, CONCEPT.id)] == [False, True]
