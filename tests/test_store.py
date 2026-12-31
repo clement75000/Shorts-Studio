@@ -6,10 +6,10 @@ from pathlib import Path
 import pytest
 
 from shorts_studio.database import open_database
-from shorts_studio.steps import STEPS
+from shorts_studio.steps import CONCEPT_STEPS
 from shorts_studio.store import NotAllowed, Store
 
-ALL = [step.name for step in STEPS]
+ALL = list(CONCEPT_STEPS)
 
 
 @pytest.fixture

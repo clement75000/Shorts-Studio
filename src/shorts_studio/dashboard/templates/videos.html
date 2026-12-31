@@ -5,17 +5,16 @@
 {% block page %}
 {% for problem in problems %}<p class="alarm">{{ problem }}</p>{% endfor %}
 <h1 class="unseen">Videos</h1>
-{% if concepts %}
 <form method="post" action="/videos" class="new-video">
   <input type="hidden" name="form_token" value="{{ form_token }}">
-  <label for="theme">What should the next video be about?</label>
-  <input id="theme" name="theme" required maxlength="{{ longest_theme }}" autocomplete="off" placeholder="great inventions">
+  <label for="theme" id="question" data-new="What should the new series be about?">{{ "What should the next video be about?" if concepts else "What should the new series be about?" }}</label>
+  <input id="theme" name="theme"{% if concepts %} required{% endif %} maxlength="{{ longest_theme }}" autocomplete="off" placeholder="{{ "great inventions" if concepts else "Leave empty: Claude proposes one" }}" data-new="Leave empty: Claude proposes one">
   <select id="concept" name="concept" aria-label="Concept">
-    {% for concept in concepts.values() %}<option value="{{ concept.id }}">{{ concept.name }}{% if concept.universe %} (universe: {{ concept.universe.name }}){% endif %}</option>{% endfor %}
+    {% for concept in every_concept() %}<option value="{{ concept.id }}">{{ concept.name }}{% if concept.universe %} (universe: {{ concept.universe.name }}){% endif %}</option>{% endfor %}
+    <option value="{{ new_concept }}" data-is-new>New concept</option>
   </select>
-  <button class="main">{{ icon("market_study") }}Find stories</button>
+  <button class="main">{{ icon("market_study") }}<span id="start" data-new="Propose a concept">{{ "Find stories" if concepts else "Propose a concept" }}</span></button>
 </form>
-{% endif %}
 {% if groups|map(attribute="videos")|sum(start=[]) %}
 {% set first = (groups|selectattr("videos")|first).id %}
 <div class="tabs" role="tablist" aria-label="Videos">
@@ -45,6 +44,6 @@
 </section>
 {% endfor %}
 {% else %}
-<p class="empty">No videos yet. Type a theme above, and Claude will suggest stories for you to choose from.</p>
+<p class="empty">No videos yet. Type a theme above, and Claude will suggest stories for you to choose from. Or choose “New concept”, and Claude will propose a new series.</p>
 {% endif %}
 {% endblock %}

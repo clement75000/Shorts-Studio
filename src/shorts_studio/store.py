@@ -12,7 +12,14 @@ from datetime import UTC, datetime
 from typing import Any
 
 from shorts_studio.database import transaction
-from shorts_studio.steps import PUBLISH, REDONE_BY, STEP_BY_NAME, Approval, check_steps
+from shorts_studio.steps import (
+    CONCEPT,
+    PUBLISH,
+    REDONE_BY,
+    STEP_BY_NAME,
+    Approval,
+    check_steps,
+)
 
 
 class NotAllowed(Exception):
@@ -22,7 +29,7 @@ class NotAllowed(Exception):
 @dataclass(frozen=True)
 class Project:
     id: int
-    concept: str
+    concept: str  # empty while Claude proposes a new one
     title: str
     language: str
     created_at: str
@@ -65,6 +72,16 @@ class Note:
     step: str
     approved: bool
     text: str
+
+
+@dataclass(frozen=True)
+class NewConcept:
+    """What a video becomes when the owner approves the concept that it proposed."""
+
+    id: str
+    title: str
+    theme: str
+    steps: Sequence[str]  # what is left to do for the first video
 
 
 @dataclass(frozen=True)
@@ -373,13 +390,14 @@ class Store:
     def notes_to_learn(self) -> list[Note]:
         """The owner's notes that did not become lessons yet, oldest first.
 
-        A note on the universe is about the style of the whole series. It changes the universe, and
-        would contradict it later as a lesson.
+        A note on the concept or the universe is about the style of the whole series. It changes
+        them, and would contradict them later as a lesson.
         """
         rows = self._db.execute(
             "SELECT a.id AS approval_id, a.project_id, p.concept, p.title, a.step, a.approved,"
             " a.note AS text FROM approvals a JOIN projects p ON p.id = a.project_id"
-            " WHERE NOT a.learned AND trim(a.note) != '' AND a.step != 'universe' ORDER BY a.id"
+            " WHERE NOT a.learned AND trim(a.note) != '' AND a.step NOT IN ('concept', 'universe')"
+            " ORDER BY a.id"
         )
         return [Note(**(dict(row) | {"approved": bool(row["approved"])})) for row in rows]
 
@@ -452,13 +470,17 @@ class Store:
         note: str = "",
         choice: int | None = None,
         new_title: str | None = None,
+        adopts: NewConcept | None = None,
     ) -> None:
         """Approves the exact attempt that the owner looked at.
 
-        `choice` is the position of the chosen item, for a step that offers several.
+        `choice` is the position of the chosen item, for a step that offers several. `adopts` is
+        the approved concept: the video becomes its first one, and gets the rest of its steps.
 
         For publishing, that is the attempt of the step before it, such as the final approval.
         """
+        if (step == CONCEPT) != (adopts is not None):
+            raise NotAllowed("Only the approval of a new concept can give a video its concept")
         with transaction(self._db):
             self._decide(project_id, step, attempt_id, True, note, choice)
             if step == "preview":
@@ -473,6 +495,22 @@ class Store:
                 self._set_step(project_id, step, "waiting")  # it may start now
             else:
                 self._step_done(project_id, step)
+            if adopts:
+                self._adopt(project_id, adopts)
+
+    def _adopt(self, project_id: int, new: NewConcept) -> None:
+        if any(project.concept == new.id for project in self.projects()):
+            raise NotAllowed(f"Another video already has a concept called {new.id}")
+        names = [status.name for status in self.steps(project_id)]
+        check_steps([*names, *new.steps])
+        self._db.execute(
+            "UPDATE projects SET concept = ?, title = ?, theme = ? WHERE id = ?",
+            (new.id, new.title, new.theme, project_id),
+        )
+        self._db.executemany(
+            "INSERT INTO steps (project_id, name, position) VALUES (?, ?, ?)",
+            [(project_id, name, at) for at, name in enumerate(new.steps, len(names))],
+        )
 
     def reject(
         self, project_id: int, step: str, attempt_id: int, note: str, redo: str | None = None
@@ -547,6 +585,8 @@ class Store:
             raise NotAllowed("Wait until this video's current step has finished")
         if not self.attempts(project_id, step):
             raise NotAllowed(f"The step {step} has not run yet")
+        if step == CONCEPT and self.step(project_id, step).finished:
+            raise NotAllowed("This concept is approved, and other videos may already use it")
         self._check_order(project_id, step)
 
     def _check_order(self, project_id: int, name: str) -> None:

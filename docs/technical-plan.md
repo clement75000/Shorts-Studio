@@ -72,6 +72,7 @@ These are all the steps the app knows. A concept declares which ones it uses (se
 
 | # | Step | Result saved | Owner approval |
 |---|---|---|---|
+| 0 | Concept, only to create a new one | The new series: what it is about, its look, prompts and scoring | Approve it, once |
 | 1 | Market study | Topics and competitor notes | |
 | 2 | Universe, only until the concept has one | The world of the series, checked, with its packages | Approve it, once per concept |
 | 3 | Idea | Scored story ideas | Pick the idea |
@@ -306,6 +307,20 @@ When a concept loads, the app checks its settings and names the file and the mis
 - `idea`, `shot_list`, `preview`, `render`, `edit`, `details`, `final_approval` and `publish` are always required, so no concept can skip an approval of the video.
 - `voice` needs `script`.
 - Without `fact_check`, no script line and no publishing detail may state a fact about the real world. The stories are then invented: `Concept.real_events` is false, Claude writes and reviews with other rules, and no line can point to a proof.
+
+### New concepts
+
+Built on 31 December 2026, at the owner's request: before, a concept had to be written by hand, so nothing on the screen led to a new series or a new universe.
+
+- The list of concepts on the first page ends with "New concept". The text is then optional: **without a wish, Claude chooses the series by itself**.
+- It starts a video that has only the step `concept` and no concept yet. Claude gets the series that exist, the 3D parts of the neutral kit and the pages of the screenwriting skill. It compares three directions and gives the best one, as texts only.
+- `concept_step.py` writes the files. The code decides what Claude may not: the steps, the size, the cartoon look, the neutral kit and the start of each prompt, which holds the `$names`. A series about the real world always has the fact check.
+- The proposal is checked like every other concept, and may not name a time, a country or a story (`neutral.py`). Such a wish goes in the theme of the first video. Mistakes go back to Claude, for at most three drafts.
+- The owner approves, or says what to change. The approval gives the video its concept, its theme and the rest of its steps in one go (`NewConcept` in `store.py`). The worker then copies the files to `concepts/`, and the universe step follows. Commit both folders to Git.
+- One proposal at a time. An approved concept is never made again or replaced, because other videos may use it.
+- A note on a concept never becomes a lesson, like a note on a universe.
+- Not tested yet: how good the proposals of the real Claude are. They rest on what it knows, without a look at YouTube, until the market study of phase 5.
+- Not built: changing or deleting a concept in the dashboard, and a series without a voice.
 
 ### Universes
 

@@ -12,7 +12,7 @@ from typing import Any
 from shorts_studio.kit import Kit, load_kit
 from shorts_studio.paths import KITS, UNIVERSES
 from shorts_studio.settings import ConceptError, Settings
-from shorts_studio.steps import check_steps
+from shorts_studio.steps import CONCEPT, check_steps
 from shorts_studio.universe import LOOK, Look, Universe, load_universe
 
 # No concept can leave these out, so none can skip the owner's approval of the video.
@@ -201,6 +201,8 @@ def _steps(settings: Settings) -> tuple[str, ...]:
         check_steps(steps)
     except ValueError as error:
         settings.fail(str(error))
+    if CONCEPT in steps:
+        settings.fail(f"the step {CONCEPT} only creates new concepts, so leave it out")
     missing = [step for step in REQUIRED_STEPS if step not in steps]
     if missing:
         settings.fail(f"these steps are required: {', '.join(missing)}")
