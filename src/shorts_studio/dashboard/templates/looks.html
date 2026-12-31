@@ -8,7 +8,7 @@
 {% for view in universe.asked if view.request.state != "done" or view.request.output.looks %}
 {% set asked = view.request %}
 {% if loop.first %}
-  {% if asked.state == "done" %}{{ show_proposals(asked, address) }}
+  {% if asked.state == "done" %}{{ show_proposals(view, address, works) }}
   {% elif asked.state == "failed" %}
   <h3>Claude could not make new looks</h3>
   <p class="error">{{ asked.error }}</p>
@@ -17,13 +17,13 @@
     <button>{{ icon("again") }}Go on</button> <span class="when">The finished parts are kept.</span>
   </form>
   {% else %}
-  <h3>Claude is making three new looks</h3>
+  <h3>{% if asked.request.change %}Claude is changing the look “{{ asked.request.change.name }}”{% else %}Claude is making three new looks{% endif %}</h3>
   <p class="progress" role="status">{{ view.progress or asked.error or "It starts when the current step has finished" }}</p>
-  <p class="when">This can take an hour. You can close the page, and even the app: the finished parts are kept.</p>
+  <p class="when">This can take {{ "about twenty minutes" if asked.request.change else "an hour" }}. You can close the page, and even the app: the finished parts are kept.</p>
   {% endif %}
   {% if view.skills %}<details class="fold" id="looks-{{ asked.id }}-skills"><summary>Skills at work</summary>{{ show_skills(view.skills, false) }}</details>{% endif %}
 {% elif asked.state == "done" %}
-  <details class="fold" id="looks-{{ asked.id }}"><summary>Earlier proposals: {{ asked.output.looks|rejectattr("key", "equalto", "current")|map(attribute="name")|join(", ") }}</summary>{{ show_proposals(asked, address) }}</details>
+  <details class="fold" id="looks-{{ asked.id }}"><summary>Earlier proposals: {{ asked.output.looks|rejectattr("key", "equalto", "current")|map(attribute="name")|join(", ") }}</summary>{{ show_proposals(view, address, works) }}</details>
 {% endif %}
 {% endfor %}
 {% if not works and not demo %}
@@ -52,26 +52,47 @@
 {% endif %}
 {% endmacro %}
 
-{% macro show_proposals(asked, address) %}
-<h3>New looks, the best first</h3>
+{% macro show_proposals(view, address, works) %}
+{% set asked = view.request %}
+<h3>{% if asked.request.change %}The look that you changed, the best version first{% else %}New looks, the best first{% endif %}</h3>
+{% if view.in_use %}<p><strong>New videos get {{ asked.output.looks|selectattr("key", "equalto", view.in_use)|map(attribute="name")|first }}.</strong> A video in progress keeps its style until you press “Use the new style” on its page.</p>{% endif %}
 <p>{{ asked.output.why }}</p>
 <p class="when">{% if asked.output.agree %}The art director compared them twice without knowing which is the current one, and put the same one first.{% else %}The art director compared them twice, and did not put the same one first. They are close, so trust your eyes.{% endif %}</p>
 <ol class="looks">
   {% for look in asked.output.looks %}
   <li{% if look.key == "current" %} class="current"{% endif %}>
-    <h4>{{ loop.index }}. {{ look.name }}{% if look.key == "current" %} <span class="label">Your look now</span>{% endif %}</h4>
+    <h4>{{ loop.index }}. {{ look.name }}{% if look.key == "current" %} <span class="label">{{ "Your look before" if view.in_use else "Your look now" }}</span>{% elif look.key == view.in_use %} <span class="label">In use</span>{% endif %}</h4>
     <ul class="scenes">
       {% for shot in asked.output.shots %}
       {% set picture = "%s/%d/%s/%s"|format(address, asked.id, look.key, shot) %}
       <li><a href="{{ picture }}"><img src="{{ picture }}" alt="{{ shot|shot_name }} in the look {{ look.name }}" loading="lazy" width="432" height="768"></a></li>
       {% endfor %}
     </ul>
+    {% if look.clip %}<details id="clip-{{ asked.id }}-{{ look.key }}"><summary>Play two seconds of it</summary><video controls loop playsinline preload="none" src="{{ address }}/{{ asked.id }}/{{ look.key }}/clip"></video></details>
+    {% else %}<p class="error">The app could not make a clip of this look, so it cannot be used.</p>{% endif %}
     <p>{{ look.look }}</p>
     {% if look.why %}<p>{{ look.why }}</p>{% endif %}
     <dl><dt>Strong</dt><dd>{{ look.strong }}</dd><dt>Weak</dt><dd>{{ look.weak }}</dd></dl>
     <details id="look-{{ asked.id }}-{{ look.key }}"><summary>Scores: {{ "%.1f"|format(look.scores.values()|sum / look.scores|length) }} of 5</summary>
       <ul class="scores" aria-label="Scores out of 5">{% for name, score in look.scores.items() %}<li>{{ name }} {{ "%g"|format(score) }}<meter min="0" max="5" low="3.5" optimum="5" value="{{ score }}"></meter></li>{% endfor %}</ul>
     </details>
+    {% if look.key not in ("current", view.in_use) and look.clip %}
+    <form method="post" action="{{ address }}/{{ asked.id }}/{{ look.key }}/use">
+      <input type="hidden" name="form_token" value="{{ form_token }}">
+      <button class="yes">{{ icon("yes") }}Use this look</button>
+      <span class="when">For new videos. Your look of now is kept, and you can go back to it.</span>
+    </form>
+    {% endif %}
+    {% if not works %}
+    <details id="change-{{ asked.id }}-{{ look.key }}"><summary>Ask for a change of this look</summary>
+      <form class="improve" method="post" action="{{ address }}/{{ asked.id }}/{{ look.key }}/change">
+        <input type="hidden" name="form_token" value="{{ form_token }}">
+        <label for="note-{{ asked.id }}-{{ look.key }}">What should be different?</label>
+        <textarea id="note-{{ asked.id }}-{{ look.key }}" name="note" rows="2" maxlength="{{ longest_look_wish }}" required placeholder="Less grain, a darker sky…"></textarea>
+        <button class="ask">{{ icon("ask") }}Ask Claude to change it</button>
+      </form>
+    </details>
+    {% endif %}
   </li>
   {% endfor %}
 </ol>

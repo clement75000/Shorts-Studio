@@ -25,7 +25,7 @@ from typing import Any
 from shorts_studio import look_review, styles, universe
 from shorts_studio.concepts import Concept
 from shorts_studio.lessons import for_prompt
-from shorts_studio.modules import Paused, PlanLimit, Shot
+from shorts_studio.modules import FRAMES_PER_SECOND, Paused, PlanLimit, Shot
 from shorts_studio.neutral import words_of_one_story
 from shorts_studio.processes import awake
 from shorts_studio.render import PREVIEW_PERCENT, shots_of
@@ -35,6 +35,7 @@ from shorts_studio.settings import ConceptError
 from shorts_studio.skill_log import FOR_LOOKS, at_work
 from shorts_studio.store import NotAllowed
 from shorts_studio.styles import CODE, SETTINGS, Style
+from shorts_studio.video import make_video
 from shorts_studio.worker import LOOKS as FOLDER
 from shorts_studio.worker import Job
 
@@ -43,6 +44,9 @@ log = logging.getLogger(__name__)
 EXAMPLES = "examples"
 MOST_EXAMPLES = 3
 CURRENT = "current"
+BEFORE, CHANGED = "before", "changed"  # when the owner asks for a change of one look
+CLIP = "clip.mp4"
+CLIP_FRAMES = 2 * FRAMES_PER_SECOND
 SCENE = "scene.py"
 PICTURES = "pictures"
 NOTES = "done"  # what is finished, so that a pause loses nothing
@@ -54,6 +58,7 @@ DIRECTIONS = {
     "step": "a clear step away: other materials, light or colors, but the same mood",
     "surprise": "a surprise that nobody expects for this series, and that still suits its stories",
 }
+LOOKS_TO_USE = (*DIRECTIONS, BEFORE, CHANGED)
 
 EXAMPLES_PROMPT = """
 The owner of a series of short 3D videos gave examples of a look they like. Describe the look, so
@@ -197,8 +202,10 @@ def scenes_of(results: Mapping[str, Any]) -> dict[str, Any] | None:
 
 
 def improve_look(job: Job, concept: Concept) -> dict[str, Any]:
-    """Makes three looks and ranks them beside the current one."""
+    """Makes three looks, or changes one, and ranks them beside the current one."""
     with awake():
+        if job.input.get("change"):
+            return _change_a_look(job, concept)
         shots = _prepare(job, concept)
         examples = _once(job, "examples", lambda: _describe_examples(job))
         ideas = _once(job, "ideas", lambda: _find_directions(job, concept, examples))
@@ -213,14 +220,65 @@ def improve_look(job: Job, concept: Concept) -> dict[str, Any]:
                 looks.append(Look(**made["look"]))
         if len(looks) == 1:
             raise LookError(f"No new look works yet. {' '.join(problems)}")
-        faults = _once(job, "faults", lambda: look_review.find_faults(job, concept, looks))
-        looks = [_corrected(job, concept, look, shots, faults) for look in looks]
-        verdict = _once(job, "verdict", lambda: look_review.rank(job, concept, looks))
+        return _compare(job, concept, looks, shots) | {"examples": examples, "problems": problems}
+
+
+def _change_a_look(job: Job, concept: Concept) -> dict[str, Any]:
+    """Claude changes a look as the owner asked. Both versions are shown, and both can be used."""
+    asked = job.input["change"]
+    earlier = job.folder.parent / str(asked["request"])
+
+    def copy() -> dict[str, Any]:
+        for name in ("plan.json", SCENE):
+            if (earlier / name).is_file():
+                shutil.copyfile(earlier / name, job.folder / name)
+        for source, key in ((CURRENT, CURRENT), (asked["look"], BEFORE)):
+            shutil.copytree(earlier / PICTURES / source, job.folder / PICTURES / key)
+        if asked["look"] == CURRENT:
+            shutil.rmtree(job.folder / PICTURES / BEFORE)
+            _start(job, concept, Look(CHANGED, asked["name"], concept.look), improves=True)
+        else:
+            for key in (BEFORE, CHANGED):
+                ignored = shutil.ignore_patterns("tries", "__pycache__")
+                shutil.copytree(earlier / asked["look"], job.folder / key, ignore=ignored)
+        return json.loads((earlier / NOTES / "scenes.json").read_text(encoding="utf-8"))
+
+    names = _once(job, "scenes", copy)
+    shots = [shot for shot in _shots(job, concept) if shot.name in names]
+    looks = [_draw_current(job, concept, shots)]
+    if (job.folder / BEFORE).is_dir():
+        style = styles.load_draft(job.folder / BEFORE)
+        looks.append(Look(BEFORE, f"{style.name}, before", style.look))
+    look = Look(CHANGED, asked["name"], looks[-1].look, f"You asked for: {asked['note']}")
+    order = (
+        f"Your look “{look.name}” is in the folder. The owner of the series wants this change. Make"
+        f" it so that they see it at once, and keep the rest of the look:\n{asked['note']}"
+    )
+
+    def change() -> dict[str, Any]:
+        return asdict(_named(job, look, _build(job, concept, look, shots, order)))
+
+    looks.append(Look(**_once(job, CHANGED, change)))
+    return _compare(job, concept, looks, shots) | {"examples": "", "problems": []}
+
+
+def _compare(
+    job: Job, concept: Concept, looks: Sequence[Look], shots: Sequence[Shot]
+) -> dict[str, Any]:
+    """Corrects mistakes, ranks the looks and films each one. What the page shows."""
+    faults = _once(job, "faults", lambda: look_review.find_faults(job, concept, looks))
+    looks = [_corrected(job, concept, look, shots, faults) for look in looks]
+    verdict = _once(job, "verdict", lambda: look_review.rank(job, concept, looks))
     order = verdict["order"]
+    filmed = {
+        look.key: _once(job, f"{look.key}-clip", lambda look=look: _film(job, concept, look, shots))
+        for look in looks
+    }
     shown = [
         {
             **{name: getattr(look, name) for name in ("key", "name", "look", "why", "summary")},
             **verdict["looks"][look.key],
+            "clip": filmed[look.key],
         }
         for look in sorted(looks, key=lambda look: order.index(look.key))
     ]
@@ -229,8 +287,6 @@ def improve_look(job: Job, concept: Concept) -> dict[str, Any]:
         "shots": [shot.name for shot in shots],
         "agree": verdict["agree"],
         "why": verdict["why"],
-        "examples": examples,
-        "problems": problems,
     }
 
 
@@ -299,6 +355,30 @@ def _draw(job: Job, concept: Concept, look: Look, shots: Sequence[Shot]) -> None
                 shot, job.folder / "stills" / look.key, [shot.frames], PREVIEW_PERCENT, quick=True
             )
             shutil.copyfile(picture, folder / f"{shot.name}.png")
+
+
+def _film(job: Job, concept: Concept, look: Look, shots: Sequence[Shot]) -> bool:
+    """Two seconds of one scene, because a picture never shows a surface that flickers."""
+    plan = json.loads((job.folder / "plan.json").read_text(encoding="utf-8"))
+    moves = {shot["name"]: shot["camera"]["move"] != "still" for shot in plan["shots"]}
+    name = next((shot.name for shot in shots if moves[shot.name]), shots[0].name)
+    [shot] = [shot for shot in _shots(job, concept, look) if shot.name == name]
+    first = max(1, shot.frames - CLIP_FRAMES + 1)  # the end, where the pictures were compared
+    say(job, f"{look.name}: making a short clip")
+    try:
+        frames = job.modules.engine.stills(
+            shot,
+            job.folder / "stills" / look.key,
+            [*range(first, shot.frames + 1)],
+            PREVIEW_PERCENT,
+        )
+        make_video(frames, None, None, look.pictures(job) / CLIP)
+    except Paused:
+        raise
+    except Exception as error:
+        log.warning("The look %s has no clip: %s", look.name, error)
+        return False
+    return True
 
 
 def _draw_current(job: Job, concept: Concept, shots: Sequence[Shot]) -> Look:
@@ -386,7 +466,7 @@ def _make(job: Job, concept: Concept, look: Look, shots: Sequence[Shot]) -> dict
     """Claude builds a look. If one cannot be made, the owner still gets the others."""
     folder = look.folder(job)
     if not (folder / SETTINGS).is_file():
-        _start(job, concept, look)
+        _start(job, concept, look, improves=look.key == "close")
     try:
         summary = _build(job, concept, look, shots, f"THE LOOK TO MAKE: {look.name}\n{look.brief}")
     except Paused, PlanLimit:
@@ -403,13 +483,13 @@ def _named(job: Job, look: Look, summary: str) -> Look:
     return replace(look, name=style.name, look=style.look, summary=summary)
 
 
-def _start(job: Job, concept: Concept, look: Look) -> None:
+def _start(job: Job, concept: Concept, look: Look, improves: bool = False) -> None:
     """A folder with a style that already works: a copy of the current one, or a blank one."""
     folder, saved = look.folder(job), concept.saved_style
     folder.mkdir(parents=True, exist_ok=True)
     number = job.folder.name  # so that the parts of an earlier style are never taken for its own
     style = Style(
-        id=saved.id if saved and look.key == "close" else f"look-{number}-{look.key}",
+        id=saved.id if saved and improves else f"look-{number}-{look.key}",
         name=look.name,
         people=concept.style,
         lifelike=concept.lifelike,
@@ -419,7 +499,7 @@ def _start(job: Job, concept: Concept, look: Look) -> None:
     code = BLANK
     if saved and saved.code:
         shutil.copyfile(saved.code, folder / "example.py")
-        if look.key == "close":
+        if improves:
             code = saved.code.read_text(encoding="utf-8")
             style = replace(style, picture=saved.picture)
     (folder / CODE).write_text(code, encoding="utf-8")
@@ -472,7 +552,9 @@ def _check(folder: Path, before: Style) -> None:
 
 def _build_prompt(job: Job, concept: Concept, look: Look, shots: Sequence[Shot]) -> str:
     folder, engine = look.folder(job), job.modules.engine
-    if look.key == "close" and concept.saved_style:
+    if look.key == CHANGED:
+        start = f"`{CODE}` and `{SETTINGS}` already have the look to change."
+    elif look.key == "close" and concept.saved_style:
         start = f"`{CODE}` and `{SETTINGS}` start as the current look. Improve them."
     elif (folder / "example.py").is_file():
         start = "`example.py` is the code of the current look, as an example of how one can work."
@@ -508,11 +590,11 @@ def _corrected(
 ) -> Look:
     """Corrects what a viewer would call a mistake. The version before is used if that fails."""
     found = faults.get(look.key)
-    if not found or look.key == CURRENT:
+    if not found or look.key in (CURRENT, BEFORE):
         return look
 
     def correct() -> dict[str, Any]:
-        folder, before = look.folder(job), job.folder / "before" / look.key
+        folder, before = look.folder(job), job.folder / "kept" / look.key
         if not before.is_dir():
             shutil.copytree(folder, before / "style", ignore=shutil.ignore_patterns("tries"))
             shutil.copytree(look.pictures(job), before / "pictures")
@@ -533,6 +615,30 @@ def _corrected(
         return asdict(_named(job, look, summary))
 
     return Look(**_once(job, f"{look.key}-corrected", correct))
+
+
+def use(job_folder: Path, key: str, universe_folder: Path) -> Style:
+    """The owner chose a look: it becomes the style of new videos, as a new version."""
+    draft = styles.load_draft(job_folder / key)
+    if (same := saved_as(job_folder, key, universe_folder)) is not None:
+        return styles.choose(universe_folder, same)
+    return styles.save(universe_folder, draft, _code(draft))
+
+
+def saved_as(job_folder: Path, key: str, universe_folder: Path) -> int | None:
+    """The version that has exactly this look, if the owner already chose it."""
+    if key not in LOOKS_TO_USE or not (job_folder / key / SETTINGS).is_file():
+        return None
+    draft = styles.load_draft(job_folder / key)
+    for version in reversed(styles.versions(universe_folder)):
+        saved = styles.load(universe_folder, version)
+        if replace(saved, version=0, folder=draft.folder) == draft and _code(saved) == _code(draft):
+            return version
+    return None
+
+
+def _code(style: Style) -> str | None:
+    return style.code.read_text(encoding="utf-8") if style.code else None
 
 
 def save_examples(data: Path, universe_id: str, given: Sequence[str]) -> dict[str, Any]:

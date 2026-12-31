@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "tabs.html" import tab %}
-{% from "universe.html" import show_universe %}
+{% from "universe.html" import show_universe with context %}
 {% from "looks.html" import show_looks with context %}
 {% block claude_id %}chat-button{% endblock %}
 {% block claude_opens %}aria-controls="chat" aria-expanded="false"{% endblock %}

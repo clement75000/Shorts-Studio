@@ -6,7 +6,7 @@ import tempfile
 import threading
 import time
 import webbrowser
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, MutableMapping, Sequence
 from contextlib import closing, contextmanager
 from pathlib import Path
 
@@ -99,7 +99,7 @@ def _serve(
     open_browser: bool,
     use_demo: bool,
     built,
-    concepts: Mapping[str, Concept],
+    concepts: MutableMapping[str, Concept],
     problems: Sequence[str],
     check_login: Callable[[], None] | None = None,
 ) -> None:

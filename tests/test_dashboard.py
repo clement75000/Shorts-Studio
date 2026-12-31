@@ -500,13 +500,14 @@ def actions(app, store, worker) -> list[str]:
     run_until_needed(worker)
     store.add_lesson("last_60_seconds", "script", "Keep the ending for the end")
     paths = [route.path for route in app.app.routes if "POST" in getattr(route, "methods", ())]
-    assert len(paths) == 15  # a new button must be covered here too
+    assert len(paths) == 18  # a new button must be covered here too
     known = {
         "{video}": str(video),
         "{step}": "idea",
         "{lesson}": "1",
         "{universe}": "last-60-seconds",
         "{number}": "1",
+        "{look}": "close",
     }
     for name, value in known.items():
         paths = [path.replace(name, value) for path in paths]

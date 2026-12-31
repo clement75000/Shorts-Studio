@@ -229,6 +229,7 @@ fieldset label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap:
 .looks > .current { border-top: 4px solid var(--ink); }
 .looks h4 { margin: 0; font: 700 1.5rem/1.1 var(--poster); font-stretch: 75%; }
 .scenes { display: grid; grid-template-columns: repeat(3, minmax(0, 14rem)); gap: 0.5rem; }
+.looks video { height: min(70vh, 34rem); margin-top: 0.5rem; }
 .scenes img { width: 100%; height: auto; aspect-ratio: 9 / 16; }
 
 /* The script, as for television: heard on the left, seen and proven on the right */
