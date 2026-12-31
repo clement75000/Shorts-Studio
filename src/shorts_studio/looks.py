@@ -59,7 +59,9 @@ NEAR = ("detail", "close", "medium", "wide")  # how much a shot shows
 FULL = 100  # percent: the owner judges them large
 CLIP_PERCENT = 60
 # How far a request has come: one strong picture of each look, or the scenes and a clip.
-PICTURE, DEVELOPED = "picture", "developed"
+# Then, if the owner wants, clips of several ways to move: see `look_moves.py`.
+PICTURE, DEVELOPED, MOVES = "picture", "developed", "moves"
+WAYS = ("way-1", "way-2", "way-3")
 # How far each direction goes. The names are also the folders of the looks.
 DIRECTIONS = {
     "close": "the spirit of the current look, at a much higher level: keep its character, and build"
@@ -67,7 +69,7 @@ DIRECTIONS = {
     "step": "a clear step away: other shapes, colors, set and camera, but the same mood",
     "surprise": "a surprise that nobody expects for this series, and that still suits its stories",
 }
-LOOKS_TO_USE = (*DIRECTIONS, BEFORE, CHANGED)
+LOOKS_TO_USE = (*DIRECTIONS, BEFORE, CHANGED, *WAYS)
 
 EXAMPLES_PROMPT = """
 The owner of a series of short 3D videos gave examples of a look they like. Describe the look, so
@@ -276,14 +278,14 @@ def improve_look(job: Job, concept: Concept) -> dict[str, Any]:
             return _change_a_look(job, concept)
         shots = _prepare(job, concept)
         job, links = _with_links(job)
-        examples = _once(job, "examples", lambda: _describe_examples(job))
-        web = _once(job, "web", lambda: look_web.search(job, concept, examples))
-        ideas = _once(job, "ideas", lambda: _find_directions(job, concept, examples, web["ideas"]))
+        examples = once(job, "examples", lambda: _describe_examples(job))
+        web = once(job, "web", lambda: look_web.search(job, concept, examples))
+        ideas = once(job, "ideas", lambda: _find_directions(job, concept, examples, web["ideas"]))
         looks = [_draw_current(job, concept, shots)]
         problems = []
         for idea in ideas:
             look = Look(idea["key"], idea["name"], idea["look"], idea["why"], idea["brief"])
-            made = _once(job, look.key, lambda look=look: _make(job, concept, look, shots))
+            made = once(job, look.key, lambda look=look: _make(job, concept, look, shots))
             if made["problem"]:
                 problems.append(f"{look.name}: {made['problem']}")
             else:
@@ -309,7 +311,7 @@ def _with_links(job: Job) -> tuple[Job, dict[str, Any]]:
     place = place or f"links-{job.folder.name}"
     folder = job.folder.parent.parent / EXAMPLES / place
     folder.mkdir(parents=True, exist_ok=True)
-    taken = _once(job, "links", lambda: look_web.take_links(job, links, folder))
+    taken = once(job, "links", lambda: look_web.take_links(job, links, folder))
     bar = {"examples": [*names, *taken["names"]], "examples_in": place}
     return replace(job, input=job.input | bar), {"bar": bar, "links": taken["problems"]}
 
@@ -348,8 +350,8 @@ def _change_a_look(job: Job, concept: Concept) -> dict[str, Any]:
             return choose_shots(plan)
         return json.loads((earlier / NOTES / "scenes.json").read_text(encoding="utf-8"))
 
-    names = _once(job, "scenes", copy)
-    shots = [shot for shot in _shots(job, concept) if shot.name in names]
+    names = once(job, "scenes", copy)
+    shots = [shot for shot in shots_in(job, concept) if shot.name in names]
     looks = [_draw_current(job, concept, shots)]
     if (job.folder / BEFORE).is_dir():
         style = styles.load_draft(job.folder / BEFORE)
@@ -365,14 +367,14 @@ def _change_a_look(job: Job, concept: Concept) -> dict[str, Any]:
             f" Make it so that they see it at once, and keep the rest of the look:\n{asked['note']}"
         )
         new = bool(asked.get("examples"))  # else they are those of the first request
-        examples = _once(job, "examples", lambda: _describe_examples(job)) if new else ""
+        examples = once(job, "examples", lambda: _describe_examples(job)) if new else ""
         if examples:
             order += f"\n\n{SHOWN}\n{examples}\n"
 
     def change() -> dict[str, Any]:
-        return asdict(_named(job, look, _build(job, concept, look, shots, order)))
+        return asdict(_named(job, look, build(job, concept, look, shots, order)))
 
-    looks.append(Look(**_once(job, CHANGED, change)))
+    looks.append(Look(**once(job, CHANGED, change)))
     made = _compare(job, concept, looks, shots, stage)
     return made | links | {"examples": examples, "problems": []}
 
@@ -387,14 +389,14 @@ def _compare(
         def find(time: int = time, looks: Sequence[Look] = tuple(looks)) -> dict[str, list[str]]:
             return look_review.find_faults(job, concept, looks, time)
 
-        faults = _once(job, f"faults-{time}", find)
+        faults = once(job, f"faults-{time}", find)
         if not any(faults.get(look.key) for look in looks if _is_new(look)):
             break
-        looks = [_corrected(job, concept, look, shots, faults, time) for look in looks]
-    verdict = _once(job, "verdict", lambda: look_review.rank(job, concept, looks))
+        looks = [corrected(job, concept, look, shots, faults, time) for look in looks]
+    verdict = once(job, "verdict", lambda: look_review.rank(job, concept, looks))
     order = verdict["order"]
     filmed = {
-        look.key: _once(job, f"{look.key}-clip", lambda look=look: _film(job, concept, look, shots))
+        look.key: once(job, f"{look.key}-clip", lambda look=look: _film(job, concept, look, shots))
         for look in looks
         if stage == DEVELOPED
     }
@@ -432,8 +434,8 @@ def _prepare(job: Job, concept: Concept) -> list[Shot]:
             shutil.copyfile(scenes["code"], job.folder / SCENE)
         return [widest(scenes["plan"])]
 
-    names = _once(job, "scenes", copy)
-    return [shot for shot in _shots(job, concept) if shot.name in names]
+    names = once(job, "scenes", copy)
+    return [shot for shot in shots_in(job, concept) if shot.name in names]
 
 
 def widest(plan: Mapping[str, Any]) -> str:
@@ -461,7 +463,7 @@ def choose_shots(plan: Mapping[str, Any]) -> list[str]:
     return [name for name in names if name in chosen]
 
 
-def _shots(job: Job, concept: Concept, look: Look | None = None) -> list[Shot]:
+def shots_in(job: Job, concept: Concept, look: Look | None = None) -> list[Shot]:
     """The shots of the video in a look. They have no code of their own if the kit made them."""
     plan = json.loads((job.folder / "plan.json").read_text(encoding="utf-8"))
     code = job.folder / SCENE
@@ -477,7 +479,7 @@ def _draw(job: Job, concept: Concept, look: Look, shots: Sequence[Shot]) -> None
     folder = look.pictures(job)
     folder.mkdir(parents=True, exist_ok=True)
     wanted = [shot.name for shot in shots]
-    for shot in _shots(job, concept, look):
+    for shot in shots_in(job, concept, look):
         if shot.name in wanted:
             say(job, f"{look.name}: drawing scene {wanted.index(shot.name) + 1} of {len(wanted)}")
             # The camera has come to rest in the last picture.
@@ -492,7 +494,7 @@ def _film(job: Job, concept: Concept, look: Look, shots: Sequence[Shot]) -> bool
     plan = json.loads((job.folder / "plan.json").read_text(encoding="utf-8"))
     moves = {shot["name"]: shot["camera"]["move"] != "still" for shot in plan["shots"]}
     name = next((shot.name for shot in shots if moves[shot.name]), shots[0].name)
-    [shot] = [shot for shot in _shots(job, concept, look) if shot.name == name]
+    [shot] = [shot for shot in shots_in(job, concept, look) if shot.name == name]
     first = max(1, shot.frames - CLIP_FRAMES + 1)  # the end, where the pictures were compared
     say(job, f"{look.name}: making a short clip")
     try:
@@ -515,7 +517,7 @@ def _draw_current(job: Job, concept: Concept, shots: Sequence[Shot]) -> Look:
     saved = concept.saved_style
     name = saved.name if saved else "The look of the series so far"
     look = Look(CURRENT, name, concept.look)
-    _once(job, CURRENT, lambda: _draw(job, concept, look, shots))
+    once(job, CURRENT, lambda: _draw(job, concept, look, shots))
     return look
 
 
@@ -565,7 +567,7 @@ def _find_directions(
     with at_work(job, "look_ideas", concept) as delivery:
         for _ in range(ROUNDS):
             given = job.modules.claude.ask(question, schema)["directions"]
-            problems = _problems_of(given)
+            problems = problems_of(given)
             if not problems:
                 break
             said = "\n".join(f"- {problem}" for problem in problems)
@@ -579,7 +581,7 @@ def _find_directions(
     return sorted(given, key=lambda idea: [*DIRECTIONS].index(idea["key"]))
 
 
-def _problems_of(ideas: Sequence[Mapping[str, Any]]) -> list[str]:
+def problems_of(ideas: Sequence[Mapping[str, Any]]) -> list[str]:
     problems = []
     if sorted(idea["key"] for idea in ideas) != sorted(DIRECTIONS):
         problems.append(f"Give one direction for each of: {', '.join(DIRECTIONS)}.")
@@ -601,7 +603,7 @@ def _make(job: Job, concept: Concept, look: Look, shots: Sequence[Shot]) -> dict
     if not (folder / SETTINGS).is_file():
         _start(job, concept, look, improves=look.key == "close")
     try:
-        summary = _build(job, concept, look, shots, f"THE LOOK TO MAKE: {look.name}\n{look.brief}")
+        summary = build(job, concept, look, shots, f"THE LOOK TO MAKE: {look.name}\n{look.brief}")
     except Paused, PlanLimit:
         raise
     except Exception as error:
@@ -644,10 +646,20 @@ def _start(job: Job, concept: Concept, look: Look, improves: bool = False) -> No
     styles.write_draft(folder, style)  # last: it says that the folder is ready
 
 
-def _build(job: Job, concept: Concept, look: Look, shots: Sequence[Shot], order: str) -> str:
-    """Claude works until the look runs in every scene. Returns what it says about it."""
+def build(
+    job: Job,
+    concept: Concept,
+    look: Look,
+    shots: Sequence[Shot],
+    order: str,
+    draw: Callable[..., None] = _draw,
+) -> str:
+    """Claude works until the look runs in every scene. Returns what it says about it.
+
+    `draw` makes what the owner compares: pictures, or a clip.
+    """
     folder = look.folder(job)
-    first = _shots(job, concept, look)[0]
+    first = shots_in(job, concept, look)[0]
     command = job.modules.engine.try_command(first, folder / "plan.json")
     (folder / TRY).write_text(HELPER.format(command=command), encoding="utf-8")
     base = question = f"{_build_prompt(job, concept, look, shots)}\n{order}\n"
@@ -660,7 +672,7 @@ def _build(job: Job, concept: Concept, look: Look, shots: Sequence[Shot], order:
             delivery.says(f"{look.name}: {summary}")
             try:
                 _check(folder, kept)
-                _draw(job, concept, look, shots)
+                draw(job, concept, look, shots)
                 return summary
             except Paused:
                 raise
@@ -732,13 +744,14 @@ def _is_new(look: Look) -> bool:
     return look.key not in (CURRENT, BEFORE)
 
 
-def _corrected(
+def corrected(
     job: Job,
     concept: Concept,
     look: Look,
     shots: Sequence[Shot],
     faults: Mapping[str, list[str]],
     time: int,
+    draw: Callable[..., None] = _draw,
 ) -> Look:
     """Corrects what the art director saw. The version before is used if that fails."""
     found = faults.get(look.key)
@@ -752,11 +765,11 @@ def _corrected(
             shutil.copytree(look.pictures(job), before / "pictures")
         listed = "\n".join(f"- {fault}" for fault in found)
         order = (
-            f"Your look “{look.name}” is in the folder. The art director looked at the picture"
+            f"Your look “{look.name}” is in the folder. The art director looked at it"
             f" and asks for this. Do it, and keep what already works:\n{listed}"
         )
         try:
-            summary = _build(job, concept, look, shots, order)
+            summary = build(job, concept, look, shots, order, draw)
         except Paused, PlanLimit:
             raise
         except Exception as error:
@@ -766,7 +779,7 @@ def _corrected(
             return asdict(look)
         return asdict(_named(job, look, summary))
 
-    return Look(**_once(job, f"{look.key}-corrected-{time}", correct))
+    return Look(**once(job, f"{look.key}-corrected-{time}", correct))
 
 
 def use(job_folder: Path, key: str, universe_folder: Path) -> Style:
@@ -822,7 +835,7 @@ def save_examples(data: Path, universe_id: str, given: Sequence[str]) -> dict[st
 # --- Notes --------------------------------------------------------------------------------------
 
 
-def _once(job: Job, name: str, work: Callable[[], Any]) -> Any:
+def once(job: Job, name: str, work: Callable[[], Any]) -> Any:
     """Does a part of the work only if it is not done yet: a request can go on after a pause."""
     note = job.folder / NOTES / f"{name}.json"
     if note.is_file():

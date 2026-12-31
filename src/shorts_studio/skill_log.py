@@ -123,6 +123,7 @@ TASKS = {
     "look_web_pictures": Task(LOOKS, "Looks at what was found", (DIRECTOR,), False),
     "look_ideas": Task(LOOKS, "Thinks of three directions", (DIRECTOR,)),
     "look_build": Task(LOOKS, "Makes pictures of a real video in a new look", FOR_LOOKS),
+    "look_ways": Task(LOOKS, "Thinks of three ways to move", (MOTION,)),
     "look_ranking": Task(
         LOOKS, "Compares the looks without knowing which is which", (DIRECTOR,), universe=False
     ),

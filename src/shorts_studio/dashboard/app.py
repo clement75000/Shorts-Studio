@@ -983,6 +983,7 @@ def create_app(
                 "request": number,
                 "look": look,
                 "name": _shown_look(asked, look)["name"],
+                "words": _shown_look(asked, look)["look"],
                 "note": note,
                 "stage": asked.output.get("stage", looks.DEVELOPED),
                 "examples": bool(given or links),
@@ -998,20 +999,31 @@ def create_app(
         """The owner picked a look from its first picture: Claude makes it ready to use."""
         with open_store() as store:
             asked = _asked(store, universe, number)
-            shown = _shown_look(asked, look)
             if look == looks.CURRENT or asked.output.get("stage") != looks.PICTURE:
                 raise NotAllowed("This look is already developed")
-            change = {
-                "request": number,
-                "look": look,
-                "develop": True,
-                "name": shown["name"],
-                "words": shown["look"],
-                "why": shown["why"],
-            }
-            new = {"wish": asked.request.get("wish", ""), "change": change, **_examples_of(asked)}
-            store.ask_for_looks(universe, asked.project_id, new)
+            _go_on(store, asked, look, "develop")
         return to_universe(universe)
+
+    @app.post("/universes/{universe}/looks/{number}/{look}/move")
+    def show_ways_to_move(universe: str, number: int, look: str) -> Response:
+        """Claude makes three clips of the look, each with another movement."""
+        with open_store() as store:
+            asked = _asked(store, universe, number)
+            shown = _shown_look(asked, look)
+            if look == looks.CURRENT or asked.output.get("stage") == looks.PICTURE:
+                raise NotAllowed("Develop this look first, so that its scenes can move")
+            if not shown.get("clip"):
+                raise NotAllowed("This look has no clip yet, so its movement cannot be compared")
+            _go_on(store, asked, look, "move")
+        return to_universe(universe)
+
+    def _go_on(store: Store, asked: LookRequest, look: str, what: str) -> None:
+        """A new request for one look of an earlier one."""
+        shown = _shown_look(asked, look)
+        change = {"request": asked.id, "look": look, what: True, "name": shown["name"]}
+        change |= {"words": shown["look"], "why": shown["why"]}
+        new = {"wish": asked.request.get("wish", ""), "change": change, **_examples_of(asked)}
+        store.ask_for_looks(asked.universe, asked.project_id, new)
 
     async def _words_and_examples(request: Request, field: str) -> tuple[str, list[str], list[str]]:
         form = await request.form()

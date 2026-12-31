@@ -201,7 +201,7 @@ Each part is added by the pull request that first uses it: the prompts with the 
 - **A video keeps the version that its shot list was made with**, also when its shots are planned again. A video from before the first saved style keeps the look that it had.
 - 3D parts are offered only to the style that they were made for, by its `id`. An improved version keeps the `id`, so it keeps the parts.
 - `styles.py` checks everything, also that no word belongs to one time or story. Without a saved style, nothing changes.
-- **Not built yet:** making and choosing one in the app. See phase 2c.
+- The Universes page makes and changes them: see "New looks" below, and phase 2c.
 
 **Where the people come from**
 
@@ -386,6 +386,7 @@ A **universe** is a world with its own rules: shapes, light, movement, sound and
   6. **"Develop this look"** makes a new request for the look that the owner picked: a scene with a person, a close-up, the final style and a clip of 2 seconds, because a picture never shows a surface that flickers. A look without a clip cannot be used.
   7. "Use this look" saves it as a new version of the style, for new videos, with the approved picture as `sample.png`. The artist and the art director of later videos get this picture as the level to reach. It shows another story, so they are told never to take its things, place or time. The same look is never saved twice, and the page also offers the earlier versions.
   8. "Ask for a change of this look", in words and with pictures, makes a new request: Claude changes a copy, and both versions are compared with the current look. An improved style keeps its id, so it keeps its 3D parts.
+  9. **"Show me ways to move"** makes three clips of the main scene of a developed look, each with a movement that Claude invents for this series. A clip shows the whole scene, at most 6 seconds. The art director compares them, and the movement of now, from ten moments of each clip: it cannot see small shaking. "Use this look and movement" saves a new version of the style. The rules of the movement are the part "Movement" of its guide, which the shot list, the 3D work and the art director read, and `hold` says how many pictures stay the same, as in stop motion.
   A look that cannot be made is left out, and the others are shown. Each finished part is noted, so a pause or a restart loses nothing.
 - Not tested yet: how good the proposals of the real Claude are.
 - Not built yet: what a video adds to its world does not go back into the universe by itself.
