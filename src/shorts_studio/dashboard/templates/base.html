@@ -25,10 +25,15 @@
         <a href="/settings"{% if request.url.path == "/settings" %} aria-current="page"{% endif %}>{{ icon("settings") }}Settings</a>
       </nav>
       <div class="tools">
-        {% block tools %}{% endblock %}
         {% set now = connection() %}
-        <button id="connection" type="button" popovertarget="connection-detail" data-state="{{ now.state }}"><span id="connection-label" role="status">{{ now.label }}</span></button>
-        <p id="connection-detail" popover>{{ now.detail }}</p>
+        {# One button for Claude: its dot says if Claude is signed in. On the page of a video it opens the chat, elsewhere it gives the reason. #}
+        <button id="{% block claude_id %}claude-button{% endblock %}" class="claude-button" type="button" {% block claude_opens %}popovertarget="claude-detail"{% endblock %} aria-describedby="claude-label" title="{{ now.label }}" data-state="{{ now.state }}">{{ icon("chat") }}<span class="name">{% block claude_name %}Claude{% endblock %}</span><i class="dot"></i></button>
+        <span id="claude-label" class="unseen" role="status">{{ now.label }}</span>
+        <p id="claude-detail" class="bar-detail" popover>{{ now.detail }}</p>
+        {# The app made this page, so it runs. connection.js sees when it stops. #}
+        <button id="server" type="button" popovertarget="server-detail" aria-label="Server" aria-describedby="server-label" title="Server connected" data-state="connected">{{ icon("server") }}<i class="dot"></i></button>
+        <span id="server-label" class="unseen" role="status">Server connected</span>
+        <p id="server-detail" class="bar-detail" popover>The app is running and answers this page.</p>
         <button id="fullscreen" type="button" aria-label="Full screen" title="Full screen" hidden>{{ icon("fullscreen") }}{{ icon("leave_fullscreen") }}</button>
       </div>
     </div>

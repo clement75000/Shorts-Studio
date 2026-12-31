@@ -3,6 +3,8 @@
     <h2>Claude</h2>
     <button id="chat-close" type="button">{{ icon("close") }}Hide</button>
     <select id="chat-menu" aria-label="Which conversation" autocomplete="off" hidden><option value="">Follow the newest</option></select>
+    {% set now = connection() %}
+    <p id="chat-problem" class="error"{% if now.state != "problem" %} hidden{% endif %}>{{ now.detail }}</p>
     <p id="chat-note" class="when" role="status"></p>
   </div>
   <ol id="chat-list" tabindex="0" aria-label="Messages"></ol>

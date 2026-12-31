@@ -2,7 +2,9 @@
 {% from "icons.html" import icon %}
 {% from "skills.html" import show_skills %}
 {% block title %}{{ video.project.title }} – Shorts Studio{% endblock %}
-{% block tools %}<button id="chat-button" type="button" aria-controls="chat" aria-expanded="false">{{ icon("chat") }}<span>Claude's chat</span></button>{% endblock %}
+{% block claude_id %}chat-button{% endblock %}
+{% block claude_opens %}aria-controls="chat" aria-expanded="false"{% endblock %}
+{% block claude_name %}Claude's chat{% endblock %}
 {% block side %}{% include "chat.html" %}{% endblock %}
 {% block page %}
 {% set current = video.current %}

@@ -397,7 +397,9 @@ def test_the_bar_says_if_claude_is_signed_in(tmp_path: Path) -> None:
     app = make_app(tmp_path, check_login=lambda: checks.append(1))
     with TestClient(app, base_url=SITE) as browser:
         assert _connection(browser)["label"] == "Claude connected"
-        assert 'data-state="connected"' in browser.get("/lessons").text
+        page = browser.get("/lessons").text
+        assert re.search(r'id="claude-button"[^>]*data-state="connected"', page)
+        assert re.search(r'id="server"[^>]*data-state="connected"', page)
     assert len(checks) == 1  # it starts Claude Code, so the answer is kept for a while
 
 
@@ -410,6 +412,7 @@ def test_the_bar_says_why_claude_is_not_connected(tmp_path: Path) -> None:
         assert _connection(browser)["state"] == "problem"
         page = browser.get("/").text
     assert "Claude not connected" in page
+    assert re.search(r'id="claude-button"[^>]*data-state="problem"', page)
     assert "Not signed in to Claude. Run: &lt;this&gt;" in page
 
 
