@@ -139,7 +139,7 @@ def test_damaged_settings_are_explained(tmp_path, text):
 
 
 def test_azure_cannot_be_chosen_without_a_key(tmp_path, capsys):
-    assert voice_tools.use_voice("use", "azure", tmp_path) == 1
+    assert voice_tools.use_voice("use", "azure", data=tmp_path) == 1
     assert "voice key" in capsys.readouterr().out
     assert load_settings(tmp_path).use == "draft"
 

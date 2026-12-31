@@ -3,17 +3,17 @@ from copy import deepcopy
 from pathlib import Path
 
 import pytest
+from library import CONCEPTS, NO_UNIVERSES
 
 from shorts_studio.concepts import Concept, ConceptError, load_concept
 from shorts_studio.database import MIGRATIONS, open_database
 from shorts_studio.fakes import fake_modules
-from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import NotConnected, real_functions
 from shorts_studio.store import Store
 from shorts_studio.stories import TEXTS, BadAnswer, schema, score
 from shorts_studio.worker import Worker
 
-CONCEPT = load_concept(CONCEPTS / "last_60_seconds")
+CONCEPT = load_concept(CONCEPTS / "last_60_seconds", NO_UNIVERSES)
 STEPS = [step for step in CONCEPT.steps if step != "universe"]  # as for a later video
 
 

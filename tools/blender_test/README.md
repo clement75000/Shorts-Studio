@@ -36,7 +36,7 @@ To stop the test, press `Ctrl+C`.
 
 ## Read the result
 
-The results are in a new folder inside `data\blender-test`:
+The results are in a new folder inside the `blender-test` folder of your Shorts Studio folder, which the Settings page of the app shows:
 
 | File | What it is |
 |---|---|
@@ -46,7 +46,7 @@ The results are in a new folder inside `data\blender-test`:
 | `eevee`, `cycles` | The pictures. Compare frame 25 in both folders |
 | `street.blend` | The scene, which you can open in Blender |
 
-To delete everything afterward, delete the `data\blender-test` folder.
+To delete everything afterward, delete that `blender-test` folder.
 
 ## How it measures
 

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from shorts_studio.kit import Kit, load_kit
-from shorts_studio.paths import KITS, UNIVERSES
+from shorts_studio.paths import KITS
 from shorts_studio.settings import ConceptError, Settings
 from shorts_studio.steps import CONCEPT, check_steps
 from shorts_studio.universe import LOOK, Look, Universe, load_universe
@@ -110,7 +110,7 @@ class Concept:
         raise ConceptError(f"{self.id}/prompts/{step}.md: {problem}")
 
 
-def load_concept(folder: Path, universes: Path = UNIVERSES) -> Concept:
+def load_concept(folder: Path, universes: Path) -> Concept:
     if not re.fullmatch(r"[a-z][a-z0-9_]*", folder.name):
         raise ConceptError(f"{folder.name}: use only small letters, digits and _ in folder names")
     settings = Settings(folder / "concept.toml")
@@ -175,7 +175,7 @@ def load_concept(folder: Path, universes: Path = UNIVERSES) -> Concept:
     return concept
 
 
-def load_concepts(folder: Path) -> tuple[dict[str, Concept], list[str]]:
+def load_concepts(folder: Path, universes: Path) -> tuple[dict[str, Concept], list[str]]:
     """Reads every concept, and returns the problems of those that cannot be used.
 
     A mistake in one concept does not stop the others.
@@ -186,7 +186,7 @@ def load_concepts(folder: Path) -> tuple[dict[str, Concept], list[str]]:
     for item in sorted(folder.iterdir()):
         if item.is_dir() and not item.name.startswith((".", "__")):
             try:
-                concepts[item.name] = load_concept(item)
+                concepts[item.name] = load_concept(item, universes)
             except ConceptError as error:
                 problems.append(str(error))
     return concepts, problems

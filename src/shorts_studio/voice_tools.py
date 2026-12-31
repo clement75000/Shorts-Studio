@@ -13,7 +13,7 @@ from shorts_studio.azure_voice import FREE_CHARACTERS, OMNI, STANDARD, AzureVoic
 from shorts_studio.database import open_database
 from shorts_studio.modules import Part, VoiceError
 from shorts_studio.narration import NarrationError, load_names, prepare, time_words
-from shorts_studio.paths import DATA, PRONUNCIATIONS
+from shorts_studio.paths import PRONUNCIATIONS
 from shorts_studio.store import Store
 from shorts_studio.video import VideoError
 from shorts_studio.voices import (
@@ -28,7 +28,7 @@ from shorts_studio.voices import (
 CHECK_TEXT = "It is a quiet evening."
 
 
-def use_voice(action: str, choice: str | None = None, data: Path = DATA) -> int:
+def use_voice(action: str, choice: str | None = None, *, data: Path) -> int:
     try:
         if action == "key":
             save_key(data)

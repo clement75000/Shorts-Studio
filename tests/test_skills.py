@@ -8,7 +8,16 @@ from pathlib import Path
 import pytest
 from conftest import write_skills
 
-from shorts_studio import art_direction, cli, composer, motion, skills, storytelling, universe_tool
+from shorts_studio import (
+    art_direction,
+    cli,
+    composer,
+    folders,
+    motion,
+    skills,
+    storytelling,
+    universe_tool,
+)
 from shorts_studio.paths import SKILLS
 from shorts_studio.real_steps import check_skills, update_skills
 from shorts_studio.skills import SkillError, refresh
@@ -123,7 +132,7 @@ def test_the_owner_is_told(github: GitHub, tmp_path: Path, monkeypatch, capsys) 
 
 
 def test_the_command_says_if_it_worked(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(cli, "DATA", tmp_path)
+    folders.save(folders.Choice(str(tmp_path)))
     for worked in (True, False):
         monkeypatch.setattr(cli, "update_skills", lambda worked=worked: worked)
         monkeypatch.setattr(cli, "check_skill", lambda: None)
@@ -136,7 +145,7 @@ def test_a_universe_skill_that_does_not_work_is_explained(tmp_path, monkeypatch,
     def fail():
         raise universe_tool.ToolError("The script is broken")
 
-    monkeypatch.setattr(cli, "DATA", tmp_path)
+    folders.save(folders.Choice(str(tmp_path)))
     monkeypatch.setattr(cli, "update_skills", lambda: True)
     monkeypatch.setattr(cli, "check_skill", fail)
     assert cli.main(["skills"]) == 1

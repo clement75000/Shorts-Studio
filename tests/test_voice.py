@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import edge_tts
 import pytest
+from library import CONCEPTS, NO_UNIVERSES
 from starlette.testclient import TestClient
 
 from shorts_studio.concepts import load_concept
@@ -21,7 +22,7 @@ from shorts_studio.narration import (
     time_lines,
     time_words,
 )
-from shorts_studio.paths import CONCEPTS, PRONUNCIATIONS
+from shorts_studio.paths import PRONUNCIATIONS
 from shorts_studio.store import Store
 from shorts_studio.voices import EdgeVoice, SavedVoice, VoiceError
 from shorts_studio.worker import Worker
@@ -243,7 +244,7 @@ def test_sound_without_word_times_is_refused(monkeypatch, tmp_path):
 
 
 def test_the_owner_can_listen_in_the_dashboard(tmp_path):
-    concept = load_concept(CONCEPTS / "last_60_seconds")
+    concept = load_concept(CONCEPTS / "last_60_seconds", NO_UNIVERSES)
     with closing(open_database(tmp_path / "studio.db")) as connection:
         store = Store(connection)
         video = add_demo_video(store)

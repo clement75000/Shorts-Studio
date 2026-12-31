@@ -1,6 +1,7 @@
 # Notes for the universe-architect skill
 
-- **Where:** `universes/<id>/`. A concept finds the one with its own id, with dashes, by itself.
+- **Where:** `universes/<id>/` of the owner's folder, which `shorts-studio folder` shows. It is not in
+  this repository, so keep a copy before a change. A concept finds the one with its own id, with dashes, by itself.
   To share another one, write `universe = "<id>"` in its `concept.toml`,
   and several concepts can share one.
 - **Packages:** the app reads three files, for the whole series. Make them after the first release,

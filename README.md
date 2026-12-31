@@ -41,6 +41,20 @@ Try the dashboard with pretend videos. It opens in your browser; press `Ctrl+C` 
 .\.venv\Scripts\shorts-studio.exe dashboard --demo
 ```
 
+## Choose your folder
+
+Everything the app makes is in one folder, outside the project: videos, pictures, sound, lessons, concepts and universes. At first it is `F:\Videos\Shorts-Studio`, or `Videos\Shorts-Studio` in your user folder if the computer has no drive F:.
+
+To choose another one, open **Settings** in the dashboard, click **Choose…**, then **Move here**. Stop the app with `Ctrl+C` and start it again. It copies the files, checks every copy, then deletes them from the old folder. If something goes wrong before the end, the old folder stays in use and nothing is deleted.
+
+Git keeps no copy of this folder, so include it in your backups. Close the app before you copy it.
+
+If its drive has another letter one day, the app stops and says so. Show it the new place:
+
+```powershell
+.\.venv\Scripts\shorts-studio.exe folder "G:\Videos\Shorts-Studio"
+```
+
 ## Connect Claude
 
 The app uses your own Claude plan, never a paid key. It has its own sign-in, separate from VS Code and the desktop app.
@@ -67,7 +81,7 @@ The app uses your own Claude plan, never a paid key. It has its own sign-in, sep
 
 This opens the dashboard, and installs the app first if needed. After an update, it also installs the libraries that changed. The first start also installs [Remotion](https://www.remotion.dev), which draws the animated texts: about 550 MB, once. `.\.venv\Scripts\shorts-studio.exe texts check` tests it with a short video. If Windows refuses to run the script, use `powershell -ExecutionPolicy Bypass -File .\start.ps1`.
 
-Type a theme, such as "great inventions", and click **Find stories**. In the first video of a concept, Claude first proposes its universe: the look and the rules that all its videos will share. Approve it once, or say what to change. After you choose a story, its facts are checked on the web: open **Fact check** in the list of steps to see each claim with its sources. The app then writes a script from the proven facts and waits for your approval. Each of these steps uses some of your Claude plan; the fact check uses the most. Videos are kept in the `data` folder.
+Type a theme, such as "great inventions", and click **Find stories**. In the first video of a concept, Claude first proposes its universe: the look and the rules that all its videos will share. Approve it once, or say what to change. After you choose a story, its facts are checked on the web: open **Fact check** in the list of steps to see each claim with its sources. The app then writes a script from the proven facts and waits for your approval. Each of these steps uses some of your Claude plan; the fact check uses the most. Videos are kept in [your folder](#choose-your-folder).
 
 ## Follow Claude's chat
 
@@ -124,7 +138,7 @@ Then the Preview step starts. Claude improves the 3D scenes, and an art director
 
 ## Keep 3D parts for later videos
 
-Before the final approval, Claude takes a few good 3D parts out of the finished video, such as a desk, a street or a coat. You see their pictures under the video. When you approve it, the app saves them in the `universes` folder, with a country and years. Only later stories of the same country and time get them. To forget a part, delete its folder in `universes`, under `parts`.
+Before the final approval, Claude takes a few good 3D parts out of the finished video, such as a desk, a street or a coat. You see their pictures under the video. When you approve it, the app saves them in the `universes` folder of your folder, with a country and years. Only later stories of the same country and time get them. To forget a part, delete its folder in `universes`, under `parts`.
 
 ## Licence
 

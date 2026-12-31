@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from library import NO_UNIVERSES
 
 from shorts_studio import graphics, world_map
 from shorts_studio.concepts import GRAPHICS, load_concept
@@ -100,7 +101,7 @@ def test_only_a_series_about_real_events_may_have_graphics(tmp_path: Path) -> No
     text = settings.read_text(encoding="utf-8")
     settings.write_text(text.replace("\nsteps = [", '\ngraphics = ["map"]\nsteps = [', 1), "utf-8")
     with pytest.raises(ConceptError, match="they show checked facts"):
-        load_concept(folder)
+        load_concept(folder, NO_UNIVERSES)
 
 
 # --- The map, with a world of two square countries ----------------------------------------------

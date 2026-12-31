@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from library import CONCEPTS
 from starlette.testclient import TestClient
 from test_dashboard import ADDRESS, SITE, click
 from test_universe import write_universe
@@ -18,7 +19,6 @@ from shorts_studio.database import open_database
 from shorts_studio.demo import FUNCTIONS, add_demo_video, demo_modules
 from shorts_studio.fakes import fake_modules
 from shorts_studio.modules import PlanLimit
-from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.store import Store
 from shorts_studio.universe import FORMAT, PACKAGES
@@ -92,7 +92,7 @@ class Studio:
         self.id, self.steps = concept.id, concept.steps
         self.concepts = {concept.id: concept}
         self.store, self.modules = Store(connection), fake_modules()
-        functions = real_functions(self.concepts, self.universes)
+        functions = real_functions(self.concepts)
         self.worker = Worker(self.store, functions, self.modules, folder)
         self.app = create_app(folder / "studio.db", ADDRESS, self.concepts, lambda: True)
 

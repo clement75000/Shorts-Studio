@@ -4,18 +4,18 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from library import CONCEPTS, NO_UNIVERSES
 
 from shorts_studio.concepts import Concept, load_concept
 from shorts_studio.database import open_database
 from shorts_studio.fakes import fake_modules
-from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.script import find_problems, quotes, word_limits
 from shorts_studio.store import NotAllowed, Store
 from shorts_studio.worker import Worker
 
 # A narrator alone. The scripts where characters speak are in test_dialogue.py.
-CONCEPT = replace(load_concept(CONCEPTS / "last_60_seconds"), dialogue=False)
+CONCEPT = replace(load_concept(CONCEPTS / "last_60_seconds", NO_UNIVERSES), dialogue=False)
 LIMITS = word_limits(CONCEPT)
 NOTE = "As told in Rome"
 PASSAGE = "a common soldier saw his feet and pulled him out"

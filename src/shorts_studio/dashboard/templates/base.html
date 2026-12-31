@@ -22,6 +22,7 @@
         <a href="/"{% if request.url.path == "/" %} aria-current="page"{% elif request.url.path.startswith("/videos") %} class="inside"{% endif %}>{{ icon("videos") }}Videos</a>
         <a href="/universes"{% if request.url.path == "/universes" %} aria-current="page"{% endif %}>{{ icon("universe") }}Universes</a>
         <a href="/lessons"{% if request.url.path == "/lessons" %} aria-current="page"{% endif %}>{{ icon("lessons") }}Lessons</a>
+        <a href="/settings"{% if request.url.path == "/settings" %} aria-current="page"{% endif %}>{{ icon("settings") }}Settings</a>
       </nav>
       <div class="tools">
         {% block tools %}{% endblock %}

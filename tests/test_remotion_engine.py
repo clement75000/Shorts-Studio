@@ -215,7 +215,7 @@ def test_the_app_opens_without_remotion(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_the_commands(tmp_path: Path, monkeypatch, capsys) -> None:
-    monkeypatch.setattr(cli, "use_texts", lambda action: {"install": 0, "check": 1}[action])
+    monkeypatch.setattr(cli, "use_texts", lambda action, _data: {"install": 0, "check": 1}[action])
     assert cli.main(["texts", "install"]) == 0
     assert cli.main(["texts", "check"]) == 1
 

@@ -10,19 +10,19 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from library import CONCEPTS, NO_UNIVERSES
 
 from shorts_studio.concepts import load_concept
 from shorts_studio.database import open_database
 from shorts_studio.details import write_details
 from shorts_studio.fakes import fake_modules
-from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.store import Store
 from shorts_studio.stories import build_prompt, schema
 from shorts_studio.worker import Job, Worker
 
 # A narrator alone. The scripts where characters speak are in test_dialogue.py.
-CONCEPT = replace(load_concept(CONCEPTS / "tiny_stories"), dialogue=False)
+CONCEPT = replace(load_concept(CONCEPTS / "tiny_stories", NO_UNIVERSES), dialogue=False)
 FOLDER = CONCEPT.folder / "kit"
 KIT = CONCEPT.kit
 
@@ -164,7 +164,7 @@ def studio(tmp_path: Path) -> Iterator[tuple[Store, Worker, int]]:
 def test_no_fact_is_checked_so_none_is_stated() -> None:
     assert not CONCEPT.real_events
     assert CONCEPT.claude_builds  # the owner's decision
-    assert load_concept(CONCEPTS / "last_60_seconds").real_events
+    assert load_concept(CONCEPTS / "last_60_seconds", NO_UNIVERSES).real_events
 
 
 def test_an_invented_script_needs_no_facts(studio) -> None:

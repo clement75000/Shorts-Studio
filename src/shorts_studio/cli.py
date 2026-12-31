@@ -3,12 +3,12 @@
 import argparse
 from collections.abc import Sequence
 
-from shorts_studio import __version__
+from shorts_studio import __version__, folders, moving, skills
 from shorts_studio.claude_code import ClaudeCode, ClaudeError, check
 from shorts_studio.concepts import load_concepts
 from shorts_studio.dashboard.run import PORT, run_dashboard
 from shorts_studio.demo import run_demo
-from shorts_studio.paths import CONCEPTS, DATA
+from shorts_studio.folders import FolderError, Folders
 from shorts_studio.real_steps import update_skills
 from shorts_studio.settings import ConceptError
 from shorts_studio.skills import SkillError
@@ -28,6 +28,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", title="commands")
     commands.add_parser("demo", help="send a pretend video through every step, with fake tools")
+    folder = commands.add_parser(
+        "folder", help="show the folder of everything the app makes, or choose another one"
+    )
+    folder.add_argument("path", nargs="?", help="where the files should move")
     commands.add_parser("concepts", help="list the concepts and check their settings")
     commands.add_parser("skills", help="get the latest skills, and check that the app can use them")
     claude = commands.add_parser("claude", help="sign in to Claude with your plan, or check it")
@@ -60,8 +64,8 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def show_concepts() -> int:
-    concepts, problems = load_concepts(CONCEPTS)
+def show_concepts(home: Folders) -> int:
+    concepts, problems = load_concepts(home.concepts, home.universes)
     for concept in concepts.values():
         print(f"{concept.name} ({concept.id})")
         print(f"  {concept.summary}")
@@ -76,9 +80,10 @@ def show_concepts() -> int:
     return 1 if problems else 0
 
 
-def get_skills() -> int:
+def get_skills(home: Folders) -> int:
+    skills.use(home.data)
     try:
-        with only_worker(DATA):
+        with only_worker(home.data):
             if not update_skills():
                 return 1
             check_skill()
@@ -90,6 +95,17 @@ def get_skills() -> int:
     except AlreadyRunning:
         print("Close the app first. It also gets the latest skills each time it starts")
         return 1
+
+
+def use_folder(path: str | None) -> int:
+    if path:
+        print(moving.choose(path))
+        return 0
+    choice = folders.read()
+    print(choice.folder or "Not made yet: the app makes it at its first start")
+    if choice.move_to:
+        print(f"At the next start, the files move to {choice.move_to}")
+    return 0
 
 
 def use_claude(action: str) -> int:
@@ -106,21 +122,31 @@ def use_claude(action: str) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     options = parser.parse_args(argv)
+    try:
+        return run(parser, options)
+    except (FolderError, AlreadyRunning) as error:
+        print(error)
+        return 1
+
+
+def run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
     if options.command == "demo":
         run_demo()
     elif options.command == "concepts":
-        return show_concepts()
+        return show_concepts(moving.ready())
+    elif options.command == "folder":
+        return use_folder(options.path)
     elif options.command == "skills":
-        return get_skills()
+        return get_skills(moving.ready())
     elif options.command == "claude":
         return use_claude(options.action)
     elif options.command == "voice":
         checks = options.action == "check" and options.choice == SERVICE
         if options.choice and options.action != "use" and not checks:
             parser.error("write: voice use, then a voice, or: voice check ttsforfree")
-        return use_voice(options.action, options.choice)
+        return use_voice(options.action, options.choice, data=moving.ready().data)
     elif options.command == "texts":
-        return use_texts(options.action)
+        return use_texts(options.action, moving.ready().data)
     elif options.command == "dashboard":
         return run_dashboard(options.demo, options.port, not options.no_browser)
     else:
