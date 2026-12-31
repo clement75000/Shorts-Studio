@@ -133,6 +133,9 @@ def text_data(
             for line in lines
             if (text := (extras or {}).get(line["id"], ""))
         ],
+        "shots": [],
+        "faces": [],
+        "things": [],
     }
 
 
@@ -159,6 +162,12 @@ def _timed_countdown(countdown: int | None, seconds: float) -> Iterator[tuple[fl
 def _colors(lines: Sequence[Mapping[str, Any]]) -> dict[str, str]:
     """The color of the lines that a character says. The narrator's captions stay white."""
     return {line: CHARACTERS[(n - 1) % len(CHARACTERS)] for line, n in _speakers(lines).items()}
+
+
+def speaker_numbers(lines: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """The number of each character, from 1, as the captions use it."""
+    numbers = _speakers(lines)
+    return {line["speaker"]: numbers[line["id"]] for line in lines if line["id"] in numbers}
 
 
 def _speakers(lines: Sequence[Mapping[str, Any]]) -> dict[str, int]:

@@ -1,5 +1,6 @@
 """The texts of a video. Claude, the art director, Blender and Remotion are always fake."""
 
+import json
 import re
 from contextlib import closing
 from pathlib import Path
@@ -245,6 +246,46 @@ def test_a_note_on_the_texts_never_restarts_the_3d_work(studio, browser) -> None
     assert refuse(studio, browser, "More dust", "preview").status_code == 303
     studio.run(claude, "texts", "preview")
     assert claude.built == 2
+
+
+def cover_a_face(studio, monkeypatch) -> None:
+    """The 3D pictures of the preview note a face, as the real Blender does."""
+    render = studio.engine.render
+
+    def noting(shot, folder, percent=100):
+        made = render(shot, folder, percent)
+        line = {"frame": 1, "faces": {"nobody": [400, 700, 700, 1000]}, "things": {}}
+        (made[0].parent / "places.jsonl").write_text(json.dumps(line), encoding="utf-8")
+        return made
+
+    monkeypatch.setattr(studio.engine, "render", noting)
+
+
+def test_the_preview_moves_a_text_away_from_a_face(studio, browser, monkeypatch) -> None:
+    cover_a_face(studio, monkeypatch)
+    claude = Artist([design("one"), design("moved")], [judged(5)])
+    studio.run(claude, "texts")
+    studio.texts.mistakes = [["the caption covers the face of nobody"]]
+    preview = studio.run(claude, "preview")
+    assert preview.error is None
+    assert "the caption covers the face of nobody" in claude.asked[1]
+    fitted = preview.output["texts"]
+    assert Path(fitted["design"]).read_text(encoding="utf-8") == "moved\n"
+    assert json.loads(Path(fitted["data"]).read_text(encoding="utf-8"))["faces"]
+    assert studio.texts.drawn == [Path(fitted["design"])]
+    assert preview.output["texts_problem"] is None
+    assert "Texts moved for the 3D pictures" in browser.get(f"/videos/{studio.video}").text
+
+
+def test_a_text_that_stays_on_a_face_is_reported(studio, monkeypatch) -> None:
+    cover_a_face(studio, monkeypatch)
+    bad = ["the caption covers the face of nobody"]
+    claude = Artist([design(name) for name in ("one", "two", "three", "four")], [judged(5)])
+    first = studio.run(claude, "texts")
+    studio.texts.mistakes = [bad] * (texts.DRAFTS + 1)
+    preview = studio.run(claude, "preview")
+    assert preview.output["texts"]["design"] == first.output["design"]
+    assert bad[0] in preview.output["texts_problem"]
 
 
 def test_the_next_video_starts_from_the_approved_design(studio) -> None:

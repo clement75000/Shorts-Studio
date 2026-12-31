@@ -1,11 +1,12 @@
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from "remotion";
-import { at, FONTS, outline, Text, type Texts } from "texts-kit";
+import { at, clearTop, FONTS, outline, Text, type Texts } from "texts-kit";
 
 /** The app's own design. It is used when a video has no design by Claude that passes the checks. */
 
 const SPEAKERS = ["#ffffff", "#a0d9ff", "#ffb9d9"];
 const SPOKEN_NOW = "#ffc83c";
 const EDGE = "#0a0c10";
+const LINES = 190; // pixels: two lines of a caption
 
 const edge = (pixels: number) => ({
   textShadow: outline(pixels, EDGE, "0 8px 16px rgba(0, 0, 0, 0.45)"),
@@ -17,6 +18,7 @@ const Caption = ({ texts }: { texts: Texts }) => {
   if (!caption) {
     return null;
   }
+  const top = clearTop(texts, caption, { height: LINES }, [1360 - LINES, 960, 760, 540]);
   const color = SPEAKERS[caption.speaker] ?? SPEAKERS[0];
   const enters = interpolate(frame, [caption.from, caption.from + 4], [0, 1], {
     extrapolateRight: "clamp",
@@ -29,9 +31,11 @@ const Caption = ({ texts }: { texts: Texts }) => {
         position: "absolute",
         left: 80,
         width: 820,
-        bottom: 560,
+        top,
+        height: LINES,
         display: "flex",
         flexWrap: "wrap",
+        alignContent: "flex-end",
         justifyContent: "center",
         columnGap: 22,
         fontFamily: FONTS.plain,

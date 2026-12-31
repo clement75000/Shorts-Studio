@@ -1,6 +1,7 @@
 import { useLayoutEffect } from "react";
 import { useCurrentFrame } from "remotion";
 import { BUTTONS, SAFE, SMALLEST } from "./kit/layout";
+import { boxAt } from "./kit/places";
 import { at, type Role, type Texts } from "./kit/texts";
 
 /** render.mjs looks for this word in what the page says. */
@@ -9,6 +10,8 @@ const MOVING = 7; // pictures in which a text may still arrive or leave
 const LATE = 7; // pictures that a text may stay after its time
 const CLEAR = 0.85; // the least opacity of a text that must be read
 const SLACK = 3; // pixels
+const MOST_OF_A_FACE = 0.2; // that a text may cover
+const SMALLEST_FACE = 36; // pixels; a smaller one is far away
 const LEAST_GAP = 0.12; // of the smaller text, before two texts cover each other
 
 type Box = { left: number; top: number; right: number; bottom: number };
@@ -130,6 +133,22 @@ const cover = (one: Box, two: Box): boolean => {
   return width > SLACK && height > smaller * LEAST_GAP;
 };
 
+/** The first face of which a text covers too much. */
+const coveredFace = (box: Box, texts: Texts, frame: number): string | null => {
+  for (const track of texts.faces) {
+    const [left, top, right, bottom] = boxAt(track, frame) ?? [0, 0, 0, 0];
+    if (bottom - top >= SMALLEST_FACE) {
+      const width = Math.min(box.right, right) - Math.max(box.left, left);
+      const height = Math.min(box.bottom, bottom) - Math.max(box.top, top);
+      const part = (Math.max(0, width) * Math.max(0, height)) / ((right - left) * (bottom - top));
+      if (part > MOST_OF_A_FACE) {
+        return track.id;
+      }
+    }
+  }
+  return null;
+};
+
 const mistakesIn = (page: Element, texts: Texts, frame: number): [string, string][] => {
   const found: [string, string][] = [];
   const wanted = wantedAt(texts, frame);
@@ -166,6 +185,11 @@ const mistakesIn = (page: Element, texts: Texts, frame: number): [string, string
     const place = outside(box);
     if (place) {
       found.push([`${role} place`, `the ${role} "${due.text}" is ${place}`]);
+    }
+    const face = coveredFace(box, texts, frame);
+    if (face) {
+      const where = `from ${Math.round(box.top)} to ${Math.round(box.bottom)} pixels`;
+      found.push([`${role} face`, `the ${role} "${due.text}", ${where}, covers the face of ${face}`]);
     }
     const size = Math.min(...nodes.map(letters));
     if (size < SMALLEST[role] - 0.5) {

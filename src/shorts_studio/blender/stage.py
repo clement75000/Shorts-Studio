@@ -18,6 +18,7 @@ import traceback
 from pathlib import Path
 
 import bpy
+from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 
 FPS = 24
@@ -377,6 +378,73 @@ class Stage:
             data.dof.keyframe_insert("focus_distance", frame=frame)
 
 
+WIDTH, HEIGHT = 1080, 1920  # places are given in pixels of the full picture
+FACE = 0.14  # meters from the middle of a toy's face to its edge; a real head is smaller
+
+
+def on_screen(stage: Stage) -> dict[str, dict[str, list[int]]]:
+    """Where faces and things are in this picture: left, top, right and bottom, in pixels.
+
+    Claude's code can mark a face or a thing that it built, with `face_of` or `seen_as`.
+    """
+    faces, things = {}, {}
+    for name, actor in stage.actors.items():
+        if actor.is_person:
+            faces[name] = _around(actor.point("face"), FACE * getattr(actor, "close", 1.0))
+        else:
+            things[name] = _box(_corners(actor.root))
+    for thing in bpy.context.scene.objects:
+        for mark, found in (("face_of", faces), ("seen_as", things)):
+            if name := thing.get(mark):
+                found[str(name)] = _box(_corners(thing))
+    return {
+        "faces": {name: box for name, box in faces.items() if box},
+        "things": {name: box for name, box in things.items() if box},
+    }
+
+
+def _around(spot: Vector, reach: float) -> list[int] | None:
+    turn = bpy.context.scene.camera.matrix_world.to_3x3()
+    across, up = turn.col[0].normalized() * reach, turn.col[1].normalized() * reach
+    return _box([spot + across, spot - across, spot + up, spot - up])
+
+
+def _corners(thing) -> list[Vector]:
+    graph = bpy.context.evaluated_depsgraph_get()
+    found = []
+    for one in (thing, *thing.children_recursive):
+        if one.type in {"MESH", "CURVE", "FONT", "SURFACE", "META"} and not one.hide_render:
+            now = one.evaluated_get(graph)
+            found += [now.matrix_world @ Vector(corner) for corner in now.bound_box]
+    return found
+
+
+def _box(points: list[Vector]) -> list[int] | None:
+    """What the camera sees of these points. Nothing if they are behind it or outside."""
+    scene = bpy.context.scene
+    seen = [world_to_camera_view(scene, scene.camera, point) for point in points]
+    seen = [spot for spot in seen if spot.z > 0.01]
+    if not seen:
+        return None
+    across, down = [spot.x * WIDTH for spot in seen], [(1 - spot.y) * HEIGHT for spot in seen]
+    left, right = max(0, min(across)), min(WIDTH, max(across))
+    top, bottom = max(0, min(down)), min(HEIGHT, max(down))
+    if right - left < 1 or bottom - top < 1:
+        return None
+    return [round(value) for value in (left, top, right, bottom)]
+
+
+def note_places(stage: Stage, frame: int, out: Path) -> None:
+    """Adds a line for this picture. The app can work without it, so it never stops a render."""
+    try:
+        line = json.dumps({"frame": frame, **on_screen(stage)})
+    except Exception as error:
+        print(f"The places of picture {frame} are not known: {error}", flush=True)
+        return
+    with (out / "places.jsonl").open("a", encoding="utf-8") as file:
+        file.write(f"{line}\n")
+
+
 def load_code(path: Path | None):
     """Claude's own work on the scenes of this video, if there is any."""
     if path is None:
@@ -482,6 +550,7 @@ def main() -> None:
         new = options.out / f"new_{frame:04}.png"
         scene.render.filepath = str(new)
         bpy.ops.render.render(write_still=True)
+        note_places(stage, frame, options.out)
         new.replace(picture)  # a picture with its final name is always complete
 
 

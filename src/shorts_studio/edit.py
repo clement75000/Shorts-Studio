@@ -34,7 +34,8 @@ def edit_video(job: Job, concept: Concept) -> Any:
             " again: it only makes the missing ones"
         )
     video = job.folder / "video.mp4"
-    make_video(frames, audio_of(job), over_video(job, concept, 100), video, QUALITY)
+    fitted = (job.results.get("preview") or {}).get("texts")
+    make_video(frames, audio_of(job), over_video(job, concept, 100, fitted), video, QUALITY)
     # The file itself is checked, not only the order that made it.
     found = measure(video)
     if found.size != (WIDTH, HEIGHT) or abs(found.seconds - plan["seconds"]) > LONGEST_GAP:

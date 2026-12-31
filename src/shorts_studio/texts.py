@@ -13,11 +13,11 @@ import re
 import shutil
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import art_direction, motion, universe
+from shorts_studio import art_direction, motion, places, universe
 from shorts_studio.concepts import Concept
 from shorts_studio.lessons import for_prompt
 from shorts_studio.modules import FRAMES_PER_SECOND, BadDesign, Paused, PlanLimit
@@ -26,7 +26,7 @@ from shorts_studio.processes import awake
 from shorts_studio.render import PREVIEW_PERCENT, PROGRESS
 from shorts_studio.schemas import TEXT, fields
 from shorts_studio.skill_log import Delivery, at_work, reuse
-from shorts_studio.video import lay_over, text_data, write_texts
+from shorts_studio.video import lay_over, speaker_numbers, text_data, write_texts
 from shorts_studio.worker import Job
 
 log = logging.getLogger(__name__)
@@ -34,6 +34,7 @@ log = logging.getLogger(__name__)
 STEP = "texts"
 DESIGN = "Design.tsx"
 SAVED = "work.json"
+DATA = "texts.json"  # the texts and the places of a preview
 DRAFTS = 3  # tries for code that does not run, or that a viewer could not read
 LOOKS = 3  # so Claude corrects its design twice at most
 SCORES = ("composition", "look", "readability", "continuity", "motion")
@@ -86,6 +87,8 @@ RULES THAT THE APP CHECKS
 - The note stays readable during the whole video, and so does the countdown if there is one.
 - Between arriving and leaving, a text is at least 85% opaque, inside SAFE and away from BUTTONS,
   not smaller than SMALLEST, and never on another text.
+- No text covers more than a fifth of a face. `texts.faces` says where the faces are, in one box for
+  each shot now. The 3D work comes later and may move them a little, so stay well away from them.
 - The app's word sizes count after every scale. Leave room for the longest text: it may wrap.
 
 WHAT MAKES IT GOOD
@@ -95,7 +98,10 @@ WHAT MAKES IT GOOD
 - The captions matter most. The word that is spoken now stands out, and each speaker has an own
   color: 0 is the narrator, 1 and 2 are characters.
 - They can be read at once on a bright and on a dark picture: use `outline`, a shadow or a small
-  plate. Keep faces and hands free; look at the pictures to see where they are.
+  plate. Keep hands and what matters free too: look at the pictures, and at `texts.things`.
+- `clearTop` of the kit picks a height where no face is, once for a whole shot. `faceOf` and `boxAt`
+  follow a face or a thing, to put a label beside it. Use them only where they help the viewer, and
+  let the captions stay at one or two heights: a viewer must not look for them.
 - Movement has a reason: a word lands when it is spoken, the last seconds of a countdown feel
   heavier. Everything else stays calm. Nothing shakes, blinks or turns all the time.
 - The source note is quiet, never the first thing that one sees.
@@ -163,23 +169,91 @@ def design_texts(job: Job, concept: Concept) -> Any:
     }
 
 
-def data_of(job: Job, concept: Concept) -> dict[str, Any]:
+def data_of(
+    job: Job, concept: Concept, folders: Mapping[str, Path] | None = None
+) -> dict[str, Any]:
+    """`folders` holds the 3D pictures of each shot. Without it, the storyboard says where the
+    faces are."""
     script, voice = job.results["script"], job.results["voice"]
-    return text_data(voice["words"], voice["lines"], **_common(job, concept, script))
+    texts = text_data(voice["words"], voice["lines"], **_common(job, concept, script))
+    held = folders is None
+    if held:
+        found = (job.results.get("storyboard") or {}).get("pictures")
+        found = found if isinstance(found, dict) else {}
+        folders = {name: Path(path).parent for name, path in found.items()}
+    shots, speakers = job.results["shot_list"]["shots"], speaker_numbers(voice["lines"])
+    return texts | places.tracks(shots, folders, speakers, held)
 
 
-def over_video(job: Job, concept: Concept, percent: int) -> Path | None:
+def fit(job: Job, concept: Concept, folders: Mapping[str, Path]) -> dict[str, Any] | None:
+    """The design for the real 3D pictures. In the storyboard, a face may be somewhere else.
+
+    Claude corrects what covers a face now. The edit uses the same design and the same places, so
+    that the finished video is the one that the owner approves.
+    """
+    if not job.results.get("voice") or STEP not in job.results:
+        return None
+    texts = data_of(job, concept, folders)
+    used = job.results[STEP]["design"]
+    problem, change = None, ""
+    if used and texts["faces"]:
+        used, change, problem = _fit(job, concept, Path(used), texts)
+    data = job.folder / DATA
+    data.write_text(json.dumps(texts), encoding="utf-8")
+    return {
+        "design": str(used) if used else None,
+        "data": str(data.resolve()),
+        "change": change,
+        "problem": problem,
+    }
+
+
+def _fit(
+    job: Job, concept: Concept, design: Path, texts: Mapping[str, Any]
+) -> tuple[Path, str, str | None]:
+    """The design, what Claude changed, and what is still wrong."""
+    _say(job, "Checking that no text covers a face")
+    folder = job.folder / "fitted"
+    mistakes = job.modules.texts.check(design, texts, folder / "check")
+    if not mistakes:
+        return design, "", None
+    found = "; ".join(mistakes)
+    if hasattr(job.modules.claude, "look"):
+        code = design.read_text(encoding="utf-8")
+        job = replace(job, history=[], feedback=None)  # those are about the 3D scenes
+        asked = "The 3D pictures are ready, and people are not exactly where the storyboard had"
+        asked += " them. Correct only this, and keep the look:\n"
+        asked += "\n".join(f"- {mistake}" for mistake in mistakes)
+        try:
+            made = _write(
+                job, concept, _prompt(job, concept, texts, {}, folder), code, asked, texts, folder
+            )
+        except BadTexts as error:
+            log.warning("The texts could not be moved: %s", error)
+        else:
+            new = (job.folder / DESIGN).resolve()
+            new.write_text(made.code, encoding="utf-8")
+            return new, f"{made.summary} The reason: {found}", None
+    return design, "", f"With the final pictures, the automatic check finds: {found[:600]}"
+
+
+def over_video(
+    job: Job, concept: Concept, percent: int, fitted: Mapping[str, Any] | None = None
+) -> Path | None:
     """What the preview and the edit lay over the pictures. A video without this step gets the
-    plain captions of FFmpeg."""
+    plain captions of FFmpeg. `fitted` is the answer of `fit`."""
     voice = job.results.get("voice")
     if not voice:
         return None
     if STEP not in job.results:
         return plain_captions(job, concept)
-    design = job.results[STEP]["design"]
+    if fitted:
+        design = fitted["design"]
+        texts = json.loads(Path(fitted["data"]).read_text(encoding="utf-8"))
+    else:  # a preview made before the app knew where the faces are
+        design, texts = job.results[STEP]["design"], data_of(job, concept)
     place = job.folder / "texts"
-    engine = job.modules.texts
-    return engine.render(Path(design) if design else None, data_of(job, concept), place, percent)
+    return job.modules.texts.render(Path(design) if design else None, texts, place, percent)
 
 
 def plain_captions(job: Job, concept: Concept) -> Path:
@@ -242,7 +316,9 @@ def _by_claude(
         last = versions[-1] if versions else None
         if built is None:
             try:
-                built = _write(job, concept, prompt, last, texts, folder)
+                asked = art_direction.order(last.review) if last else ""
+                code = last.code if last else None
+                built = _write(job, concept, prompt, code, asked, texts, folder)
             except BadTexts as error:
                 log.warning("Claude's texts cannot be used: %s", error)
                 if not versions:
@@ -283,14 +359,14 @@ def _write(
     job: Job,
     concept: Concept,
     prompt: str,
-    last: Made | None,
+    last: str | None,
+    asked: str,
     texts: Mapping[str, Any],
     folder: Path,
 ) -> Made:
-    """A design that runs, and that a viewer can read."""
-    question = prompt
-    if last:
-        question = _again(prompt, last.code, art_direction.order(last.review))
+    """A design that runs, and that a viewer can read. `last` is the code to change, if any."""
+    question = _again(prompt, last, asked) if last else prompt
+    folder.mkdir(parents=True, exist_ok=True)
     path = folder / DESIGN
     reason = ""
     for draft in range(1, DRAFTS + 1):
@@ -387,6 +463,8 @@ def _prompt(
         if path.name != "index.ts"
     )
     shown = dict(texts)
+    for kind in ("faces", "things"):
+        shown[kind] = [places.in_short(track) for track in texts[kind]]
     if len(texts["countdown"]) > 4:  # the others are alike
         shown["countdown"] = [*texts["countdown"][:2], "...", *texts["countdown"][-2:]]
     parts = [

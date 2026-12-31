@@ -18,6 +18,7 @@ import { refusals } from "./guard.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MARK = "TEXTS-MISTAKE ";
 const MOST_MISTAKES = 12;
+const BRIEF = 6; // pictures; a face may pass behind a text for a moment
 const PATIENCE = 30_000; // milliseconds for one picture
 // The page may load its own files, and nothing else. Without 'unsafe-eval', no text becomes code.
 const POLICY = [
@@ -80,9 +81,9 @@ const run = async (command, job) => {
     if (text.startsWith(MARK)) {
       const { frame, kind, text: said } = JSON.parse(text.slice(MARK.length));
       const known = mistakes.get(kind);
-      if (!known || frame < known.frame) {
-        mistakes.set(kind, { frame, said });
-      }
+      const count = (known?.count ?? 0) + 1;
+      const first = !known || frame < known.frame ? { frame, said } : known;
+      mistakes.set(kind, { frame: first.frame, said: first.said, count });
     } else if (type === "error") {
       errors.push(text);
     }
@@ -130,7 +131,8 @@ const run = async (command, job) => {
   } finally {
     rmSync(bundled, { recursive: true, force: true });
   }
-  const said = [...mistakes.values()].sort((one, two) => one.frame - two.frame);
+  const seen = [...mistakes].filter(([kind, { count }]) => !kind.endsWith(" face") || count >= BRIEF);
+  const said = seen.map(([, one]) => one).sort((one, two) => one.frame - two.frame);
   return {
     mistakes: said
       .slice(0, MOST_MISTAKES)

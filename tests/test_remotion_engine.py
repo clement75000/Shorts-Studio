@@ -272,7 +272,7 @@ def test_mistakes_in_a_design_are_measured(tmp_path: Path) -> None:
     wrong = changed(
         tmp_path,
         ("fontSize: 82", "fontSize: 40"),
-        ("bottom: 560", "bottom: 60"),
+        ("top,\n        height: LINES", "top: 1700,\n        height: LINES"),
         ("opacity: seen,", "opacity: 0.2,"),
         ("<Extra texts={texts} />", '<Extra texts={texts} /><b>{"Year " + 80}</b>'),
     )
@@ -281,6 +281,17 @@ def test_mistakes_in_a_design_are_measured(tmp_path: Path) -> None:
     assert "letters of 40 pixels" in found
     assert "is too low" in found
     assert 'the extra "Rome, 41" cannot be read' in found
+
+
+@real
+def test_no_text_covers_a_face(tmp_path: Path) -> None:
+    # The usual height of the captions, for the whole video
+    face = {"id": "maid", "speaker": 1, "from": 0, "to": 48, "boxes": [[300, 1100, 700, 1400]]}
+    texts = sample() | {"shots": [{"from": 0, "to": 48}], "faces": [face]}
+    assert Remotion(tmp_path).check(None, texts, tmp_path / "own") == []
+    fixed = changed(tmp_path, ("top,\n        height: LINES", "top: 1170,\n        height: LINES"))
+    [found] = Remotion(tmp_path).check(fixed, texts, tmp_path / "try")
+    assert "covers the face of maid" in found
 
 
 @real

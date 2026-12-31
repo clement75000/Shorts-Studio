@@ -44,6 +44,9 @@ const NOTHING: Texts = {
   countdown: [],
   note: "",
   extras: [],
+  shots: [],
+  faces: [],
+  things: [],
 };
 
 export const Root = () => (

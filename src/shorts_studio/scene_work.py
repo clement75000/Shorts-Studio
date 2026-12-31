@@ -93,6 +93,10 @@ HOW_TO_WORK = """HOW IT WORKS
   time. Start one Blender at a time, wait for it, and never leave one running.
 - To judge a movement, ask for pictures at equal distances in time and compare the positions. The
   gaps between them are the speed.
+- The texts on the screen must not cover a face, so the app notes where the head of each person in
+  `stage.actors` is. If you build another head, or put it elsewhere, mark the object that is the
+  face: `head["face_of"] = "engineer"`, with the id of the cast. Mark a thing that the story needs
+  in the same way: `lamp["seen_as"] = "lamp"`.
 - Do not use the internet.
 """
 
