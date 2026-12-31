@@ -164,12 +164,19 @@ After a video is published, the dashboard offers to delete its temporary frames 
 
 The current step is not stored: it is the first step that is not finished. Tables are added by the pull request that first uses them. Story ideas, claims, sources and script lines have no table of their own: they are the results of their steps, and the approval records which idea was chosen.
 
-Large files go in a `data/` folder that Git ignores, and the database stores their paths. An approval belongs to exact attempts: if the script, video or publishing details change, they must be approved again.
+**Everything the app makes is in one folder outside the project** (owner's decision, 31 December 2026): the database, the large files, the downloaded skills, and the concepts and universes with their 3D parts. The owner chooses it on the Settings page. At first it is `F:\Videos\Shorts-Studio`. In this plan, `data/`, `concepts/` and `universes/` are in that folder; `data/` means the folder itself. Git keeps no copy, so the owner backs it up.
+
+- The choice is in `%LOCALAPPDATA%\ShortsStudio\settings.json`. If the folder is missing, the app stops and names it. It never starts an empty one in its place.
+- Another choice moves the files at the next start, before the database is opened (`moving.py`). The app copies them, compares every copy, corrects the saved paths in the copy, and only then uses the new folder. After that, it deletes exactly the files that it checked. A move that was cut goes on at the next start.
+- Tested on 31 December 2026 on a copy of the real files: 1.1 GB took 9 seconds.
+- `kits/`, `remotion/`, `pronunciations/` and `assets/` stay in the project, because the app does not make them.
+
+The database stores the paths of the large files. An approval belongs to exact attempts: if the script, video or publishing details change, they must be approved again.
 
 ## 5. Concept plug-ins
 
 ```
-concepts/last_60_seconds/
+concepts/last_60_seconds/      in the owner's folder
   concept.toml     name, summary, look, steps, length limits, format
   prompts/         one file per Claude step
   art_direction/   the style guide of the look, such as stylized.md
@@ -335,7 +342,7 @@ Built on 31 December 2026, at the owner's request: before, a concept had to be w
 - It starts a video that has only the step `concept` and no concept yet. Claude gets the series that exist, the 3D parts of the neutral kit and the pages of the screenwriting skill. It compares three directions and gives the best one, as texts only.
 - `concept_step.py` writes the files. The code decides what Claude may not: the steps, the size, the cartoon look, the neutral kit and the start of each prompt, which holds the `$names`. A series about the real world always has the fact check.
 - The proposal is checked like every other concept, and may not name a time, a country or a story (`neutral.py`). Such a wish goes in the theme of the first video. Mistakes go back to Claude, for at most three drafts.
-- The owner approves, or says what to change. The approval gives the video its concept, its theme and the rest of its steps in one go (`NewConcept` in `store.py`). The worker then copies the files to `concepts/`, and the universe step follows. Commit both folders to Git.
+- The owner approves, or says what to change. The approval gives the video its concept, its theme and the rest of its steps in one go (`NewConcept` in `store.py`). The worker then copies the files to `concepts/`, and the universe step follows.
 - One proposal at a time. An approved concept is never made again or replaced, because other videos may use it.
 - A note on a concept never becomes a lesson, like a note on a universe.
 - Not tested yet: how good the proposals of the real Claude are. They rest on what it knows, without a look at YouTube, until the market study of phase 5.
@@ -350,7 +357,7 @@ A **universe** is a world with its own rules: shapes, light, movement, sound and
 - For real events, the app refuses characters, places and objects in a proposal.
 - The owner approves it, or says what to change. **The owner's note wins over the look and the style guide of the concept.** If it asks for another style, such as cartoon instead of realistic, Claude also writes a new look and style guide and chooses the kit's people. The app keeps them in `look.json` beside the universe, and from the approval on every step uses them instead of `style`, `look` and `art_direction` of the concept. To go back to the concept's settings, delete that file.
 - A refusal's note counts until there is a new result. It is kept when a try fails or waits for the plan, in every step.
-- After the approval, the worker copies it to `universes/<concept id with dashes>` before the next step. The app never replaces a universe that is there. Commit this folder to Git.
+- After the approval, the worker copies it to `universes/<concept id with dashes>` before the next step. The app never replaces a universe that is there.
 - Later changes go through the skill in Claude Code, which also gives the new version. Changing an approved universe in the dashboard is not built.
 - Several concepts can share one with `universe = "<id>"` in `concept.toml`. The `concepts` command and the dashboard show it.
 - The app reads three packages that the skill makes: `screenwriting` for the ideas, the script and its editor, `motion` for the shot list, and `video` for the 3D work and the art director.
@@ -722,6 +729,7 @@ Retention is matched with the shot list to show which shot loses viewers. **Not 
 | Computer | Windows 11, GTX 1660 Ti with 6 GB. Details in section 2 |
 | Language | English first, with text separate from the scenes |
 | Voice | edge-tts for drafts. TTSForFree for the narrator and characters of published videos, or Azure's free tier for a narrator alone |
+| Folder of the videos | `F:\Videos\Shorts-Studio` at first, chosen on the Settings page. All concepts and universes are there too, and not in Git |
 | YouTube channel | New, dedicated to history, not created yet |
 
 Still to do, by the owner:

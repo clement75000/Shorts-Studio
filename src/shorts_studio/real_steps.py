@@ -23,10 +23,11 @@ from shorts_studio.concepts import Concept, load_concept
 from shorts_studio.details import ask_final_approval, write_details
 from shorts_studio.edit import edit_video
 from shorts_studio.facts import check_facts
+from shorts_studio.folders import Folders
 from shorts_studio.modules import Modules
 from shorts_studio.narration import narrate
 from shorts_studio.pages import WebPages
-from shorts_studio.paths import CONCEPTS, PRONUNCIATIONS, UNIVERSES
+from shorts_studio.paths import PRONUNCIATIONS
 from shorts_studio.preview import make_preview
 from shorts_studio.remotion_engine import Remotion
 from shorts_studio.render import render_video
@@ -63,20 +64,21 @@ def real_modules(data: Path) -> Modules:
     )
 
 
-def real_functions(
-    concepts: MutableMapping[str, Concept],
-    universes: Path = UNIVERSES,
-    folder: Path = CONCEPTS,
-) -> dict[str, StepFunction]:
+def folders_of(job: Job) -> Folders:
+    return Folders(job.folder.parents[3])  # the attempt is in videos/<video>/<step>/<number>
+
+
+def real_functions(concepts: MutableMapping[str, Concept]) -> dict[str, StepFunction]:
     """`concepts` is shared with the dashboard. It changes when a concept gets its universe, and
-    when there is a new one, which is saved in `folder`.
+    when there is a new one. Both are saved beside the videos.
     """
 
     def concept_of(job: Job) -> Concept:
         concept = concepts.get(job.project.concept)
+        universes = folders_of(job).universes
         proposed = job.results.get(CONCEPT)
         if concept is None and proposed:  # approved, like the results of all earlier steps
-            place = concept_step.install(proposed, folder)
+            place = concept_step.install(proposed, folders_of(job).concepts)
             concept = concepts[place.name] = load_concept(place, universes)
         if concept is None:
             raise LookupError(f"The concept {job.project.concept} is missing or has a mistake")
@@ -101,8 +103,12 @@ def real_functions(
         kept = {name: made.get(name) for name in ("trial", "reusable")}
         return shown | {"design": texts.get("design")} | kept
 
+    def propose_concept(job: Job) -> Any:
+        places = folders_of(job)
+        return concept_step.propose_concept(job, places.concepts, places.universes)
+
     return {
-        CONCEPT: lambda job: concept_step.propose_concept(job, folder, universes),
+        CONCEPT: propose_concept,
         "market_study": market_study,
         "universe": lambda job: universe_step.propose_universe(job, concept_of(job)),
         "idea": lambda job: find_stories(job, concept_of(job)),

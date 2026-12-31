@@ -3,7 +3,8 @@
 - **Format:** vertical videos of 15 to 35 seconds, told by one calm voice in the present tense, in
   English first. Captions repeat the voice, so an extra text on the screen says something else.
 - **Series:** Last 60 Seconds, the final minute before a famous historical event. Its voice and its
-  rules are in `concepts/last_60_seconds/prompts/script.md`.
+  rules are in `concepts/last_60_seconds/prompts/script.md` of the owner's folder, which
+  `shorts-studio folder` shows.
 - **Facts win over the story.** Every line rests on a checked fact or is marked "not a fact". Never
   add a detail, a motive, a feeling or a line of dialogue because the story needs it. Real people
   say nothing that a source does not quote.

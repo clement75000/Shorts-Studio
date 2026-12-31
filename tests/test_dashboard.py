@@ -8,16 +8,17 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from library import CONCEPTS, NO_UNIVERSES
 from starlette.testclient import TestClient
 
-from shorts_studio import storyboard
+from shorts_studio import folders, storyboard
 from shorts_studio.claude_code import ClaudeError
 from shorts_studio.concepts import load_concepts
 from shorts_studio.dashboard.app import LABELS, LESSON_GROUPS, create_app
 from shorts_studio.dashboard.run import hide_closed_connections, worker_thread
 from shorts_studio.database import open_database
 from shorts_studio.demo import FUNCTIONS, add_demo_video, demo_modules
-from shorts_studio.paths import CONCEPTS, ROOT
+from shorts_studio.paths import ROOT
 from shorts_studio.steps import CONCEPT_STEPS, STEPS
 from shorts_studio.store import Store
 from shorts_studio.universe import load_universe
@@ -25,7 +26,7 @@ from shorts_studio.worker import Worker
 
 ADDRESS = "127.0.0.1:8420"
 SITE = f"http://{ADDRESS}"
-LAST_60, _ = load_concepts(CONCEPTS)
+LAST_60, _ = load_concepts(CONCEPTS, NO_UNIVERSES)
 
 
 def make_app(folder: Path, worker_is_on: bool = True, concepts=LAST_60, **options):
@@ -497,7 +498,7 @@ def actions(app, store, worker) -> list[str]:
     run_until_needed(worker)
     store.add_lesson("last_60_seconds", "script", "Keep the ending for the end")
     paths = [route.path for route in app.app.routes if "POST" in getattr(route, "methods", ())]
-    assert len(paths) == 9  # a new button must be covered here too
+    assert len(paths) == 12  # a new button must be covered here too
     known = {"{video}": str(video), "{step}": "idea", "{lesson}": "1"}
     for name, value in known.items():
         paths = [path.replace(name, value) for path in paths]
@@ -587,3 +588,40 @@ def test_only_the_harmless_message_is_hidden(message, error, shown):
     details = (type(error), error, None) if error else None
     record = logging.LogRecord("asyncio", logging.ERROR, "", 0, message, (), details)
     assert hide_closed_connections(record) is shown
+
+
+# --- The folder of the owner ---
+
+
+def test_the_owner_moves_the_folder(tmp_path, app, browser) -> None:
+    home, target = tmp_path, tmp_path.parent / f"{tmp_path.name}-new"
+    folders.save(folders.Choice(str(home)))
+    page = browser.get("/settings").text
+    assert str(home) in page
+    assert "Move here" in page
+    refused = click(browser, "/settings/folder", folder="Videos")
+    assert refused.status_code == 409
+    assert 'href="/settings"' in refused.text
+    page = click(browser, "/settings/folder", folder=str(target)).text
+    assert str(target) in page
+    assert "Cancel the move" in page
+    assert not target.exists()
+    assert "Move here" in click(browser, "/settings/cancel").text
+
+
+def test_the_folder_window_fills_the_form(browser, monkeypatch) -> None:
+    chosen = 'D:\\My "best" & videos'
+    monkeypatch.setattr(folders, "choose_in_a_window", lambda _: chosen)
+    page = click(browser, "/settings/choose").text
+    assert 'value="D:\\My &#34;best&#34; &amp; videos"' in page
+    assert folders.read() == folders.Choice()  # nothing is saved before "Move here"
+
+
+def test_the_demo_moves_nothing(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(folders, "choose_in_a_window", lambda _: pytest.fail("It opened"))
+    with TestClient(make_app(tmp_path, demo=True), base_url=SITE) as browser:
+        assert "Move here" not in browser.get("/settings").text
+        for path in ("choose", "folder", "cancel"):
+            answer = click(browser, f"/settings/{path}", folder=str(tmp_path.parent / "x"))
+            assert answer.status_code == 409
+    assert folders.read() == folders.Choice()

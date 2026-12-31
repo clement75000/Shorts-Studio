@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from library import CONCEPTS, NO_UNIVERSES
 
 from shorts_studio.concepts import load_concept
 from shorts_studio.database import open_database
@@ -17,12 +18,11 @@ from shorts_studio.facts import (
 )
 from shorts_studio.fakes import fake_modules
 from shorts_studio.modules import PlanLimit
-from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.store import Store
 from shorts_studio.worker import Worker
 
-CONCEPT = load_concept(CONCEPTS / "last_60_seconds")
+CONCEPT = load_concept(CONCEPTS / "last_60_seconds", NO_UNIVERSES)
 CURTAIN = "a soldier who was running about saw his feet beneath the curtain"
 GUARD = "the guard then carried Claudius to their camp outside the city"
 

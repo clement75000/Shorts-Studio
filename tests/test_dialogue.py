@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from library import CONCEPTS, NO_UNIVERSES
 from starlette.testclient import TestClient
 from test_script import CHECKED, CLEAN, FACTS, FINE, PASSAGE, line
 from test_shots import LENGTH, LINES, PLAN
@@ -20,14 +21,14 @@ from shorts_studio.demo import FUNCTIONS, add_demo_video, demo_modules
 from shorts_studio.details import _notices
 from shorts_studio.fakes import FakeClaude, FakeVoice
 from shorts_studio.narration import NarrationError, narrate
-from shorts_studio.paths import CONCEPTS, ROOT
+from shorts_studio.paths import ROOT
 from shorts_studio.settings import ConceptError
 from shorts_studio.store import Store
 from shorts_studio.video import write_texts
 from shorts_studio.worker import Worker
 
-HISTORY = replace(load_concept(CONCEPTS / "last_60_seconds"), dialogue=True)
-STORY = replace(load_concept(CONCEPTS / "tiny_stories"), dialogue=True)
+HISTORY = replace(load_concept(CONCEPTS / "last_60_seconds", NO_UNIVERSES), dialogue=True)
+STORY = replace(load_concept(CONCEPTS / "tiny_stories", NO_UNIVERSES), dialogue=True)
 FOX = {"id": "fox", "name": "Fox", "who": "An old, slow fox"}
 QUOTE = "a common soldier saw his feet"  # words of the pretend page
 IDEA = {"title": "T", "story": "S", "opening": "O", "end_point": "E", "caution": ""}
@@ -72,16 +73,19 @@ def test_dialogue_is_a_setting_of_the_concept(tmp_path):
     text = "\n".join(x for x in text.splitlines() if not x.startswith("dialogue"))
     concept = tmp_path / "x" / "concept.toml"
     concept.write_text(text, encoding="utf-8")
-    assert load_concept(tmp_path / "x").dialogue is False
+    assert load_concept(tmp_path / "x", NO_UNIVERSES).dialogue is False
     concept.write_text(f"dialogue = true\n{text}", encoding="utf-8")
-    assert load_concept(tmp_path / "x").dialogue is True
+    assert load_concept(tmp_path / "x", NO_UNIVERSES).dialogue is True
     concept.write_text(f"dialogue = true\n{text}".replace('  "voice",\n', ""), encoding="utf-8")
     with pytest.raises(ConceptError, match="needs the voice step"):
-        load_concept(tmp_path / "x")
+        load_concept(tmp_path / "x", NO_UNIVERSES)
 
 
 def test_characters_speak_in_both_concepts():
-    assert all(load_concept(CONCEPTS / x).dialogue for x in ("last_60_seconds", "tiny_stories"))
+    assert all(
+        load_concept(CONCEPTS / x, NO_UNIVERSES).dialogue
+        for x in ("last_60_seconds", "tiny_stories")
+    )
 
 
 def test_a_character_of_the_universe_keeps_its_voice():

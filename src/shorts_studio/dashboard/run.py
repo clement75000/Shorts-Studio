@@ -12,12 +12,12 @@ from pathlib import Path
 
 import uvicorn
 
-from shorts_studio import demo, remotion_engine
+from shorts_studio import demo, folders, moving, remotion_engine, skills
 from shorts_studio.concepts import Concept, load_concepts
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
+from shorts_studio.folders import FolderError, Folders
 from shorts_studio.modules import Modules
-from shorts_studio.paths import CONCEPTS, DATA
 from shorts_studio.real_steps import real_functions, real_modules, update_skills
 from shorts_studio.store import Store
 from shorts_studio.worker import AlreadyRunning, Job, StepFunction, Worker, only_worker
@@ -121,10 +121,20 @@ def _serve(
     )
 
 
-def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -> int:
-    # The worker and the pages share these: a concept changes when it gets its universe.
-    concepts, problems = load_concepts(CONCEPTS)
+def _folder_of_the_demo() -> Folders | None:
+    """The demo shows the owner's concepts, if the app was started before."""
     try:
+        return folders.current()
+    except FolderError:
+        return None
+
+
+def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -> int:
+    try:
+        # Before anything opens the database. The demo moves nothing and needs no folder.
+        home = _folder_of_the_demo() if use_demo else moving.ready()
+        # The worker and the pages share these: a concept changes when it gets its universe.
+        concepts, problems = load_concepts(home.concepts, home.universes) if home else ({}, [])
         if use_demo:
             with tempfile.TemporaryDirectory(prefix="shorts-studio-demo-") as name:
                 data = Path(name)
@@ -140,13 +150,14 @@ def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -
                     )
         else:
             functions = real_functions(concepts)
-            with only_worker(DATA):
+            with only_worker(home.data):
+                skills.use(home.data)
                 update_skills()  # before any step reads them
                 remotion_engine.prepare()
-                modules = real_modules(DATA)
-                with worker_thread(DATA, functions, modules, learns=True) as worker:
+                modules = real_modules(home.data)
+                with worker_thread(home.data, functions, modules, learns=True) as worker:
                     _serve(
-                        DATA,
+                        home.data,
                         port,
                         worker,
                         open_browser,
@@ -156,7 +167,7 @@ def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -
                         problems,
                         modules.claude.check_login,
                     )
-    except AlreadyRunning as error:
+    except (AlreadyRunning, FolderError) as error:
         print(error)
         return 1
     except KeyboardInterrupt:

@@ -5,6 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from library import NO_UNIVERSES
 from starlette.testclient import TestClient
 from test_scene_work import CONCEPT, Artist, Engine, Studio
 
@@ -217,7 +218,7 @@ def test_an_empty_style_guide_is_a_mistake(tmp_path: Path) -> None:
     folder = CONCEPT.folder.copy(tmp_path / CONCEPT.id)
     (folder / "art_direction" / "stylized.md").write_text(" ", encoding="utf-8")
     with pytest.raises(ConceptError, match="stylized.md: this file is empty"):
-        load_concept(folder)
+        load_concept(folder, NO_UNIVERSES)
 
 
 def test_the_universe_reaches_the_artist_and_the_director(studio: Studio, monkeypatch) -> None:

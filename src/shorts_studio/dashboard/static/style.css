@@ -142,6 +142,13 @@ main { padding-bottom: 5rem; container-type: inline-size; }
 .tab-state { display: block; width: fit-content; white-space: nowrap; }
 .needs_approval > .tab-state { padding: 0 0.2rem; background: var(--you); color: #000; }
 
+/* Settings */
+.settings { display: grid; gap: 1rem; padding: clamp(1rem, 2.5cqi, 2rem); background: var(--sheet); }
+.settings .folder { font: 1rem/1.5 Consolas, monospace; }
+.settings .move { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.5rem; margin-top: 1rem; }
+.settings .move label { grid-column: 1 / -1; font-weight: 600; }
+.settings .waiting { display: grid; justify-items: start; gap: 0.75rem; padding-left: 0.75rem; border-left: 6px solid var(--you); }
+
 /* Home: the wall of posters */
 .new-video, .new-lesson { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 15rem) auto; gap: 0.5rem; }
 .new-video label, .new-lesson label { grid-column: 1 / -1; }
@@ -309,7 +316,7 @@ q { display: block; color: var(--soft); }
 @container (max-width: 40rem) {
   .poster h3 { font-size: 1.5rem; }
   .poster.bare h3 { font-size: 2rem; }
-  .new-video, .new-lesson { grid-template-columns: minmax(0, 1fr); }
+  .new-video, .new-lesson, .settings .move { grid-template-columns: minmax(0, 1fr); }
   .screening video { height: auto; width: 100%; max-width: 20rem; }
   .tabs a { flex: 1 0 auto; justify-content: center; padding: 0 0.2rem; gap: 0.3rem; font-size: 0.875rem; }
   .tabs .icon { display: none; }
@@ -332,7 +339,8 @@ q { display: block; color: var(--soft); }
   .tools { gap: 0; }
   #chat-button { padding: 0 0.6rem; }
 }
-@media (max-width: 30rem) { .top nav .icon { display: none; } } /* three pages and the tools in one row */
+@media (max-width: 36rem) { .top nav .icon { display: none; } } /* four pages and the tools in one row */
+@media (max-width: 24rem) { .bar { font-size: 0.8125rem; } .top nav a { padding: 0 0.25rem; } }
 @media (max-height: 30rem) {
   /* A phone on its side is too low for two bars that stay in view. */
   .step-tabs { position: relative; top: 0; }

@@ -6,6 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from library import NO_UNIVERSES
 from starlette.testclient import TestClient
 from theatre import CONCEPT
 
@@ -15,12 +16,12 @@ from shorts_studio.database import open_database
 from shorts_studio.details import find_problems
 from shorts_studio.fakes import fake_modules
 from shorts_studio.kit import load_kit
-from shorts_studio.paths import CONCEPTS, KITS
+from shorts_studio.paths import KITS, ROOT
 from shorts_studio.real_steps import real_functions
 from shorts_studio.store import Store
 from shorts_studio.worker import Worker
 
-MARBLES = load_concept(Path(__file__).parent / "concepts" / "marble_race")
+MARBLES = load_concept(Path(__file__).parent / "concepts" / "marble_race", NO_UNIVERSES)
 VOICE = "The narration uses a synthetic voice."
 PASSAGE = "a common soldier saw his feet and pulled him out"
 CREDIT = "by Some Author"
@@ -281,7 +282,7 @@ def test_the_owner_sees_everything_and_can_refuse(studio: Studio) -> None:
 
 def test_every_downloaded_model_is_credited() -> None:
     """A licence that asks for a credit must never be forgotten."""
-    assets = (CONCEPTS.parent / "assets" / "README.md").read_text(encoding="utf-8")
+    assets = (ROOT / "assets" / "README.md").read_text(encoding="utf-8")
     credits = " ".join(
         credit
         for kit in KITS.glob("*/kit.toml")

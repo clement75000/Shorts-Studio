@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from library import CONCEPTS, NO_UNIVERSES
 
 from shorts_studio import casting, sound, ttsforfree, voice_tools
 from shorts_studio.casting import BadCast, choose_voices, skill_rules
@@ -15,7 +16,6 @@ from shorts_studio.database import open_database
 from shorts_studio.fakes import FakeActors, FakeClaude, FakeCompany
 from shorts_studio.modules import Part, VoiceError
 from shorts_studio.narration import NarrationError, narrate
-from shorts_studio.paths import CONCEPTS
 from shorts_studio.store import Store
 from shorts_studio.ttsforfree import (
     JobFailed,
@@ -27,7 +27,7 @@ from shorts_studio.ttsforfree import (
 )
 from shorts_studio.voices import ChosenVoice, SavedActors, VoiceSettings, save_settings
 
-CONCEPT = load_concept(CONCEPTS / "tiny_stories")
+CONCEPT = load_concept(CONCEPTS / "tiny_stories", NO_UNIVERSES)
 AVA = "AvaMultilingual (Natural)  (United States)"
 GUY = "Guy (Natural)  (United States)"
 PARTS = [Part("Hello there.", AVA), Part("Good evening.", GUY)]
@@ -168,13 +168,13 @@ def test_a_sign_in_that_ended_says_what_to_do(service):
 
 
 def test_without_a_sign_in_nothing_is_asked(tmp_path, capsys):
-    assert voice_tools.use_voice("use", "ttsforfree", tmp_path) == 1
+    assert voice_tools.use_voice("use", "ttsforfree", data=tmp_path) == 1
     assert "voice login" in capsys.readouterr().out
 
 
-def test_signing_out_forgets_everything(service, capsys):
-    assert voice_tools.use_voice("logout") == 0
-    assert voice_tools.use_voice("logout") == 0
+def test_signing_out_forgets_everything(service, tmp_path, capsys):
+    assert voice_tools.use_voice("logout", data=tmp_path) == 0
+    assert voice_tools.use_voice("logout", data=tmp_path) == 0
     assert capsys.readouterr().out.splitlines() == ["Signed out.", "You were not signed in."]
 
 
@@ -283,7 +283,7 @@ def test_the_check_speaks_once_and_plays_it(service, tmp_path, capsys, monkeypat
     monkeypatch.setattr(ttsforfree, "_download", lambda _: received)
     played = []
     monkeypatch.setattr(voice_tools, "play", lambda audio: played.append(audio.read_bytes()))
-    assert voice_tools.use_voice("check", "ttsforfree", tmp_path) == 0
+    assert voice_tools.use_voice("check", "ttsforfree", data=tmp_path) == 0
     said = capsys.readouterr().out
     assert "Credits left: 2,000" in said and "Everything works" in said
     assert "1.0 seconds" in said
@@ -292,7 +292,7 @@ def test_the_check_speaks_once_and_plays_it(service, tmp_path, capsys, monkeypat
 
 
 def test_the_check_explains_a_sound_that_cannot_be_read(service, tmp_path, capsys):
-    assert voice_tools.use_voice("check", "ttsforfree", tmp_path) == 1
+    assert voice_tools.use_voice("check", "ttsforfree", data=tmp_path) == 1
     assert "cannot be read" in capsys.readouterr().out
 
 

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+{% block title %}Settings – Shorts Studio{% endblock %}
+{% block page %}
+<div class="heading">
+  <h1>Settings</h1>
+</div>
+<section class="settings">
+  <h2>Your folder</h2>
+  <p>Everything the app makes is here: videos, pictures, sound, lessons, concepts and universes. Nothing else keeps a copy, so include this folder in your backups.</p>
+  <p class="folder">{{ folder }}</p>
+  <p class="when">{{ "%.0f"|format(free / 1e9) }} GB free on this drive</p>
+  {% if demo %}
+  <p>The demo uses a temporary folder. You can choose yours in the real app.</p>
+  {% elif waiting %}
+  <div class="waiting">
+    <p><strong>At the next start, your files move to</strong></p>
+    <p class="folder">{{ waiting }}</p>
+    <p>Press Ctrl+C in the window of the app, then run <code>.\start.ps1</code>. The app checks every copy, then deletes the files in the old folder.</p>
+    <form method="post" action="/settings/cancel">
+      <input type="hidden" name="form_token" value="{{ form_token }}">
+      <button>{{ icon("close") }}Cancel the move</button>
+    </form>
+  </div>
+  {% else %}
+  <form method="post" action="/settings/choose" id="choose">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+  </form>
+  <form method="post" action="/settings/folder" class="move">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <label for="folder">Move everything to another folder</label>
+    <input id="folder" name="folder" value="{{ picked }}" placeholder="D:\Videos\Shorts-Studio" required autocomplete="off" spellcheck="false">
+    <button form="choose">Choose…</button>
+    <button class="main">Move here</button>
+  </form>
+  <p class="when">Choose an empty folder, or the name of a new one. The files move at the next start of the app: it copies them, checks every copy, then deletes them from the folder of now.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -4,7 +4,7 @@ The `blender-*` folders teach Claude to write and check Blender scripts. They ar
 
 Claude Code can use them when it works on this project. The app uses them too: when Claude works on the 3D scenes of a video, `scene_work.py` lists them in the prompt, and Claude opens the ones it needs.
 
-The owner's own skills are not here. The project subscribes to them in `.claude/settings.json`, and `skills.py` downloads them into `data/skills` for the app each time it starts.
+The owner's own skills are not here. The project subscribes to them in `.claude/settings.json`, and `skills.py` downloads them into the owner's folder for the app each time it starts.
 
 `ttsforfree` teaches Claude to choose and use the voices of [TTSForFree](https://ttsforfree.com). The owner downloaded it from that service in December 2026. It names no version and no licence, so its licence is unknown. The app reads only its "Rules" when Claude chooses voices (`casting.py`). It never runs its script, which asks for a key that the app does not need.
 

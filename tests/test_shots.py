@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from library import CONCEPTS, NO_UNIVERSES
 from theatre import CONCEPT, THEATRE
 
 from shorts_studio import skill_log
@@ -12,7 +13,6 @@ from shorts_studio.database import open_database
 from shorts_studio.fakes import fake_modules
 from shorts_studio.kit import load_kit
 from shorts_studio.lessons import request
-from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.render import fits
 from shorts_studio.settings import ConceptError
@@ -322,7 +322,7 @@ def on_the_roof(**changes) -> dict:
     return {"cast": [who], "shots": lines, "missing": [], "sets": [ROOF], "setting": LONDON}
 
 
-NEUTRAL_KIT = load_concept(CONCEPTS / "last_60_seconds").kit
+NEUTRAL_KIT = load_concept(CONCEPTS / "last_60_seconds", NO_UNIVERSES).kit
 
 
 @pytest.mark.parametrize(

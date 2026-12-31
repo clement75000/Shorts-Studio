@@ -7,6 +7,7 @@ estimates a full 35-second video. It needs only Python and an NVIDIA card; see R
 import argparse
 import ctypes
 import json
+import os
 import re
 import shutil
 import statistics
@@ -18,7 +19,6 @@ from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PROJECT = HERE.parents[1]
 
 SHOT_FRAMES = 48  # 2 seconds at 24 frames per second
 VIDEO_FRAMES = 840  # 35 seconds at 24 frames per second
@@ -251,12 +251,27 @@ def summary(report: dict) -> str:
 # --- The command ------------------------------------------------------------------------------
 
 
+def results_folder() -> Path | None:
+    """In the folder that the owner chose in the app. This test runs without the app's code."""
+    settings = Path(os.environ.get("LOCALAPPDATA", "")) / "ShortsStudio" / "settings.json"
+    try:
+        chosen = json.loads(settings.read_text(encoding="utf-8"))["folder"]
+    except OSError, ValueError, KeyError:
+        return None
+    return Path(chosen) / "blender-test" if chosen else None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Tests the look and speed of one 3D shot.")
     parser.add_argument("--blender", type=Path, help="path of blender.exe, if it is not found")
     parser.add_argument("--quick", action="store_true", help="small trial run, about a minute")
     parser.add_argument("--no-cycles", action="store_true", help="skip the Cycles comparison")
+    parser.add_argument("--out", type=Path, help="folder for the results")
     options = parser.parse_args()
+    results = options.out or results_folder()
+    if not results:
+        print("Start Shorts Studio once first, or say where the results go with --out.")
+        return 2
 
     blender = find_blender(options.blender)
     if not blender:
@@ -266,7 +281,7 @@ def main() -> int:
     if not version.startswith(f"{WANTED_VERSION}."):
         print(f"This test needs Blender {WANTED_VERSION} LTS. Found: {version} at {blender}")
         return 2
-    folder = PROJECT / "data" / "blender-test" / datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    folder = results / datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     folder.mkdir(parents=True)
     print(f"Blender {version}\nResults folder: {folder}\n")
 

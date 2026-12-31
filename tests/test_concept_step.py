@@ -5,6 +5,7 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+from library import CONCEPTS
 from starlette.testclient import TestClient
 from test_dashboard import ADDRESS, SITE, click
 from test_universe_step import proposal as universe
@@ -17,7 +18,6 @@ from shorts_studio.database import open_database
 from shorts_studio.demo import FUNCTIONS, demo_modules
 from shorts_studio.fakes import fake_modules
 from shorts_studio.neutral import words_of_one_story
-from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.steps import CONCEPT_STEPS
 from shorts_studio.store import NewConcept, NotAllowed, Store
@@ -63,15 +63,13 @@ class Studio:
 
     def restart(self) -> None:
         self.concepts = {"tiny_stories": load_concept(self.saved / "tiny_stories", self.universes)}
-        functions = real_functions(self.concepts, self.universes, self.saved)
+        functions = real_functions(self.concepts)
         self.worker = Worker(self.store, functions, self.modules, self.folder)
         app = create_app(
             self.folder / "studio.db",
             ADDRESS,
             self.concepts,
             lambda: True,
-            existing=self.saved,
-            universes_folder=self.universes,
         )
         self.browser = TestClient(app, base_url=SITE)
 

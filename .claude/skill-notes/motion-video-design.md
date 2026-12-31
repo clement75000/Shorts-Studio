@@ -10,5 +10,6 @@
 - **In the app:** `src/shorts_studio/motion.py` sends `cinematography.md` and `video-editing.md` to
   the shot list, and `cinematography.md` and `animation-principles.md` to the art director. Keep
   these file names. The 3D work opens the skill by itself.
-- **To see a movement:** the app keeps a `strip.png` for each shot in `data/scenes/<video>/looks`.
+- **To see a movement:** the app keeps a `strip.png` for each shot in `scenes/<video>/looks` of the
+  owner's folder, which `shorts-studio folder` shows.
   Never start Blender while the app renders.

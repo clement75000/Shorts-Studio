@@ -5,14 +5,13 @@ from pathlib import Path
 from shorts_studio import remotion_engine
 from shorts_studio.fakes import _plain_png
 from shorts_studio.modules import FRAMES_PER_SECOND, BadDesign, TextsError
-from shorts_studio.paths import DATA
 from shorts_studio.video import VideoError, make_video, text_data
 
 SECONDS = 3
 CHECK = "The app draws these words"
 
 
-def use_texts(action: str, data: Path = DATA) -> int:
+def use_texts(action: str, data: Path) -> int:
     try:
         if action == "install":
             if remotion_engine.is_installed():

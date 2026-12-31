@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 
 import pytest
+from library import CONCEPTS, NO_UNIVERSES
 
 from shorts_studio.concepts import load_concept
-from shorts_studio.paths import CONCEPTS
 from shorts_studio.settings import ConceptError
 from shorts_studio.universe import (
     CAMERA,
@@ -82,8 +82,8 @@ def test_a_universe_never_adds_to_real_history(tmp_path: Path) -> None:
 
 
 def test_a_concept_without_a_universe_is_unchanged() -> None:
-    assert load_concept(ROME).universe is None
-    assert load_concept(ROME).world(WRITING) == ""
+    assert load_concept(ROME, NO_UNIVERSES).universe is None
+    assert load_concept(ROME, NO_UNIVERSES).world(WRITING) == ""
 
 
 @pytest.mark.parametrize(

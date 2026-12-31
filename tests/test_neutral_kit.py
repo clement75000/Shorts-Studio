@@ -6,13 +6,14 @@ import itertools
 import math
 
 import pytest
+from library import CONCEPTS, NO_UNIVERSES
 
 from shorts_studio.concepts import load_concept
 from shorts_studio.neutral import words_of_one_story
-from shorts_studio.paths import CONCEPTS, KITS
+from shorts_studio.paths import KITS
 from shorts_studio.shots import NEUTRAL, RULES
 
-CONCEPT = load_concept(CONCEPTS / "last_60_seconds")
+CONCEPT = load_concept(CONCEPTS / "last_60_seconds", NO_UNIVERSES)
 FOLDER = CONCEPT.kit.folder
 KIT = CONCEPT.kit
 
@@ -158,5 +159,7 @@ def test_nothing_shared_belongs_to_one_story():
 def test_a_concept_without_a_kit_gets_the_neutral_one():
     assert KIT.neutral
     assert KIT.folder == KITS / "neutral"
-    marbles = load_concept(FOLDER.parents[1] / "tests" / "concepts" / "marble_race").kit
+    marbles = load_concept(
+        FOLDER.parents[1] / "tests" / "concepts" / "marble_race", NO_UNIVERSES
+    ).kit
     assert not marbles.neutral

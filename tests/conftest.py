@@ -8,15 +8,11 @@ import keyring.backend
 import keyring.errors
 import pytest
 
-from shorts_studio import paths
-
-# A universe that the owner approved must never change what the tests see. Before the other imports.
-paths.UNIVERSES = paths.ROOT / "tests" / "no-universes"
-
-from shorts_studio import (  # noqa: E402
+from shorts_studio import (
     art_direction,
     azure_voice,
     composer,
+    folders,
     motion,
     skills,
     storytelling,
@@ -114,6 +110,16 @@ def pretend_skills(tmp_path_factory: pytest.TempPathFactory) -> Path:
 @pytest.fixture(autouse=True)
 def use_pretend_skills(monkeypatch: pytest.MonkeyPatch, pretend_skills: Path) -> None:
     monkeypatch.setattr(skills, "HOME", pretend_skills)
+
+
+@pytest.fixture(autouse=True)
+def protect_the_owners_folder(monkeypatch: pytest.MonkeyPatch, tmp_path_factory) -> None:
+    """Keeps tests away from the real videos: a move deletes files."""
+    away = tmp_path_factory.mktemp("computer")
+    monkeypatch.setattr(folders, "SETTINGS", away / "app" / "settings.json")
+    monkeypatch.setattr(folders, "FIRST_CHOICE", away / "first" / "Shorts-Studio")
+    monkeypatch.setattr(folders, "PROJECT", away / "project")
+    (away / "project").mkdir()
 
 
 LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost"}

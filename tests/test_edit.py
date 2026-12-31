@@ -10,19 +10,19 @@ from pathlib import Path
 
 import imageio_ffmpeg
 import pytest
+from library import CONCEPTS, NO_UNIVERSES
 from starlette.testclient import TestClient
 
 from shorts_studio.concepts import load_concept
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
 from shorts_studio.fakes import _plain_png, fake_modules
-from shorts_studio.paths import CONCEPTS
 from shorts_studio.real_steps import real_functions
 from shorts_studio.store import Store
 from shorts_studio.video import Measured, find_problems, make_video, measure
 from shorts_studio.worker import Worker
 
-CONCEPT = load_concept(CONCEPTS / "last_60_seconds")
+CONCEPT = load_concept(CONCEPTS / "last_60_seconds", NO_UNIVERSES)
 RED = b"\xb0\x20\x18"
 SECONDS, FRAMES = 2.0, 48
 

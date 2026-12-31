@@ -1,13 +1,16 @@
 """The pages and buttons of the dashboard."""
 
 import json
+import shutil
 import textwrap
+import threading
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any
+from urllib.parse import urlencode
 
 from fastapi import Depends, FastAPI, Form, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
@@ -15,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
-from shorts_studio import chat, parts, series, skill_log, soundtrack
+from shorts_studio import chat, folders, parts, series, skill_log, soundtrack
 from shorts_studio.azure_voice import AzureVoice
 from shorts_studio.composer import Composer
 from shorts_studio.concept_step import LONGEST_THEME, adoption, check_free
@@ -23,9 +26,9 @@ from shorts_studio.concepts import Concept
 from shorts_studio.dashboard.connection import ClaudeConnection
 from shorts_studio.dashboard.security import OnlyFromDashboard
 from shorts_studio.database import open_database
+from shorts_studio.folders import FolderError, Folders
 from shorts_studio.lessons import APP, FOR, LONGEST_LESSON, check
 from shorts_studio.modules import Composes
-from shorts_studio.paths import CONCEPTS, UNIVERSES
 from shorts_studio.render import describe_progress
 from shorts_studio.steps import CONCEPT, PUBLISH, REDONE_BY, STEP_BY_NAME, Approval
 from shorts_studio.store import Attempt, NewConcept, NotAllowed, Project, StepStatus, Store
@@ -401,15 +404,15 @@ def create_app(
     demo: bool = False,
     problems: Sequence[str] = (),
     built: Collection[str] = tuple(LABELS),
-    existing: Path = CONCEPTS,
-    universes_folder: Path = UNIVERSES,
     check_login: Callable[[], None] | None = None,
     composer: Composes | None = None,
 ) -> OnlyFromDashboard:
-    """A new concept may not replace one in `existing`, or a universe in `universes_folder`."""
+    """`database` is in the folder that holds everything the app makes, also the concepts."""
+    home = Folders(database.parent)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     connection = ClaudeConnection(check_login)
+    window = threading.Lock()  # one folder window at a time
     pages = Jinja2Templates(directory=HERE / "templates")
     pages.env.filters |= {
         "pretty": _pretty,
@@ -445,10 +448,16 @@ def create_app(
     def problem(request: Request, status: int, message: str) -> HTMLResponse:
         video = request.path_params.get("video", "")
         back = f"/videos/{video}" if status == 409 and video else "/"
+        if request.url.path.startswith("/settings"):
+            back = "/settings"
         return page(request, "problem.html", status, message=message, back=back)
 
     @app.exception_handler(NotAllowed)
     def not_allowed(request: Request, error: NotAllowed) -> Response:
+        return problem(request, 409, str(error))
+
+    @app.exception_handler(FolderError)
+    def folder_refused(request: Request, error: FolderError) -> Response:
         return problem(request, 409, str(error))
 
     @app.exception_handler(LookupError)
@@ -702,7 +711,7 @@ def create_app(
             title = adopts = None
             if step == CONCEPT:
                 shown = store.attempt_to_approve(video, step)
-                adopts = _new_concept(shown, attempt, existing, universes_folder)
+                adopts = _new_concept(shown, attempt, home.concepts, home.universes)
             if step == "idea":
                 title = _chosen_title(store.attempt_to_approve(video, step), choice)
             if step == "final_approval":
@@ -832,5 +841,45 @@ def create_app(
         with open_store() as store:
             store.delete_lesson(lesson)
         return RedirectResponse("/lessons", 303)
+
+    @app.get("/settings")
+    def settings(request: Request, folder: str = "") -> Response:
+        """`folder` is what the owner picked in the window. Nothing changes until they send it."""
+        choice = folders.read()
+        return page(
+            request,
+            "settings.html",
+            folder=home.data,
+            free=shutil.disk_usage(home.data).free,
+            waiting=choice.move_to,
+            picked=folder,
+        )
+
+    @app.post("/settings/choose")
+    def choose_folder() -> Response:
+        _not_in_the_demo()
+        if not window.acquire(blocking=False):
+            raise NotAllowed("The folder window is already open, maybe behind the browser")
+        try:
+            chosen = folders.choose_in_a_window(str(folders.nearest(home.data.parent)))
+        finally:
+            window.release()
+        return RedirectResponse(f"/settings?{urlencode({'folder': chosen})}", 303)
+
+    @app.post("/settings/folder")
+    def move_folder(folder: Annotated[str, Form()] = "") -> Response:
+        _not_in_the_demo()
+        folders.ask_for_move(folder)
+        return RedirectResponse("/settings", 303)
+
+    @app.post("/settings/cancel")
+    def cancel_move() -> Response:
+        _not_in_the_demo()
+        folders.cancel_move()
+        return RedirectResponse("/settings", 303)
+
+    def _not_in_the_demo() -> None:
+        if demo:
+            raise NotAllowed("The demo deletes its files at the end, so it has no folder to move")
 
     return OnlyFromDashboard(app, address)

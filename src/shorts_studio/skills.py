@@ -1,8 +1,8 @@
 """The owner's skills, from the repository that `.claude/settings.json` subscribes to.
 
 Claude Code reads that file by itself when someone works on the project. The app's own Claude loads
-no plugins, so the app downloads the same repository into `data/skills` each time it starts, and
-sends the pages that a step needs. This project keeps no copy of them.
+no plugins, so the app downloads the same repository into the owner's folder each time it starts,
+and sends the pages that a step needs. This project keeps no copy of them.
 """
 
 import json
@@ -15,16 +15,22 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from shorts_studio.paths import DATA, ROOT
+from shorts_studio.paths import ROOT
 
 MARKETPLACE = "claude-skills"
 SUBSCRIPTION = ROOT / ".claude" / "settings.json"
-HOME = DATA / "skills" / MARKETPLACE  # made by the app: never edit it
+HOME = Path("skills-not-found")  # `use` sets the real place
 SECONDS = 60  # for one Git command
 
 
 class SkillError(Exception):
     """A skill cannot be downloaded or read. The message is written for the owner."""
+
+
+def use(data: Path) -> None:
+    """Says where the skills are: in the folder that the owner chose. Never edit them there."""
+    global HOME
+    HOME = data / "skills" / MARKETPLACE
 
 
 @dataclass(frozen=True)
