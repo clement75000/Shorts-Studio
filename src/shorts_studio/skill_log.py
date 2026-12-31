@@ -32,6 +32,7 @@ UNIVERSE = "universe-architect"
 VOICES = "ttsforfree"
 RULES = "style_rules"  # a task that is only needed once for each saved style
 MUSIC = "music"
+LOOKS = "looks"  # the step of the tasks that belong to no video
 REMOTION = ("remotion-markup", "remotion-captions")
 # What the 3D artist must open before it writes code. It chooses the other Blender skills itself.
 FOR_THE_ARTIST = (
@@ -43,6 +44,7 @@ FOR_THE_ARTIST = (
 )
 # For the simple scenes of the storyboard, which must be quick.
 FOR_ROUGH_SCENES = ("blender-core", "blender-camera-framing")
+FOR_LOOKS = ("blender-pbr-materials", "blender-compositing", "blender-weather-fx")
 FOR_PARTS = ("blender-core", "blender-asset-qa")
 # Only if Claude builds the scenes of the concept.
 BY_THE_ARTIST = ("rough", "build", "look", "parts")
@@ -114,6 +116,13 @@ TASKS = {
         "Keeps 3D parts for later videos of the same country and time",
         FOR_PARTS,
         universe=False,
+    ),
+    # Not part of a video: the owner asks for another look on the Universes page.
+    "look_examples": Task(LOOKS, "Describes the examples of the owner", (DIRECTOR,), False),
+    "look_ideas": Task(LOOKS, "Thinks of three directions", (DIRECTOR,)),
+    "look_build": Task(LOOKS, "Makes a look over the scenes of a real video", FOR_LOOKS),
+    "look_ranking": Task(
+        LOOKS, "Compares the looks without knowing which is which", (DIRECTOR,), universe=False
     ),
 }
 

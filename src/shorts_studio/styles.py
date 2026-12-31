@@ -74,6 +74,26 @@ def load(universe: Path, version: int | None = None) -> Style | None:
         if type(version) is not int:
             _fail(folder / CURRENT, "it must name a version")
     place = folder / str(version)
+    return _load(place, version)
+
+
+def load_draft(folder: Path) -> Style:
+    """A style that Claude is still making, outside the universe."""
+    return _load(folder, 0)
+
+
+def write_draft(folder: Path, style: Style) -> None:
+    text = json.dumps(_settings(style, 0), ensure_ascii=False, indent=2)
+    (folder / SETTINGS).write_text(text, encoding="utf-8")
+
+
+def _settings(style: Style, version: int) -> dict[str, Any]:
+    saved = asdict(style) | {"version": version}
+    del saved["folder"]
+    return saved
+
+
+def _load(place: Path, version: int) -> Style:
     given = _read(place / SETTINGS)
     if given.pop("version", None) != version:
         _fail(place / SETTINGS, "it has the number of another version")
@@ -108,14 +128,12 @@ def save(universe: Path, style: Style, code: str | None = None) -> Style:
     folder = universe / FOLDER
     folder.mkdir(exist_ok=True)
     version = max(versions(universe), default=0) + 1
-    saved = asdict(style) | {"version": version}
-    del saved["folder"]
     # Somewhere else first, so that a cut copy is never used.
     waiting = Path(tempfile.mkdtemp(prefix=".new-", dir=folder))
     try:
         made = waiting / str(version)
         made.mkdir()
-        text = json.dumps(saved, ensure_ascii=False, indent=2)
+        text = json.dumps(_settings(style, version), ensure_ascii=False, indent=2)
         (made / SETTINGS).write_text(text, encoding="utf-8")
         if code is not None:
             (made / CODE).write_text(code, encoding="utf-8")

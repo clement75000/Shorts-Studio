@@ -78,6 +78,20 @@ class Note:
 
 
 @dataclass(frozen=True)
+class LookRequest:
+    """The owner asked for new looks of a universe. It belongs to no video."""
+
+    id: int
+    universe: str
+    project_id: int  # the video whose scenes the looks show
+    request: Any
+    state: str  # waiting, running, done or failed
+    output: Any
+    error: str | None  # also why it waits
+    created_at: str
+
+
+@dataclass(frozen=True)
 class NewConcept:
     """What a video becomes when the owner approves the concept that it proposed."""
 
@@ -152,6 +166,12 @@ class Store:
         names = [status.name for status in self.steps(project_id)]
         earlier = names[: names.index(before)]
         return {name: self.attempts(project_id, name)[-1] for name in earlier}
+
+    def made(self, project_id: int) -> dict[str, Any]:
+        """The last result of each step, also of one that will run again. The oldest first."""
+        tries = [a for step in self.steps(project_id) for a in self.attempts(project_id, step.name)]
+        last = {a.step: a for a in tries if a.output is not None}
+        return {a.step: a.output for a in sorted(last.values(), key=lambda a: a.id)}
 
     def last_refusal(self, project_id: int, step: str) -> str | None:
         """The owner's note, if they refused the latest result of this step."""
@@ -377,7 +397,81 @@ class Store:
                 self._stop(attempt, state, "The app stopped during this step")
                 if STEP_BY_NAME[attempt.step].goes_on:
                     self._set_step(attempt.project_id, attempt.step, "waiting")
+            self._db.execute("UPDATE look_requests SET state = 'waiting' WHERE state = 'running'")
         return stopped
+
+    # --- New looks for a universe ---
+
+    def look_requests(self, universe: str | None = None) -> list[LookRequest]:
+        """Oldest first."""
+        rows = self._db.execute(
+            "SELECT * FROM look_requests WHERE universe = coalesce(?, universe) ORDER BY id",
+            (universe,),
+        )
+        return [self._look_request(row) for row in rows]
+
+    def look_request(self, request_id: int) -> LookRequest:
+        row = self._db.execute("SELECT * FROM look_requests WHERE id = ?", (request_id,)).fetchone()
+        if row is None:
+            raise LookupError(f"There is no request {request_id}")
+        return self._look_request(row)
+
+    def ask_for_looks(self, universe: str, project_id: int, request: Mapping[str, Any]) -> int:
+        with transaction(self._db):
+            if any(one.state in ("waiting", "running") for one in self.look_requests(universe)):
+                raise NotAllowed("Claude is already making looks for this universe")
+            return self._db.execute(
+                "INSERT INTO look_requests (universe, project_id, request, created_at)"
+                " VALUES (?, ?, ?, ?)",
+                (universe, project_id, json.dumps(request), _now()),
+            ).lastrowid
+
+    def retry_looks(self, request_id: int) -> None:
+        """Goes on with a request that failed. Its finished parts are kept."""
+        with transaction(self._db):
+            asked = self.look_request(request_id)
+            if asked.state != "failed" or asked != self.look_requests(asked.universe)[-1]:
+                raise NotAllowed("Only the newest request can go on, if it failed")
+            self._set_look_request(request_id, "waiting")
+
+    def next_look_request(self) -> LookRequest | None:
+        return next((one for one in self.look_requests() if one.state == "waiting"), None)
+
+    def start_looks(self, request_id: int) -> None:
+        with transaction(self._db):
+            if self.look_request(request_id).state != "waiting":
+                raise NotAllowed("This request is not waiting")
+            self._set_look_request(request_id, "running")
+
+    def finish_looks(self, request_id: int, output: Any) -> None:
+        self._stop_looks(request_id, "done", output=json.dumps(output))
+
+    def fail_looks(self, request_id: int, error: str) -> None:
+        self._stop_looks(request_id, "failed", error=error)
+
+    def postpone_looks(self, request_id: int, reason: str) -> None:
+        self._stop_looks(request_id, "waiting", error=reason)
+
+    def _stop_looks(self, request_id: int, state: str, **values: str) -> None:
+        with transaction(self._db):
+            if self.look_request(request_id).state != "running":
+                raise NotAllowed("This request is not running")
+            self._set_look_request(request_id, state, **values)
+
+    def _set_look_request(
+        self, request_id: int, state: str, output: str | None = None, error: str | None = None
+    ) -> None:
+        self._db.execute(
+            "UPDATE look_requests SET state = ?, output = ?, error = ? WHERE id = ?",
+            (state, output, error, request_id),
+        )
+
+    @staticmethod
+    def _look_request(row: sqlite3.Row) -> LookRequest:
+        values = dict(row)
+        values["request"] = json.loads(values["request"])
+        values["output"] = None if values["output"] is None else json.loads(values["output"])
+        return LookRequest(**values)
 
     def add_voice_use(self, service: str, voice: str, characters: int) -> None:
         with transaction(self._db):

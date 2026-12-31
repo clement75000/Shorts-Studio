@@ -51,9 +51,14 @@ class Corrected:
 StepFunction = Callable[[Job], Any]
 
 
-LEARNING = "lessons"
+LEARNING, LOOKS = "lessons", "looks"
 # The storyboard corrects the shot list, and the final approval keeps parts of the 3D work.
 LESSONS_FROM = {"storyboard": "shot_list", "final_approval": "preview"}
+
+
+def looks_folder(data: Path, universe: str, request: int) -> Path:
+    """As deep as the folder of an attempt, so that the work finds the owner's folder alike."""
+    return data / LOOKS / universe / "requests" / str(request)
 
 
 class Worker:
@@ -64,13 +69,16 @@ class Worker:
         modules: Modules,
         data: Path,
         learns: bool = False,
+        looks: StepFunction | None = None,
     ):
-        """`learns` lets Claude turn the owner's notes into lessons for later videos."""
+        """`learns` lets Claude turn the owner's notes into lessons for later videos. `looks` makes
+        the new looks that the owner asks for on the Universes page."""
         self._store = store
         self._functions = functions
         self._modules = modules
         self._data = data
         self._learns = learns
+        self._looks = looks
         self._paused: dict[str, datetime] = {}  # steps that wait for the Claude plan
 
     def run_next(self) -> bool:
@@ -79,6 +87,8 @@ class Worker:
         now = datetime.now(UTC)
         self._paused = {step: until for step, until in self._paused.items() if until > now}
         self._learn()
+        if self._make_looks():
+            return True
         # A step that is not built yet simply waits for a newer version of the app.
         not_built = STEP_BY_NAME.keys() - self._functions.keys()
         ready = self._store.next_job(skip=not_built | self._paused.keys())
@@ -140,6 +150,45 @@ class Worker:
             self._record_error(attempt_id, step, folder, error)
         return True
 
+    def _make_looks(self) -> bool:
+        """The owner looks at the page and waits for this, so it comes before the next step."""
+        if self._looks is None or LOOKS in self._paused:
+            return False
+        asked = self._store.next_look_request()
+        if asked is None:
+            return False
+        project = self._store.project(asked.project_id)
+        folder = looks_folder(self._data, asked.universe, asked.id)
+        self._store.start_looks(asked.id)
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            chat.save_in(folder)
+            job = Job(
+                project=project,
+                step=LOOKS,
+                input=asked.request,
+                results=self._store.made(project.id),
+                choices={},
+                confirmed_by_owner={},
+                history=[],
+                other_titles=[],
+                lessons=[one.text for one in self._store.lessons(project.concept, "preview")],
+                feedback=None,
+                folder=folder,
+                modules=self._modules,
+            )
+            self._store.finish_looks(asked.id, self._looks(job))
+        except Paused as pause:
+            self._store.postpone_looks(asked.id, str(pause))
+        except PlanLimit as limit:
+            self._paused[LOOKS] = limit.until
+            self._store.postpone_looks(asked.id, str(limit))
+        except Exception as error:
+            self._store.fail_looks(asked.id, str(error) or type(error).__name__)
+            self._save_error(folder)
+            log.warning("The new looks stopped: %s", error)
+        return True
+
     def _learn(self) -> None:
         """Reads the owner's new notes. If that fails, the videos go on, and it tries later."""
         if not self._learns or LEARNING in self._paused:
@@ -162,6 +211,10 @@ class Worker:
         else:
             self._store.fail(attempt_id, message)
         log.warning("%s stopped: %s", step, message)
+        self._save_error(folder)
+
+    @staticmethod
+    def _save_error(folder: Path) -> None:
         try:
             (folder / "error.txt").write_text(traceback.format_exc(), encoding="utf-8")
         except OSError:
