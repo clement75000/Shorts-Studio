@@ -21,3 +21,7 @@
 </details>
 {% endif %}
 {% endmacro %}
+{# The one setting of the look that only this video tries. #}
+{% macro show_trial(trial) %}
+{% if trial %}<p><strong>This video tries something:</strong> {{ trial.name }} is {{ trial.after }}, not {{ trial.before }}. {{ trial.why }} If you do not like it, refuse the preview and say so. The next videos go back to the usual look.</p>{% endif %}
+{% endmacro %}

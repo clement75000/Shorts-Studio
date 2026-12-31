@@ -242,6 +242,7 @@ def fit(job: Job, concept: Concept, folders: Mapping[str, Path]) -> dict[str, An
         "problem": problem,
         "graphics": job.results[STEP].get("graphics", []),
         "graphics_problem": job.results[STEP].get("graphics_problem"),
+        "trial": job.results[STEP].get("trial"),
     }
 
 

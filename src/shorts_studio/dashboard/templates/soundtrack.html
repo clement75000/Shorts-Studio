@@ -7,7 +7,7 @@
   {% if music.samples %}
   <p class="when">Listen, then choose once for all the videos. Each one gets its own piece in this style.{% if not current %} If you choose nothing, this video has no music and you are asked again for the next one.{% endif %}</p>
   {% for sample in music.samples %}
-  <p><label><input form="decision" type="radio" name="music" value="{{ sample.style }}"> <strong>{{ sample.style|replace("-", " ")|capitalize }}</strong></label>: {{ sample.about }}. {{ sample.why }}</p>
+  <p><label><input form="decision" type="radio" name="music" value="{{ sample.style }}"> <strong>{{ sample.style|replace("-", " ")|capitalize }}</strong></label> {{ sample.about }}. {{ sample.why }}</p>
   <audio controls preload="none" src="{{ address }}/storyboard/{{ number }}/music/{{ sample.style }}"></audio>
   {% endfor %}
   {% if current %}<p><label><input form="decision" type="radio" name="music" value="keep" checked> Keep {{ current.style|replace("-", " ") if current.style else "no music" }}</label></p>{% endif %}
