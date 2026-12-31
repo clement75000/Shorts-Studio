@@ -12,7 +12,7 @@ Early development. The app finds and scores real story ideas with Claude, checks
 
 ## Install on Windows
 
-Run these commands in PowerShell. You need [Git](https://git-scm.com), Python 3.15 and Node.js, which checks the universe of a concept. If Python or Node.js is missing, install it, then open a new PowerShell window:
+Run these commands in PowerShell. You need [Git](https://git-scm.com), Python 3.15 and Node.js, which checks the universe of a concept and draws animated texts. If Python or Node.js is missing, install it, then open a new PowerShell window:
 
 ```powershell
 winget install --id Python.Python.3.15 --exact
@@ -65,7 +65,7 @@ The app uses your own Claude plan, never a paid key. It has its own sign-in, sep
 .\start.ps1
 ```
 
-This opens the dashboard, and installs the app first if needed. After an update, it also installs the libraries that changed. If Windows refuses to run the script, use `powershell -ExecutionPolicy Bypass -File .\start.ps1`.
+This opens the dashboard, and installs the app first if needed. After an update, it also installs the libraries that changed. The first start also installs [Remotion](https://www.remotion.dev), which will draw animated texts: about 550 MB, once. `.\.venv\Scripts\shorts-studio.exe texts check` tests it with a short video. If Windows refuses to run the script, use `powershell -ExecutionPolicy Bypass -File .\start.ps1`.
 
 Type a theme, such as "great inventions", and click **Find stories**. In the first video of a concept, Claude first proposes its universe: the look and the rules that all its videos will share. Approve it once, or say what to change. After you choose a story, its facts are checked on the web: open **Fact check** in the list of steps to see each claim with its sources. The app then writes a script from the proven facts and waits for your approval. Each of these steps uses some of your Claude plan; the fact check uses the most. Videos are kept in the `data` folder.
 

@@ -33,6 +33,7 @@ flowchart LR
 | Dashboard | FastAPI with server-rendered pages | Small, all Python, no separate front-end project |
 | 3D | Blender 5.2 LTS with EEVEE, run without its window | Supported until July 2028; EEVEE is Blender's fast renderer |
 | Editing | FFmpeg | Free, scriptable, handles captions and audio |
+| Animated texts | Remotion 4.0.553 with Node.js | Turns code into transparent pictures. Free for an individual |
 | Tests | pytest, run on Windows | Same system as the owner's computer |
 
 ### The owner's computer
@@ -255,6 +256,16 @@ What the owner types to start a video, such as "15 seconds, 3 shots", also reach
 - the art director gets its pages about the camera and about animation, for the motion score.
 
 The captions do not use it yet.
+
+**Animated texts** (owner's decision, 31 December 2026): Claude will design the captions, the countdown, the source note, the on-screen words and small graphics for each video, with Remotion and its skills. Three pull requests: the tool, the step, then the graphics. **Only the tool is built**: no step uses it yet, and the captions still come from FFmpeg.
+
+- A design is one file of code. Claude writes it and runs nothing; the app runs it. The project in `remotion/` holds the app's own design, `Standard.tsx`, which will be used when a design by Claude fails.
+- **Before the code runs**, `guard.mjs` reads it. It accepts a short list of imports, names and drawing elements, and refuses files, addresses, words written in the code, and anything that gives another picture each time.
+- **While it runs**, the security policy of the page blocks every other address, the dashboard included, and turning text into code. Tested on 31 December 2026 without the first protection: internet, local addresses, pictures, sockets and `eval` were all blocked. This is still not a perfect wall: the browser runs with the owner's account.
+- `Checker.tsx` measures every picture: each text is the right one at the right time, readable, large enough, inside the safe area, and never on another text.
+- The pictures are transparent PNG files in `data/texts`, in a folder named after everything that can change them. FFmpeg lays them over the video. Measured on the owner's computer for a video of 30 seconds: 18 seconds for the check, 26 for the preview's size, 37 for the full size.
+- Versions are exact, and packages may not run their own scripts. The app installs them at its start when the list changed: about 250 MB, and 305 MB for the browser.
+- **Licence**: free for an individual, also for monetized videos made by an automated app. A local render without a licence key reports nothing. Version 5 will change the licence a little: read it before upgrading. A company with more than three employees must pay.
 
 **The storyboard** (added on 30 December 2026): the owner must see the pictures before the long work. Two previews took more than two hours each, and about 100 minutes of that was Claude's 3D work, which the owner only saw at the end.
 

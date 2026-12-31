@@ -12,6 +12,7 @@ from shorts_studio.paths import CONCEPTS, DATA
 from shorts_studio.real_steps import update_skills
 from shorts_studio.settings import ConceptError
 from shorts_studio.skills import SkillError
+from shorts_studio.texts_tools import use_texts
 from shorts_studio.ttsforfree import SERVICE
 from shorts_studio.universe_tool import ToolError, check_skill
 from shorts_studio.voice_tools import use_voice
@@ -45,6 +46,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     voice.add_argument(
         "choice", nargs="?", choices=CHOICES, help="for use, and for check ttsforfree"
+    )
+    texts = commands.add_parser("texts", help="install Remotion, which draws the texts, or test it")
+    texts.add_argument(
+        "action",
+        choices=("install", "check"),
+        help="install gets its exact version; check draws a short test video",
     )
     dashboard = commands.add_parser("dashboard", help="open the dashboard in your browser")
     dashboard.add_argument("--demo", action="store_true", help="use fake tools and pretend videos")
@@ -112,6 +119,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if options.choice and options.action != "use" and not checks:
             parser.error("write: voice use, then a voice, or: voice check ttsforfree")
         return use_voice(options.action, options.choice)
+    elif options.command == "texts":
+        return use_texts(options.action)
     elif options.command == "dashboard":
         return run_dashboard(options.demo, options.port, not options.no_browser)
     else:

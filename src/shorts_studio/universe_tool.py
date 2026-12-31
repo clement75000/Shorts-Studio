@@ -1,7 +1,6 @@
 """Runs the script of the universe-architect skill, which checks and releases a universe.
 
-It is the only file that starts Node.js. Claude never runs this script: the app gives it fixed
-commands, in a clean environment.
+Claude never runs this script: the app gives it fixed commands, in a clean environment.
 """
 
 import os
@@ -11,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from shorts_studio.claude_code import ALLOWED_VARIABLES
+from shorts_studio.node import ToolError, check_node
 from shorts_studio.skills import Skill
 from shorts_studio.universe import PACKAGES, Universe, load_universe
 
@@ -18,24 +18,9 @@ SKILL = Skill("universe", "universe-architect")
 SCRIPT = "scripts/universe.mjs"
 EXAMPLE = "examples/plumb"
 SECONDS = 60  # for one command
-INSTALL = "winget install --id OpenJS.NodeJS.LTS --exact"
 UNFINISHED = ": still to write: "
 # Every character needs a picture for image models. Here, Blender builds them from the words.
 NOT_FOR_US = "no approved reference picture"
-
-
-class ToolError(Exception):
-    """The script could not run, or did not do its work. The message is for the owner."""
-
-
-def check_node() -> str:
-    program = shutil.which("node")
-    if program is None:
-        raise ToolError(
-            f"Node.js is not installed, and the universe skill needs it. Run in PowerShell:"
-            f" {INSTALL}. Then start the app again from a new window"
-        )
-    return program
 
 
 def check(folder: Path) -> tuple[list[str], list[str]]:

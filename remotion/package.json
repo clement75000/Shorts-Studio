@@ -1,0 +1,34 @@
+{
+  "name": "shorts-studio-texts",
+  "description": "The animated texts of the videos, drawn by Remotion",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@babel/parser": "8.1.9",
+    "@babel/traverse": "8.1.8",
+    "@fontsource/anton": "6.0.2",
+    "@fontsource/baloo-2": "6.0.2",
+    "@fontsource/bitter": "6.0.2",
+    "@fontsource/montserrat": "6.0.2",
+    "@remotion/bundler": "4.0.553",
+    "@remotion/layout-utils": "4.0.553",
+    "@remotion/renderer": "4.0.553",
+    "@remotion/rough-notation": "4.0.553",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.553"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "typescript": "7.1.2"
+  },
+  "overrides": {
+    "ws": "8.23.4"
+  }
+}

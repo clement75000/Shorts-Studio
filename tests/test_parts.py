@@ -87,7 +87,9 @@ class Studio:
         self.concept = replace(CONCEPT, universe=world)
         self.claude, self.engine = Keeper(), Stand()
         fakes = fake_modules()
-        tools = Modules(self.claude, fakes.voice, self.engine, fakes.youtube, fakes.pages)
+        tools = Modules(
+            self.claude, fakes.voice, self.engine, fakes.youtube, fakes.pages, fakes.texts
+        )
         self.concepts = {CONCEPT.id: self.concept}
         functions = real_functions(self.concepts)
         steps = {name: functions[name] for name in ("storyboard", "final_approval")}

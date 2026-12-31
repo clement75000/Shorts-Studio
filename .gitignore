@@ -44,3 +44,6 @@ dist/
 
 # A universe that is being copied to its place
 /universes/.new-*/
+
+# The packages of Remotion, and its browser
+node_modules/
