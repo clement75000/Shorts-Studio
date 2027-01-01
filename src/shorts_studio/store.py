@@ -6,8 +6,8 @@ this file, so the worker and the dashboard cannot skip an approval or publish tw
 
 import json
 import sqlite3
-from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import astuple, dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -21,6 +21,7 @@ from shorts_studio.steps import (
     Approval,
     check_steps,
 )
+from shorts_studio.usage import Conversation
 
 SHOTS = "shot_list"
 
@@ -515,6 +516,50 @@ class Store:
             (_now()[:7],),
         )
         return {row["service"]: row["total"] for row in rows}
+
+    # --- What Claude uses ---
+
+    def claude_use(
+        self,
+        project_id: int,
+        step: str,
+        attempt_id: int | None = None,
+        look_request_id: int | None = None,
+    ) -> Callable[[Conversation], None]:
+        """Saves each conversation with Claude that it gets, as part of this work."""
+
+        def save(talk: Conversation) -> None:
+            place = (project_id, attempt_id, look_request_id, step, talk.task, talk.started_at)
+            how = (talk.seconds, talk.turns, talk.ended, talk.complete, talk.count)
+            with transaction(self._db):
+                talk_id = self._db.execute(
+                    "INSERT INTO claude_talks (project_id, attempt_id, look_request_id, step, task,"
+                    " started_at, seconds, turns, ended, complete, count)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (*place, *how),
+                ).lastrowid
+                self._db.executemany(
+                    "INSERT INTO claude_models (talk_id, model, fresh, kept, again, written, value)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    [(talk_id, *astuple(one)) for one in talk.models],
+                )
+
+        return save
+
+    def has_claude_use(self, attempt_id: int | None, look_request_id: int | None) -> bool:
+        found = self._db.execute(
+            "SELECT 1 FROM claude_talks WHERE attempt_id = ? OR look_request_id = ?",
+            (attempt_id, look_request_id),
+        )
+        return found.fetchone() is not None
+
+    def add_wait(self, step: str, reason: str, until: datetime) -> None:
+        """The limit of the Claude plan is reached, so this work waits."""
+        with transaction(self._db):
+            self._db.execute(
+                "INSERT INTO claude_waits (step, reason, started_at, until) VALUES (?, ?, ?, ?)",
+                (step, reason, _now(), until.astimezone(UTC).isoformat(timespec="milliseconds")),
+            )
 
     # --- Lessons ---
 

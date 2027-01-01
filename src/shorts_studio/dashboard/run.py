@@ -20,6 +20,7 @@ from shorts_studio import (
     remotion_engine,
     skills,
     soundtrack_upgrade,
+    usage_import,
 )
 from shorts_studio.concepts import Concept, load_concepts
 from shorts_studio.dashboard.app import create_app
@@ -169,8 +170,10 @@ def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -
                 skills.use(home.data)
                 update_skills()  # before any step reads them
                 with closing(open_database(home.database)) as connection:
-                    for problem in publish_kit.make_missing(Store(connection), home.data):
+                    store = Store(connection)
+                    for problem in publish_kit.make_missing(store, home.data):
                         print(problem)
+                    usage_import.run(store, home.data)
                 remotion_engine.prepare()
                 modules = real_modules(home.data)
                 if missing := modules.music[0].missing():

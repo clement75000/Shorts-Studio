@@ -179,7 +179,7 @@ def at_work(job: Job, name: str, concept: Concept | None) -> Iterator[Delivery]:
     save()
     try:
         with chat.about(TASKS[name].work), usage.light(TASKS[name].light):
-            with usage.collect() as used:
+            with usage.about(name), usage.collect() as used:
                 yield delivery
     except BaseException as error:
         entry["state"] = "waiting" if isinstance(error, Paused | PlanLimit) else "stopped"

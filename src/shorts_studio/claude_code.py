@@ -162,18 +162,21 @@ class ClaudeCode:
             arguments.append(f"--model={LIGHT_MODEL}")
         if tools:
             arguments.append(f"--allowedTools={','.join(tools)}")
-        talk = Talk(prompt)
+        talk, meter = Talk(prompt), usage.Meter()
         try:
-            answer = self._talk(talk, arguments, work_folder, prompt, tools, works, on_open)
+            answer = self._talk(talk, meter, arguments, work_folder, prompt, tools, works, on_open)
         except BaseException as error:
             talk.stopped(error)
+            meter.close(error)
             raise
         talk.answer(answer)
+        meter.close()
         return answer
 
     def _talk(
         self,
         talk: Talk,
+        meter: usage.Meter,
         arguments: list[str],
         work_folder: Path,
         prompt: str,
@@ -185,6 +188,7 @@ class ClaudeCode:
         with self._run(arguments, work_folder, prompt, works) as events:
             for event in events:
                 talk.event(event)
+                meter.event(event)
                 match event.get("type"), event.get("subtype"):
                     case "system", "init":
                         _check_isolation(event, tools)
@@ -196,7 +200,6 @@ class ClaudeCode:
                         self._note_limit(event.get("rate_limit_info") or {})
                     case "result", _:
                         result = event
-                        usage.note(event)
         if not result:
             raise ClaudeError("Claude Code stopped without an answer")
         return self._answer(result, started)

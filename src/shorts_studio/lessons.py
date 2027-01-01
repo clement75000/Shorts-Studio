@@ -17,6 +17,8 @@ LONGEST_LESSON = 300
 MOST_FROM_ONE_NOTE = 3
 LONGEST_RESULT = 8000  # characters of the result that Claude sees
 
+LESSONS = "lessons"  # the step and the task of this work, which belongs to no attempt
+
 # The work that lessons are for. Each prompt of Claude's gets its own.
 APP = "app"
 FOR = {
@@ -98,7 +100,8 @@ def learn(store: Store, claude: Claude) -> None:
             "for": one_of(FOR),
             "lesson": TEXT | {"description": f"At most {LONGEST_LESSON} characters"},
         }
-        with usage.light():
+        save = store.claude_use(note.project_id, LESSONS)
+        with usage.light(), usage.about(LESSONS), usage.recorded(save):
             answer = claude.ask(
                 _prompt(store, note, known), fields({"lessons": list_of(fields(kinds))})
             )

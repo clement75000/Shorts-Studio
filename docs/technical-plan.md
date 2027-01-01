@@ -170,6 +170,9 @@ After a video is published, the dashboard offers to delete its temporary frames 
 | `approvals` | What was approved, when, which attempts, which item if there were several, and which step a refusal is for |
 | `lessons` | What the owner's notes and the art director teach for later videos, with where each one comes from |
 | `voice_usage` | Characters sent per service, voice and month |
+| `claude_talks` | Every conversation with Claude: its video, step, attempt and task, when it started, how long it took and how it ended |
+| `claude_models` | What each model used in a conversation, in tokens, and its value at the prices of the API |
+| `claude_waits` | When the limit of the Claude plan stopped a step, and until when |
 | `publications` | Unique code, YouTube ID, schedule, publishing details, status |
 | `metrics` | Results per video per day |
 | `retention` | Audience retention along each video, with the date read |
@@ -478,11 +481,20 @@ Automated tests use only the fakes. They never call Claude, edge-tts, Azure, TTS
 
 **Using less of the plan** (added on 1 January 2027)
 
-- At the end of each conversation, Claude Code says how many tokens it used. `usage.py` keeps the numbers with the task in `skills.json`, and "Skills at work" shows them for each task and for the whole video, with the refused attempts. A conversation that the app stops before its end is not counted. Work from before this version has no numbers.
+- At the end of each conversation, Claude Code says how many tokens it used. `usage.py` keeps the numbers with the task in `skills.json`, and "Skills at work" shows them for each task and for the whole video, with the refused attempts. Work from before this version has no numbers.
 - Simple tasks use a lighter model (`LIGHT_MODEL`, Sonnet): the lessons, the choice of voices, the plan of the soundtrack and the description of pictures from the web. All others use the model that Claude Code gives to the owner's plan. **Not tested:** whether the owner hears or sees a difference in these four.
 - The review of the shot list no longer gets the pages twice that are already in the planner's brief.
 - The voices and the soundtrack get a short version of the universe, which the app makes from the packages for writing and for pictures: every anchor and prohibition, the identity, the rules for the sound, and who the characters are. The rules about pictures stay out.
 - Refused idea: using the art director's pictures again in the preview. They are made out of order, and a simulation such as cloth or smoke needs every picture before, so the preview could flicker.
+
+**What each conversation used** (added on 1 January 2027)
+
+- `usage.Meter`, in the Claude module, measures every conversation, and the worker gives it to the store. A new step is therefore counted without any work. A problem here never stops a step.
+- The numbers come from `modelUsage`, which also counts the helper models of Claude Code, such as the one that reads web pages. `usage` leaves them out.
+- **The value in dollars is not money that the owner paid.** It is Claude Code's own estimate at the prices of the API, and the owner uses a plan. It is only good to compare the work, and every page must say so. A model without a known price has no value, never zero.
+- A conversation that is cut keeps what was sent, and is marked: Claude Code only says at the end how much Claude wrote.
+- The fact check and the lessons count too. `shorts-studio claude check` does not.
+- Work from before is read once from `skills.json` (`usage_import.py`). It has no value, and no split between models if there were several.
 
 **Showing the conversations** (added on 30 December 2026)
 

@@ -127,6 +127,49 @@ MIGRATIONS = (
     CREATE UNIQUE INDEX one_look_request ON look_requests(universe)
         WHERE state IN ('waiting', 'running');
     """,
+    # What each conversation with Claude used, and when the limit of the plan stopped the work. The
+    # value is an estimate at the prices of the API, in dollars: the owner does not pay it. The
+    # step is also "looks" or "lessons", which have no attempt: then the video is the one whose
+    # scenes or note were used.
+    """
+    CREATE TABLE claude_talks (
+        id INTEGER PRIMARY KEY,
+        project_id INTEGER NOT NULL REFERENCES projects(id),
+        attempt_id INTEGER REFERENCES attempts(id),
+        look_request_id INTEGER REFERENCES look_requests(id),
+        step TEXT NOT NULL,
+        task TEXT NOT NULL,
+        started_at TEXT NOT NULL,
+        seconds INTEGER NOT NULL,
+        turns INTEGER NOT NULL,
+        ended TEXT NOT NULL CHECK (
+            ended IN ('answered', 'failed', 'limit', 'stopped', 'not_known')
+        ),
+        complete INTEGER NOT NULL CHECK (complete IN (0, 1)),
+        count INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX talks_by_time ON claude_talks(started_at);
+    CREATE INDEX talks_by_video ON claude_talks(project_id);
+
+    CREATE TABLE claude_models (
+        talk_id INTEGER NOT NULL REFERENCES claude_talks(id),
+        model TEXT NOT NULL,
+        fresh INTEGER NOT NULL,
+        kept INTEGER NOT NULL,
+        again INTEGER NOT NULL,
+        written INTEGER NOT NULL,
+        value REAL,
+        PRIMARY KEY (talk_id, model)
+    ) STRICT;
+
+    CREATE TABLE claude_waits (
+        id INTEGER PRIMARY KEY,
+        step TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        started_at TEXT NOT NULL,
+        until TEXT NOT NULL
+    ) STRICT;
+    """,
 )
 
 
