@@ -14,7 +14,7 @@ from typing import Any
 from shorts_studio.database import transaction
 from shorts_studio.steps import (
     CONCEPT,
-    OVER_THE_PICTURES,
+    ONLY_THERE,
     PUBLISH,
     REDONE_BY,
     STEP_BY_NAME,
@@ -198,9 +198,9 @@ class Store:
                 (project_id, source, source),
             ).fetchone()
             # A new plan changes the 3D work too, so the preview also hears that note. A note for
-            # the texts or the sound is only for them: it must not start the 3D work again.
+            # the texts, the sound or the voices is only for them, not for the 3D work.
             goes_to = row["redo"] if row else None
-            also_mine = source == step and goes_to not in OVER_THE_PICTURES
+            also_mine = source == step and goes_to not in ONLY_THERE
             is_mine = row and (goes_to in (None, step) or also_mine)
             if is_mine and not row["approved"]:
                 found.append((row["id"], row["note"]))

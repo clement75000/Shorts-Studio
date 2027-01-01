@@ -59,6 +59,7 @@ def protect_voices(monkeypatch: pytest.MonkeyPatch) -> None:
         pytest.fail("A test tried to call TTSForFree")
 
     monkeypatch.setattr(azure_voice, "ask_azure", refuse)
+    monkeypatch.setattr(azure_voice, "ask_voices", refuse)
     monkeypatch.setattr(ttsforfree, "ask_service", refuse_service)
     monkeypatch.setattr(voice_tools, "play", lambda _: None)  # tests stay silent
     yield

@@ -14,8 +14,8 @@ from shorts_studio.casting import BadCast, choose_voices, skill_rules
 from shorts_studio.concepts import load_concept
 from shorts_studio.database import open_database
 from shorts_studio.fakes import FakeActors, FakeClaude, FakeCompany
-from shorts_studio.modules import Part, VoiceError
-from shorts_studio.narration import NarrationError, narrate
+from shorts_studio.modules import Actor, Part, Take, VoiceError, VoiceUnavailable, Word
+from shorts_studio.narration import NarrationError, heard_words, narrate, prepare
 from shorts_studio.store import Store
 from shorts_studio.ttsforfree import (
     JobFailed,
@@ -195,7 +195,10 @@ def test_only_natural_voices_of_the_plan_are_offered(service):
 def test_the_lines_are_asked_in_one_request_and_only_once(service, tmp_path):
     voices = SavedActors(TTSForFree(), tmp_path)
     files = voices.speak_all(PARTS, "en", tmp_path)
-    assert [file.read_bytes() for file in files] == [b"sound of /1/0.mp3", b"sound of /1/1.mp3"]
+    assert [take.audio.read_bytes() for take in files] == [
+        b"sound of /1/0.mp3",
+        b"sound of /1/1.mp3",
+    ]
     assert used(tmp_path) == {"ttsforfree": 25}
 
     new = Part("Goodbye.", AVA)
@@ -271,9 +274,9 @@ def test_audio_comes_only_from_the_service(service, address):
 
 
 def test_the_choice_of_service_decides_who_speaks(service, tmp_path):
-    assert ChosenVoice(tmp_path).company() is None
     save_settings(tmp_path, VoiceSettings("ttsforfree"))
-    assert ChosenVoice(tmp_path).company().actors("en")[0].name == AVA
+    [company] = ChosenVoice(tmp_path).companies()
+    assert [actor.key for actor in company.actors("en")] == ["en-us-avamultilingual", "en-us-guy"]
 
 
 def test_the_check_speaks_once_and_plays_it(service, tmp_path, capsys, monkeypatch):
@@ -348,17 +351,124 @@ def test_a_bad_choice_is_corrected_once(tmp_path):
         choose_voices(job, CONCEPT, LINES, FakeActors().actors("en"))
 
 
-def test_ava_tells_the_first_story_without_a_question(service, tmp_path):
-    job = make_job(tmp_path)
-    cast = choose_voices(job, CONCEPT, LINES[:1], TTSForFree().actors("en"))
-    assert [person["voice"] for person in cast] == [AVA]
+PEOPLE = [
+    Actor("Ava (Natural)", "female", "en-US", "en-us-ava"),
+    Actor("AvaMultilingual (Natural)", "female", "en-US", "en-us-avamultilingual"),
+    Actor("Guy (Natural)", "male", "en-US", "en-us-guy"),
+    Actor("Jenny (Natural)", "female", "en-US", "en-us-jenny"),
+]
+
+
+def keep(folder: Path, **narrators) -> None:
+    kept = {series: {"narrator": voice} for series, voice in narrators.items()}
+    (folder / casting.KEPT).write_text(json.dumps(kept), encoding="utf-8")
+
+
+def test_a_new_series_never_gets_the_usual_voice(tmp_path):
+    job = make_job(tmp_path, [voices(narrator=1)])
+    cast = choose_voices(job, CONCEPT, LINES[:1], PEOPLE)
+    assert [person["voice"] for person in cast] == ["Guy (Natural)"]
+    assert "Ava" not in job.modules.claude.prompts[0]
+
+    job = make_job(tmp_path, [voices(narrator=1)], feedback="I want Ava back")
+    assert choose_voices(job, CONCEPT, LINES[:1], PEOPLE)[0]["voice"] == "Ava (Natural)"
+
+
+def test_a_voice_that_nobody_chose_does_not_stay(tmp_path):
+    keep(tmp_path, tiny_stories="Ava (Natural)")  # as the first version saved it
+    job = make_job(tmp_path, [voices(narrator=2)])
+    assert choose_voices(job, CONCEPT, LINES[:1], PEOPLE)[0]["voice"] == "Jenny (Natural)"
+
+
+def test_two_series_never_share_a_narrator(tmp_path):
+    keep(tmp_path, other={"voice": "en-US-GuyNeural", "key": "en-us-guy"})
+    job = make_job(tmp_path, [voices(narrator=1), voices(narrator=2)])
+    cast = choose_voices(job, CONCEPT, LINES[:1], PEOPLE)
+    assert cast[0]["voice"] == "Jenny (Natural)"
+    first, second = job.modules.claude.prompts
+    assert "never give them to the narrator: 1" in first
+    assert "already tells another series" in second
+
+
+# --- When a service cannot speak ---
+
+
+class Unavailable(FakeActors):
+    service = "broken"
+
+    def __init__(self, error=None):
+        super().__init__()
+        self.error = error or VoiceUnavailable("10 a day")
+
+    def actors(self, language):
+        raise self.error
+
+
+def company_of(*people):
+    return SimpleNamespace(companies=lambda: [*people])
+
+
+def test_another_service_speaks_and_the_page_says_why(tmp_path):
+    people = FakeActors()
+    job = make_job(tmp_path, [voices(narrator=1, fox=4)], voice=company_of(Unavailable(), people))
+    result = narrate(job, CONCEPT, tmp_path)
+    assert (result["service"], result["instead_of"]) == ("fake", "broken: 10 a day")
+    assert len(people.asked) == 2
+
+    with pytest.raises(NarrationError, match="No voice can speak now. broken"):
+        narrate(make_job(tmp_path, voice=company_of(Unavailable())), CONCEPT, tmp_path)
+
+
+def test_a_lost_answer_never_goes_to_another_service(tmp_path):
+    people = FakeActors()
+    voice = company_of(Unavailable(LostAnswer("no answer")), people)
+    with pytest.raises(LostAnswer):
+        narrate(make_job(tmp_path, voice=voice), CONCEPT, tmp_path)
+    assert not people.asked
+
+
+def test_a_service_is_only_unavailable_if_nothing_was_paid(service, tmp_path):
+    voices = SavedActors(TTSForFree(), tmp_path)
+    service.error = Reply(429, b"")
+    with pytest.raises(VoiceUnavailable, match="10 a day"):
+        voices.actors("en")
+    service.error = None
+    service.credits = 1
+    with pytest.raises(VoiceUnavailable, match="nothing was sent"):
+        voices.speak_all(PARTS, "en", tmp_path)
+    service.credits = 2000
+    service.lose_next = True
+    with pytest.raises(LostAnswer):
+        voices.speak_all(PARTS, "en", tmp_path)
+    service.error = Reply(429, b"")  # the audio of the lost request may exist
+    with pytest.raises(ServiceError, match="10 a day"):
+        voices.actors("en")
+
+
+def test_the_same_voice_goes_on_at_another_service(tmp_path):
+    keep(tmp_path, tiny_stories={"voice": "Guy (Natural)", "key": "en-us-guy"})
+    azure = [Actor("en-US-GuyNeural", "male", "en-US", "en-us-guy")]
+    cast = choose_voices(make_job(tmp_path), CONCEPT, LINES[:1], azure)  # without a question
+    assert cast[0]["voice"] == "en-US-GuyNeural"
+
+
+@pytest.mark.parametrize("speed", [0, 10])
+def test_exact_times_move_with_the_silence_that_was_cut(speed):
+    text, places = prepare([{"id": "line-1", "spoken": "Two feet."}], {})
+    said = (Word("Two", 0.5, 0.9), Word("feet", 1.0, 1.4))
+    clip = sound.Clip(sound.array("h", bytes(2 * sound.RATE)), ((0.03, 0.9),), 0.4)
+    words = heard_words(text, places, Take(Path(), said), clip, 10, speed)
+    faster = 1 + speed / 100
+    assert words[0]["start"] == pytest.approx(10 + 0.5 / faster - 0.4, abs=0.002)
+    assert words[1]["end"] == pytest.approx(10 + min(1.4 / faster - 0.4, 1), abs=0.002)
+    assert heard_words(text, places, Take(Path()), clip, 10, speed) is None
 
 
 def test_the_narrator_keeps_the_voice_and_a_visitor_does_not(tmp_path):
     first = make_job(tmp_path, [voices(narrator=2, fox=4)])
     narrate(first, CONCEPT, tmp_path)
     kept = json.loads((tmp_path / casting.KEPT).read_text(encoding="utf-8"))
-    assert kept == {"tiny_stories": {"narrator": "Bea"}}
+    assert kept == {"tiny_stories": {"narrator": {"voice": "Bea", "key": ""}}}
 
     second = make_job(tmp_path, [voices(narrator=2, fox=3)])
     narrate(second, CONCEPT, tmp_path)

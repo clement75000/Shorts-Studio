@@ -10,10 +10,11 @@
 <p><strong>Who speaks</strong></p>
 <ul>
   {% for person in speech.cast %}
-  <li><strong>{{ person.name }}</strong>: {{ person.voice|replace("(Natural)", "") }}, {{ person.gender }}. {{ person.why }}</li>
+  <li><strong>{{ person.name }}</strong>: {{ person.voice|replace("(Natural)", "")|replace("Neural", "") }}, {{ person.gender }}. {{ person.why }}</li>
   {% endfor %}
 </ul>
-<p class="when">This service gives no time for each word, so the moment when a word lights up in the captions is estimated.</p>
+{% if not speech.exact_words %}<p class="when">This service gives no time for each word, so the moment when a word lights up in the captions is estimated.</p>{% endif %}
+{% if speech.instead_of %}<p class="error">Another service speaks this time, because the first one could not. {{ speech.instead_of }}</p>{% endif %}
 {% endif %}
 <p>{{ "%.1f"|format(speech.seconds) }} seconds{% if speech.speed %}, spoken {{ speech.speed }}% faster to fit{% endif %}. Voice: {{ speech.voice }} ({{ speech.service }}).</p>
 {% if speech.said %}<p>Names respelled for the voice: {% for name, said in speech.said.items() %}{{ name }} as “{{ said }}”{{ ", " if not loop.last }}{% endfor %}.</p>{% endif %}

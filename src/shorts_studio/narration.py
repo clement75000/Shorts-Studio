@@ -3,6 +3,7 @@
 Those times set the length of the shots and the captions.
 """
 
+import logging
 import re
 import tomllib
 from collections.abc import Mapping, Sequence
@@ -13,8 +14,10 @@ from typing import Any
 from shorts_studio import casting, sound
 from shorts_studio.concepts import Concept
 from shorts_studio.dialogue import speaker, speakers
-from shorts_studio.modules import Part, VoiceActors, Word
+from shorts_studio.modules import Part, Take, VoiceActors, VoiceUnavailable, Word
 from shorts_studio.worker import Job
+
+log = logging.getLogger(__name__)
 
 FASTEST = 12  # percent; faster than this sounds rushed
 FARTHEST = 40  # characters; a piece found farther ahead is another word that looks the same
@@ -39,14 +42,22 @@ def narrate(job: Job, concept: Concept, pronunciations: Path) -> Any:
     if not lines:
         raise NarrationError("The script has nothing to say. Run the script step again")
     names = load_names(pronunciations / f"{job.project.language}.toml")
-    # A service with many voices, such as TTSForFree. The others only have a narrator.
-    company = getattr(job.modules.voice, "company", lambda: None)()
-    if company is not None:
-        return perform(job, concept, company, lines, names)
+    # The services with many voices. The draft voice only has a narrator.
+    refusals = []
+    for company in getattr(job.modules.voice, "companies", list)():
+        try:
+            result = perform(job, concept, company, lines, names)
+        except VoiceUnavailable as error:
+            log.warning("%s cannot speak: %s", company.service, error)
+            refusals.append(f"{company.service}: {error}")
+            continue
+        return result | {"instead_of": " ".join(refusals)}
+    if refusals:
+        raise NarrationError(f"No voice can speak now. {' '.join(refusals)}")
     if speakers(job.results["script"]):
         raise NarrationError(
-            "Characters speak in this script, and the voice in use only has a narrator. Choose the"
-            " one with many voices: shorts-studio voice use ttsforfree. Then run this step again"
+            "Characters speak in this script, and the voice in use only has a narrator. Let"
+            " Claude choose the voices: shorts-studio voice use auto. Then run this step again"
         )
     text, places = prepare(lines, names)
 
@@ -106,20 +117,22 @@ def perform(
         Part(text, voices[said_by[line["id"]]])
         for (text, _), line in zip(texts, lines, strict=True)
     ]
-    files = company.speak_all(parts, language, job.folder)
+    takes = company.speak_all(parts, language, job.folder)
 
     audio, speed = job.folder / "voice.audio", 0
-    clips = [sound.read_line(file) for file in files]
+    clips = [sound.read_line(take.audio) for take in takes]
     starts, seconds = sound.join(clips, audio)
     if seconds > concept.longest:
         speed = _faster(seconds, concept)
-        clips = [sound.read_line(file, speed) for file in files]
+        clips = [sound.read_line(take.audio, speed) for take in takes]
         starts, seconds = sound.join(clips, audio)
         if seconds > concept.longest:
             raise _too_long(seconds, concept)
-    words = []
-    for (_, places), clip, start in zip(texts, clips, starts, strict=True):
-        words += share_words(places, clip, start)
+    words, exact = [], True
+    for (text, places), take, clip, start in zip(texts, takes, clips, starts, strict=True):
+        heard = heard_words(text, places, take, clip, start, speed)
+        exact = exact and heard is not None
+        words += heard or share_words(places, clip, start)
     casting.remember(job, concept, cast)
     said = " ".join(text for text, _ in texts)
     return {
@@ -134,7 +147,25 @@ def perform(
         "said": {name: heard for name, heard in names.items() if heard in said},
         "cast": cast,
         "credits_left": company.credits(),
+        "exact_words": exact,
     }
+
+
+def heard_words(
+    text: str, places: Sequence[Place], take: Take, clip: sound.Clip, start: float, speed: int
+) -> list[dict[str, Any]] | None:
+    """When each word of a line is said, if the service told it. The silence before it was cut."""
+    if not take.words:
+        return None
+    try:
+        words = time_words(text, places, take.words)
+    except NarrationError:
+        return None  # the times are of no use, and the sound is good
+
+    def moment(time: float) -> float:
+        return round(start + min(max(time / (1 + speed / 100) - clip.cut, 0), clip.seconds), 3)
+
+    return [word | {name: moment(word[name]) for name in ("start", "end")} for word in words]
 
 
 def share_words(places: Sequence[Place], clip: sound.Clip, start: float) -> list[dict[str, Any]]:

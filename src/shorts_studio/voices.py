@@ -17,9 +17,20 @@ from pathlib import Path
 
 import edge_tts
 
-from shorts_studio.azure_voice import OMNI, STANDARD, AzureVoice
+from shorts_studio import azure_voice
+from shorts_studio.azure_voice import STANDARD, AzureVoice
 from shorts_studio.database import open_database
-from shorts_studio.modules import Actor, Part, Speech, Voice, VoiceActors, VoiceError, Word
+from shorts_studio.modules import (
+    Actor,
+    Part,
+    Speech,
+    Take,
+    Voice,
+    VoiceActors,
+    VoiceError,
+    VoiceUnavailable,
+    Word,
+)
 from shorts_studio.store import Store
 from shorts_studio.ttsforfree import JobFailed, LostAnswer, TTSForFree
 
@@ -135,7 +146,16 @@ class SavedActors:
         self.service, self.is_draft = service.service, service.is_draft
 
     def actors(self, language: str) -> list[Actor]:
-        return self._service.actors(language)
+        try:
+            return self._service.actors(language)
+        except VoiceError as error:
+            if self._waits_for_audio():
+                raise  # another service would speak again what may be paid already
+            raise VoiceUnavailable(str(error)) from error
+
+    def _waits_for_audio(self) -> bool:
+        notes = self._folder.glob("*.job")
+        return any(time.time() - note.stat().st_mtime <= OLDEST_JOB for note in notes)
 
     def credits(self) -> float | None:
         try:
@@ -144,7 +164,7 @@ class SavedActors:
             log.warning("The credits left are not known: %s", error)
             return None
 
-    def speak_all(self, parts: Sequence[Part], language: str, folder: Path) -> list[Path]:
+    def speak_all(self, parts: Sequence[Part], language: str, folder: Path) -> list[Take]:
         self._folder.mkdir(parents=True, exist_ok=True)
         saved = {part: self._folder / f"{self._name(part)}.audio" for part in parts}
         if missing := [part for part, path in saved.items() if not path.is_file()]:
@@ -154,8 +174,8 @@ class SavedActors:
                 os.replace(new, saved[part])
         copies = []
         for number, part in enumerate(parts, 1):
-            copies.append(folder / f"part-{number:02}.audio")
-            shutil.copyfile(saved[part], copies[-1])
+            copies.append(Take(folder / f"part-{number:02}.audio"))
+            shutil.copyfile(saved[part], copies[-1].audio)
         return copies
 
     def _name(self, *parts: Part) -> str:
@@ -166,9 +186,13 @@ class SavedActors:
         note = self._folder / f"{self._name(*parts)}.job"
         job = self._earlier_job(note, parts)
         if job is None:
-            left, cost = self._service.credits(), self._service.cost(parts)
+            note.unlink(missing_ok=True)  # the service does not know that request
+            try:
+                left, cost = self._service.credits(), self._service.cost(parts)
+            except VoiceError as error:
+                raise VoiceUnavailable(str(error)) from error
             if left is not None and cost > left:
-                raise VoiceError(
+                raise VoiceUnavailable(
                     f"These lines need about {cost:,.0f} credits of TTSForFree, and {left:,.0f} are"
                     " left on your account, so nothing was sent"
                 )
@@ -181,9 +205,9 @@ class SavedActors:
                 job = self._service.start(parts, language)
             except LostAnswer:
                 raise  # the note stays: the next try looks for this request
-            except VoiceError:
+            except VoiceError as error:  # refused, so nothing was made
                 note.unlink()
-                raise
+                raise VoiceUnavailable(str(error)) from error
             _write_job(note, job)
         try:
             sounds = self._service.collect(job, len(parts))
@@ -212,53 +236,85 @@ def _write_job(note: Path, job: int | None) -> None:
     os.replace(new, note)
 
 
+class AzureActors:
+    """Azure's standard voices, one for each speaker. It tells when each word is said."""
+
+    service, is_draft = AzureVoice.service, AzureVoice.is_draft
+
+    def __init__(self, region: str, data: Path):
+        self._region = region
+        self._data = data
+
+    def actors(self, language: str) -> list[Actor]:
+        try:
+            return azure_voice.actors(language, self._region)
+        except VoiceError as error:
+            raise VoiceUnavailable(str(error)) from error
+
+    def credits(self) -> float | None:
+        return None
+
+    def speak_all(self, parts: Sequence[Part], language: str, folder: Path) -> list[Take]:
+        takes = []
+        for number, part in enumerate(parts, 1):
+            voice = SavedVoice(AzureVoice(self._region, part.actor), self._data)
+            speech = voice.speak(part.text, folder / f"part-{number:02}.audio")
+            takes.append(Take(speech.audio, speech.words))
+        return takes
+
+
 # --- Which voice is in use --------------------------------------------------------------------
 
-CHOICES = ("draft", "azure", "azure-omni", "ttsforfree")
+AUTO = "auto"  # TTSForFree, or Azure if it cannot speak
+CHOICES = (AUTO, TTSForFree.service, AzureVoice.service, "draft")
+# In the first version, one voice was the same for every video. Claude chooses since the second.
+VERSION = 2
+FIRST_CHOICES = ("draft", "azure", "azure-omni", "ttsforfree")
 
 
 @dataclass(frozen=True)
 class VoiceSettings:
-    use: str = "draft"
+    use: str = AUTO
     region: str = "francecentral"
 
 
 def load_settings(data: Path) -> VoiceSettings:
     path = data / "voice-settings.json"
     try:
-        settings = VoiceSettings(**json.loads(path.read_text(encoding="utf-8")))
+        values = json.loads(path.read_text(encoding="utf-8"))
+        version = values.pop("version", 1)
+        settings = VoiceSettings(**values)
     except FileNotFoundError:
         return VoiceSettings()
-    except (ValueError, TypeError) as error:
+    except (ValueError, TypeError, AttributeError) as error:
         raise VoiceError(f"{path} is damaged. Delete it, then choose the voice again") from error
-    if settings.use not in CHOICES:
+    if settings.use not in (CHOICES if version == VERSION else FIRST_CHOICES):
         raise VoiceError(f"{path} names an unknown voice: {settings.use}")
-    return settings
+    return settings if version == VERSION else VoiceSettings(AUTO, settings.region)
 
 
 def save_settings(data: Path, settings: VoiceSettings) -> None:
     data.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(asdict(settings), indent=2)
+    text = json.dumps(asdict(settings) | {"version": VERSION}, indent=2)
     (data / "voice-settings.json").write_text(text, encoding="utf-8")
 
 
 class ChosenVoice:
-    """The voice named in the settings, read each time, so no restart is needed."""
+    """The voices named in the settings, read each time, so no restart is needed."""
 
     def __init__(self, data: Path):
         self._data = data
 
-    def company(self) -> VoiceActors | None:
-        """A service that can play several people, if the owner chose one."""
-        if load_settings(self._data).use != TTSForFree.service:
-            return None
-        return SavedActors(TTSForFree(), self._data)
+    def companies(self) -> list[VoiceActors]:
+        """The services that may play this video, the best first. None for a draft."""
+        settings = load_settings(self._data)
+        found: list[VoiceActors] = []
+        if settings.use in (AUTO, TTSForFree.service):
+            found.append(SavedActors(TTSForFree(), self._data))
+        if settings.use in (AUTO, AzureVoice.service):
+            found.append(AzureActors(settings.region, self._data))
+        return found
 
     def speak(self, text: str, audio: Path, speed: int = 0) -> Speech:
-        settings = load_settings(self._data)
-        voices = {
-            "draft": EdgeVoice(),
-            "azure": AzureVoice(settings.region, STANDARD),
-            "azure-omni": AzureVoice(settings.region, OMNI),
-        }
-        return SavedVoice(voices[settings.use], self._data).speak(text, audio, speed)
+        """The draft voice, which only has a narrator."""
+        return SavedVoice(EdgeVoice(), self._data).speak(text, audio, speed)

@@ -89,7 +89,7 @@ On a video's page, click **Claude's chat**. A panel opens at the side and shows 
 
 ## Listen to the voice
 
-After you approve the script, a free draft voice reads it. Open **Voice** in the list of steps to listen. It is only for your ears: published videos use an official voice.
+After you approve the script, Claude chooses the voices and the app reads it aloud. Open **Voice** in the list of steps to listen. To change a voice, use **Change the voices** on the storyboard.
 
 If a name sounds wrong, open `pronunciations/en.toml`, write the name as it should sound, and click **Run again** in the Voice step. Captions keep the normal spelling.
 
@@ -100,12 +100,12 @@ TTSForFree has many voices, so a narrator and characters can each have their own
 ```powershell
 .\.venv\Scripts\shorts-studio.exe voice login             # opens your browser to sign in
 .\.venv\Scripts\shorts-studio.exe voice check ttsforfree  # plays one short sentence, shows your credits
-.\.venv\Scripts\shorts-studio.exe voice use ttsforfree    # uses it for the next videos
+.\.venv\Scripts\shorts-studio.exe voice use auto          # Claude chooses: TTSForFree first, then Azure
 ```
 
 Claude chooses the voices, and the narrator keeps the same one in every video of a concept. The free account has 2,000 credits and allows about 10 requests a day. A script of 35 seconds takes about 235 credits. `voice logout` signs you out.
 
-## Connect Azure's voice, for a narrator alone
+## Connect Azure's voices, for when TTSForFree cannot speak
 
 You need an Azure Speech resource on the free F0 tier. In the Azure portal, open it, click **Manage keys** and copy **KEY 1**. Never send this key to anyone, and never put it in a file.
 
@@ -115,7 +115,7 @@ You need an Azure Speech resource on the free F0 tier. In the Azure portal, open
 .\.venv\Scripts\shorts-studio.exe voice compare  # reads your newest script with every voice
 ```
 
-Then choose one with `voice use azure`, `voice use azure-omni` or `voice use draft`, and run the Voice step again. The app stops before 500,000 characters a month. `voice forget-key` deletes the key from your computer.
+Claude then uses these voices when TTSForFree cannot speak. `voice use azure` uses only them, and `voice use draft` a free voice for tests by ear. The app stops before 500,000 characters a month. `voice forget-key` deletes the key from your computer.
 
 ## Approve the storyboard
 

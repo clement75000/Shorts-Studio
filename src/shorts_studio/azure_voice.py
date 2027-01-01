@@ -13,13 +13,14 @@ from xml.sax.saxutils import escape, quoteattr
 import keyring
 from keyring.errors import KeyringError, PasswordDeleteError
 
-from shorts_studio.modules import Speech, VoiceError, Word
+from shorts_studio.modules import Actor, Speech, VoiceError, Word
 
 STANDARD = "en-US-AvaMultilingualNeural"
 OMNI = "en-us-ava:DragonHDOmniLatestNeural"
 FREE_CHARACTERS = 500_000  # a month, on the F0 tier
 KEY_PLACE = ("Shorts Studio", "azure-speech-key")
 TICKS_PER_SECOND = 10_000_000
+CHILDREN = ("AnaNeural", "MaisieNeural")  # Azure does not say it in its list
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,16 @@ class Answer:
     sound: bytes  # a WAV file
     seconds: float
     words: tuple[Word, ...]
+
+
+@dataclass(frozen=True)
+class Listed:
+    """A voice of Azure's list."""
+
+    name: str  # such as en-US-GuyNeural
+    locale: str
+    gender: str
+    styles: tuple[str, ...]
 
 
 class AzureError(VoiceError):
@@ -72,8 +83,7 @@ def forget_key() -> bool:
 # --- The voice --------------------------------------------------------------------------------
 
 
-def ask_azure(ssml: str, key: str, region: str) -> Answer:
-    """The only function that calls Azure. Tests always replace it."""
+def _package():
     try:
         # Loaded only when needed: on Windows it fails without Microsoft's Visual C++ files.
         import azure.cognitiveservices.speech as sdk
@@ -82,7 +92,29 @@ def ask_azure(ssml: str, key: str, region: str) -> Answer:
             "Microsoft's speech package cannot start. Install the Visual C++ files, then try"
             f" again: winget install --id Microsoft.VCRedist.2015+.x64 --exact ({error})"
         ) from error
+    return sdk
 
+
+def ask_voices(key: str, region: str) -> list[Listed]:
+    """Calls Azure for its list of voices, which is free. Tests always replace it."""
+    sdk = _package()
+    config = sdk.SpeechConfig(subscription=key, region=region)
+    synthesizer = sdk.SpeechSynthesizer(speech_config=config, audio_config=None)
+    result = synthesizer.get_voices_async().get()
+    if result.reason != sdk.ResultReason.VoicesListRetrieved:
+        details = (result.error_details or "").replace(key, "[key]")[:300]
+        raise AzureError(f"Azure did not give its list of voices ({details or 'no reason given'})")
+    return [
+        Listed(voice.short_name, voice.locale, voice.gender.name.lower(), tuple(voice.style_list))
+        for voice in result.voices
+        if voice.voice_type == sdk.SynthesisVoiceType.OnlineNeural
+        and voice.status == sdk.SynthesisVoiceStatus.GeneralAvailability
+    ]
+
+
+def ask_azure(ssml: str, key: str, region: str) -> Answer:
+    """Calls Azure for speech. Tests always replace it."""
+    sdk = _package()
     config = sdk.SpeechConfig(subscription=key, region=region)
     config.set_speech_synthesis_output_format(sdk.SpeechSynthesisOutputFormat.Riff48Khz16BitMonoPcm)
     words = []
@@ -118,6 +150,24 @@ def explain(code: str, details: str, key: str) -> str:
     }
     reason = reasons.get(code, "Azure could not make the audio")
     return f"{reason} ({code}: {details.replace(key, '[key]')[:300]})"
+
+
+def actors(language: str, region: str) -> list[Actor]:
+    """The standard voices of a language. HD and turbo voices have other limits."""
+    found = []
+    for voice in ask_voices(load_key(), region):
+        plain = voice.name.endswith("Neural") and "Turbo" not in voice.name
+        if not plain or not voice.locale.lower().startswith(f"{language.lower()}-"):
+            continue
+        about = [voice.locale]
+        if voice.name.endswith(CHILDREN):
+            about.append("a child")
+        about += [style for style in voice.styles if style]
+        key = voice.name.removesuffix("Neural").lower()
+        found.append(Actor(voice.name, voice.gender, ", ".join(about), key))
+    if not found:
+        raise AzureError(f"Azure offers no standard voice for this language: {language}")
+    return found
 
 
 class AzureVoice:

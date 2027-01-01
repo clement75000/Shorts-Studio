@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from shorts_studio.modules import Actor, BadDesign, Modules, Part, Shot, Speech, Word
+from shorts_studio.modules import Actor, BadDesign, Modules, Part, Shot, Speech, Take, Word
 from shorts_studio.pages import PageError
 
 SECONDS_PER_WORD = 0.4
@@ -74,13 +74,13 @@ class FakeActors:
         people = (("Ann", "female"), ("Bea", "female"), ("Carl", "male"), ("Dan", "male"))
         return [Actor(name, gender, f"{language}, pretend") for name, gender in people]
 
-    def speak_all(self, parts: Sequence[Part], language: str, folder: Path) -> list[Path]:
+    def speak_all(self, parts: Sequence[Part], language: str, folder: Path) -> list[Take]:
         self.asked += parts
         files = []
         for number, part in enumerate(parts, 1):
-            files.append(folder / f"part-{number:02}.audio")
+            files.append(Take(folder / f"part-{number:02}.audio"))
             tone = 220 + 110 * [actor.name for actor in self.actors(language)].index(part.actor)
-            _tone(files[-1], len(part.text.split()) * SECONDS_PER_WORD, tone)
+            _tone(files[-1].audio, len(part.text.split()) * SECONDS_PER_WORD, tone)
         return files
 
     def credits(self) -> float | None:
@@ -93,8 +93,8 @@ class FakeCompany(FakeVoice):
     def __init__(self) -> None:
         self.people = FakeActors()
 
-    def company(self) -> FakeActors:
-        return self.people
+    def companies(self) -> list[FakeActors]:
+        return [self.people]
 
 
 def _tone(audio: Path, seconds: float, tone: int) -> None:

@@ -9,6 +9,7 @@ import base64
 import hashlib
 import http.client
 import json
+import re
 import secrets
 import ssl
 import time
@@ -266,9 +267,8 @@ class TTSForFree:
                     continue
                 self._codes[voice["name"]] = voice["voice"]
                 about = [voice.get("locale"), voice.get("personality")]
-                found.append(
-                    Actor(voice["name"], gender, ", ".join(str(text) for text in about if text))
-                )
+                about = ", ".join(str(text) for text in about if text)
+                found.append(Actor(voice["name"], gender, about, _key(voice)))
         if not found:
             raise ServiceError(f"TTSForFree offers no natural voice for this language: {language}")
         return found
@@ -354,6 +354,12 @@ class TTSForFree:
         self._access = found["access_token"]
         if found.get("refresh_token", saved["refresh"]) != saved["refresh"]:
             _keep(saved["client"], found["refresh_token"])
+
+
+def _key(voice: Mapping[str, Any]) -> str:
+    """The natural voices are Azure's: "Guy (Natural)" in en-US is en-us-guy there."""
+    first = re.sub(r"\W", "", voice["name"].split("(")[0])
+    return f"{voice.get('locale') or ''}-{first}".lower()
 
 
 def _result(reply: Reply) -> dict[str, Any]:

@@ -180,7 +180,7 @@ def test_mistakes_about_characters_are_found(characters, speaker, problem):
 def test_a_voice_for_a_narrator_alone_refuses_characters(tmp_path):
     lines = [{"id": "line-1", "spoken": "Hello.", "speaker": "fox"}]
     job = make_job(tmp_path, script={"lines": lines, "characters": [FOX]})
-    with pytest.raises(NarrationError, match="voice use ttsforfree"):
+    with pytest.raises(NarrationError, match="voice use auto"):
         narrate(job, STORY, tmp_path)
 
 

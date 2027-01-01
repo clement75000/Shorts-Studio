@@ -51,6 +51,10 @@ class VoiceError(Exception):
     """The voice could not speak. The message says why."""
 
 
+class VoiceUnavailable(VoiceError):
+    """This service cannot speak now, and nothing was paid, so another one may do it."""
+
+
 class Voice(Protocol):
     service: str
     voice: str
@@ -74,6 +78,7 @@ class Actor:
     name: str
     gender: str
     about: str  # accent and personality
+    key: str = ""  # the same for the same voice at another service, such as en-us-guy
 
 
 @dataclass(frozen=True)
@@ -84,17 +89,28 @@ class Part:
     actor: str
 
 
+@dataclass(frozen=True)
+class Take:
+    """A line that was said. The times of its words are None if the service gives none."""
+
+    audio: Path
+    words: tuple[Word, ...] | None = None
+
+
 class VoiceActors(Protocol):
-    """A service with many voices, for a narrator and characters. It gives no word timings."""
+    """A service with many voices, for a narrator and characters."""
 
     service: str
     is_draft: bool
 
     def actors(self, language: str) -> list[Actor]:
-        """The voices that may be used."""
+        """The voices that may be used. Raises VoiceUnavailable if another service may speak."""
 
-    def speak_all(self, parts: Sequence[Part], language: str, folder: Path) -> list[Path]:
-        """Says each line, and gives one audio file per line, in the same order."""
+    def speak_all(self, parts: Sequence[Part], language: str, folder: Path) -> list[Take]:
+        """Says each line, and gives one take per line, in the same order.
+
+        Raises VoiceUnavailable only if nothing was paid.
+        """
 
     def credits(self) -> float | None:
         """What is left on the account, if the service says it. Never fails."""

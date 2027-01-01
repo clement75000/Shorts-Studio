@@ -35,6 +35,20 @@
     <p>{% if board.result.looked %}The art director looked at every picture, and Claude corrected what it found. {% endif %}Judge the story, the places, the light and what the camera shows. People and materials are still simple: Claude gives them their real look in the next step, which takes much longer.</p>
     {{ show_missing(board) }}
     {% if board.result.music %}{{ choose_music(board.result.music, address, board.number) }}{% endif %}
+    {% if "voice" in video.steps|map(attribute="name") %}
+    <details class="fold" id="change-voices">
+      <summary>{{ icon("ask") }}Change the voices</summary>
+      <form class="improve" method="post" action="{{ address }}/storyboard/refuse">
+        <input type="hidden" name="form_token" value="{{ form_token }}">
+        <input type="hidden" name="attempt" value="{{ to_approve.id }}">
+        <input type="hidden" name="redo" value="voice">
+        <label for="voice-note">What should be different in the voices?</label>
+        <textarea id="voice-note" name="note" rows="2" maxlength="{{ longest_wish }}" required placeholder="A warmer narrator, older, who takes more time"></textarea>
+        <button class="ask">{{ icon("ask") }}Ask Claude for other voices</button>
+        <p class="when">Now is the best moment: another voice changes the length of each shot, so the shots are planned again. Notes that you wrote elsewhere on this page are not sent.</p>
+      </form>
+    </details>
+    {% endif %}
     {{ show_storyboard(board, address, longest_wish) }}
     {% elif current.name == "preview" and output.video %}
     <p>This is a quick, small version. Check the story, the movements, the captions and the sound, not the sharpness.</p>
@@ -62,7 +76,7 @@
     {% set again = redone_by.get(current.name, ())|select("in", video.steps|map(attribute="name")|list)|list %}
     <label for="note">{% if current.name == "idea" %}None of these? Say what you want instead{% elif board %}What should change in the whole video?{% else %}What should change?{% endif %}</label>
     <textarea id="note" name="note" rows="4" maxlength="2000"{% if not board %} required{% endif %}></textarea>
-    {% if again|length > 1 %}
+    {% if again|length > 1 and not board %}
     <fieldset>
       <legend>What should be done again?</legend>
       {% for name in again %}<label><input type="radio" name="redo" value="{{ name }}"{% if loop.first %} checked{% endif %}> {{ redo_labels[name] }}</label>{% endfor %}

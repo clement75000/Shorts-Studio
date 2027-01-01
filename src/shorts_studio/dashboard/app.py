@@ -111,6 +111,7 @@ REDO_LABELS = {
     "preview": "Only the 3D work: people, movements, light, details",
     "texts": "Only the texts: captions, countdown, source note, how they look and move",
     "soundtrack": "Only the sound: music and effects under the voice",
+    "voice": "The voices. This changes the length of the shots, so the 3D work starts again",
 }
 LESSON_GROUPS = {
     "idea": "Story ideas",
@@ -791,7 +792,7 @@ def create_app(
                 wishes.append(f"Whole video: {wish[:2000]}")
             if not wishes:
                 raise NotAllowed("Say what Claude should change, for a shot or the whole video")
-            [again] = REDONE_BY["storyboard"]
+            again = REDONE_BY["storyboard"][0]
             store.reject(video, "storyboard", shown.id, "\n".join(wishes), again)
             store.retry(video, again)
         return to_video(video)

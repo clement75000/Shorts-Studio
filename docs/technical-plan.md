@@ -321,7 +321,7 @@ The design of the texts gets its pages about animation and timing too.
 - The page shows each change: the picture before, who asked for it and why. The owner approves, or says in words what to change, for one shot or the whole video. Claude does it, and the art director looks again. There are no menus to edit a shot (owner's decision, 30 December 2026).
 - **The moving storyboard** (added on 31 December 2026): the pictures are joined with the voice and plain captions, each for the exact length of its shot. The owner hears the rhythm before the long 3D work. The art director also gets the times of the shots and a page about editing from the `motion-video-design` skill, and may ask for other lengths. It still cannot feel a rhythm: the owner judges it. If the video cannot be made, the page says so and the pictures can be approved without it.
 - Pictures are kept in `data/storyboards`, so only the shots that look different are made again. Drawing takes about 26 seconds per shot, measured on 30 December 2026 on four shots: 103 seconds in all, and 225 without `--quick`. That option of `stage.py` works out only the poses that one picture needs, and gives practically the same picture.
-- A refusal goes back to the shot list. When the owner refuses a preview, they choose who gets the note: the shot list, only the 3D work, or only the texts. `REDONE_BY` in `steps.py` holds these choices.
+- A refusal goes back to the shot list. When the owner refuses a preview, they choose who gets the note: the shot list, only the 3D work, only the texts, only the sound, or the voices. `REDONE_BY` in `steps.py` holds these choices.
 - Videos made before this step do not have it.
 - Next: a look test of one finished shot before all the others, which the art director approves by itself and which waits for the owner only if it is not satisfied, a sheet for the project's direction, and a page for the skills.
 
@@ -403,7 +403,7 @@ Added on 30 December 2026, at the owner's request, to test the whole pipeline wi
 
 ### Dialogue
 
-Added on 31 December 2026, at the owner's request. `dialogue = true` in `concept.toml` lets characters speak beside the narrator. It needs the TTSForFree voices, and a universe that allows it.
+Added on 31 December 2026, at the owner's request. `dialogue = true` in `concept.toml` lets characters speak beside the narrator. It needs the voices of TTSForFree or Azure, and a universe that allows it.
 
 - **Script**: at most two characters, each with an id, a name, and an age, a gender and a temperament for the choice of a voice. Every line names its speaker.
 - **Real events**: a character only says words that a checked passage quotes, copied exactly. The fact check looks for such words, the code compares them, and the second call to Claude checks that this very person said them. If no page has such words, nobody speaks.
@@ -442,7 +442,7 @@ Starting scoring criteria for Last 60 Seconds: clear countdown, strong first two
 | Claude | Prompt and expected format in, checked data out | `claude -p` | Saved answers |
 | Web pages | Address in, text out | Python's own web client | Saved pages |
 | Voice | Text in, audio and word timings out | edge-tts for drafts, Azure AI Speech for published videos | Silent audio with made-up timings |
-| Voices of several people | Lines in, one audio file per line out | TTSForFree, also for published videos | Quiet tones |
+| Voices of several people | Lines in, one audio file per line out | TTSForFree, then Azure, also for published videos | Quiet tones |
 | 3D engine | Shot in, frames out | Blender | Plain colored frames |
 | YouTube | Upload, find, schedule, read results | YouTube APIs | In-memory record |
 
@@ -489,7 +489,15 @@ Several settings take priority over the plan login, so removing `ANTHROPIC_API_K
 
 ### Voice
 
-Three services sit behind the same module, and `shorts-studio voice use` selects one: `draft` (the default), `azure`, `azure-omni` or `ttsforfree`. The choice applies to the next narrations. The first two default to `en-US-AvaMultilingualNeural`.
+**No voice is a default** (owner's decision, 1 January 2027). Claude chooses the narrator of each new series and every character, among the voices of a service. `shorts-studio voice use` says which service:
+
+- `auto`, the default: TTSForFree, and Azure if TTSForFree cannot speak. The app changes service only when nothing was paid: no sign-in, too few credits, the daily limit, a refusal. If an answer got lost, the step stops and the next try collects the audio.
+- `ttsforfree` or `azure`: only that one. `draft`: edge-tts, one free voice for tests by ear, without characters.
+- If no service can speak, the step stops and says what to do. One video never mixes two services. The page says when another one spoke, and why.
+- Most of TTSForFree's natural voices are Azure's, so each voice has a `key` such as `en-us-guy`, and a series keeps its narrator when the service changes.
+- Ava, who once told every video, is offered only if the owner names her in a note. Two series never have the same narrator while another voice is left.
+- A settings file of the first version is read as `auto`.
+- A note on the voices can come from the storyboard or from the preview. It goes only to the voice step, and the shots are planned again, because their lengths come from the voice.
 
 | | Draft: edge-tts | Published: Azure AI Speech |
 |---|---|---|
@@ -547,11 +555,11 @@ Omni answered on the F0 tier, although Azure's price page lists only "Neural" fo
 
 **TTSForFree: one voice per person**
 
-The owner chose on 31 December 2026 that all voices, narrator included, come from TTSForFree, so that characters can speak. Azure stays available for videos with only a narrator.
+The owner chose on 31 December 2026 that all voices, narrator included, come from TTSForFree, so that characters can speak. Since 1 January 2027, Azure's standard voices can play several people too, one request per line. They give the exact time of each word. The choice among them is **not tested yet** with the real service.
 
 - **Sign-in**: `shorts-studio voice login` opens the browser. There is no key. The service lets anyone browse voices, and speaks only for a signed-in account. The app keeps the sign-in in Windows Credential Manager and renews it.
 - The app calls the address that the service offers to assistants (`https://api.ttsforfree.com/mcp`), without Claude. The same sign-in could publish videos, so `ttsforfree.py` has a short list of tools that it may use, and a test checks it.
-- **Who plays whom**: `casting.py` asks Claude, with the rules of the `ttsforfree` skill, the lessons and the owner's note. The code checks that each speaker has their own voice. The narrator keeps the same voice in a whole concept, and so do the characters of its universe. The first narrator is Ava, the voice chosen on 29 December.
+- **Who plays whom**: `casting.py` asks Claude, with the rules of the `ttsforfree` skill, the lessons and the owner's note. The code checks that each speaker has their own voice. The narrator keeps the same voice in a whole concept, and so do the characters of its universe. `voice-cast.json` keeps them.
 - **Cost**: only the natural voices, at 0.5 credit per character. The app reads the credits left before asking, and never buys any. The free account allows about 10 requests a day, so one request holds all the new lines of a video.
 - **Never paid twice**: each line is kept, and the number of a request is written down at once, so a retry collects it.
 - **Times**: the service gives none. `sound.py` cuts the silence around each line, gives all speakers the same loudness and joins the lines with a pause of 0.35 seconds, so the time of each line is exact. The words share the time of their line by their length, so the word that lights up in the captions is estimated.
@@ -755,7 +763,7 @@ Retention is matched with the shot list to show which shot loses viewers. **Not 
 | Scenes do not fit in 6 GB of VRAM, or render too slowly | The one-shot test passed with room to spare. Real scenes will differ, so keep the scene budget, check each low-resolution preview, and rent a GPU only with approval |
 | edge-tts stops working | It is only for drafts. Azure can make them too, within the free allowance |
 | Azure's free tier changes, or does not include the chosen voice | Keep the standard voice, stop at the limit, and ask the owner |
-| TTSForFree closes, changes its answers or its prices | Azure can still tell stories with only a narrator. The voice module is replaceable |
+| TTSForFree closes, changes its answers or its prices | Azure's voices take over by themselves. The voice module is replaceable |
 | Videos look mass-produced | Compare each new story with earlier ones before the script |
 | A wrong fact is published | Checks in section 7, and the owner sees every line and its sources before approving |
 
@@ -765,7 +773,7 @@ Retention is matched with the shot list to show which shot loses viewers. **Not 
 |---|---|
 | Computer | Windows 11, GTX 1660 Ti with 6 GB. Details in section 2 |
 | Language | English first, with text separate from the scenes |
-| Voice | edge-tts for drafts. TTSForFree for the narrator and characters of published videos, or Azure's free tier for a narrator alone |
+| Voice | edge-tts for drafts. Claude chooses the narrator and characters of published videos among the voices of TTSForFree, or of Azure's free tier when TTSForFree cannot speak |
 | Folder of the videos | `F:\Videos\Shorts-Studio` at first, chosen on the Settings page. All concepts and universes are there too, and not in Git |
 | YouTube channel | New, dedicated to history, not created yet |
 

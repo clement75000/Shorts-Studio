@@ -116,7 +116,7 @@ def choose(data: Path, choice: str | None) -> None:
         return
     if choice == ttsforfree.SERVICE:
         ttsforfree.check_signed_in()
-    elif choice != "draft":
+    elif choice == AzureVoice.service:
         azure_voice.load_key()  # says what to do if there is none
     save_settings(data, VoiceSettings(choice, settings.region))
     print(f"In use: {choice}. Run the Voice step of a video again to hear it.")
