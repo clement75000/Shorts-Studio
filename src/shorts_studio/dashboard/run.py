@@ -12,7 +12,15 @@ from pathlib import Path
 
 import uvicorn
 
-from shorts_studio import demo, folders, moving, remotion_engine, skills, soundtrack_upgrade
+from shorts_studio import (
+    demo,
+    folders,
+    moving,
+    publish_kit,
+    remotion_engine,
+    skills,
+    soundtrack_upgrade,
+)
 from shorts_studio.concepts import Concept, load_concepts
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
@@ -160,6 +168,9 @@ def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -
             with only_worker(home.data):
                 skills.use(home.data)
                 update_skills()  # before any step reads them
+                with closing(open_database(home.database)) as connection:
+                    for problem in publish_kit.make_missing(Store(connection), home.data):
+                        print(problem)
                 remotion_engine.prepare()
                 modules = real_modules(home.data)
                 if missing := modules.music[0].missing():

@@ -147,6 +147,15 @@ Then the Preview step starts. Claude improves the 3D scenes, and an art director
 
 Before the final approval, Claude takes a few good 3D parts out of the finished video, such as a desk, a street or a coat. You see their pictures under the video. When you approve it, the app saves them in the `universes` folder of your folder, with a country and years. Only later stories of the same country and time get them. To forget a part, delete its folder in `universes`, under `parts`.
 
+## Post the video
+
+The app does not upload anything yet. When you approve a video, it saves the files to post in the `publish` folder of that video, in `videos` of [your folder](#choose-your-folder), and the page shows **Ready to post**:
+
+1. Download the video there, and post it in YouTube Studio with the title and description beside it.
+2. Paste its address and click **I posted it**. This is only a note on your computer, and the app will never upload that video a second time.
+
+Flight-Studio and Sim-Pilot use the same kind of folder. Videos that you approved before this version get theirs when the app starts.
+
 ## Licence
 
 All rights reserved: not to be copied or reused without permission. See [LICENSE](LICENSE).

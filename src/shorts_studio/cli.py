@@ -3,7 +3,7 @@
 import argparse
 from collections.abc import Sequence
 
-from shorts_studio import __version__, folders, moving, skills
+from shorts_studio import __version__, folders, moving, publish_kit, skills, universe_tool
 from shorts_studio.claude_code import ClaudeCode, ClaudeError, check
 from shorts_studio.concepts import load_concepts
 from shorts_studio.dashboard.run import PORT, run_dashboard
@@ -15,7 +15,7 @@ from shorts_studio.settings import ConceptError
 from shorts_studio.skills import SkillError
 from shorts_studio.texts_tools import use_texts
 from shorts_studio.ttsforfree import SERVICE
-from shorts_studio.universe_tool import ToolError, check_skill
+from shorts_studio.universe_tool import ToolError
 from shorts_studio.voice_tools import use_voice
 from shorts_studio.voices import CHOICES
 from shorts_studio.worker import AlreadyRunning, only_worker
@@ -95,11 +95,13 @@ def get_skills(home: Folders) -> int:
         with only_worker(home.data):
             if not update_skills():
                 return 1
-            check_skill()
+            universe_tool.check_skill()
             print("Universe skill: its script works with the app")
+            publish_kit.check_skill()
+            print("Studio skill: its script works with the app")
             return 0
     except (ToolError, SkillError, ConceptError) as error:
-        print(f"Universe skill: the app cannot use it. {error}")
+        print(f"Skills: the app cannot use them. {error}")
         return 1
     except AlreadyRunning:
         print("Close the app first. It also gets the latest skills each time it starts")

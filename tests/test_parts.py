@@ -100,7 +100,7 @@ class Studio:
         """A video whose steps before `until` are done."""
         code, finished = self.folder / "code.py", self.folder / "video.mp4"
         code.write_text("finished = 1", encoding="utf-8")
-        finished.write_bytes(b"video")
+        finished.write_bytes(self.finished)
         details = {"title": "Bells", "description": NOTICES, "texts": [TITLE], "facts": {}}
         details |= {name: {"answer": False, "reason": "R"} for name in ("altered", "for_children")}
         done = {
@@ -138,9 +138,11 @@ class Studio:
 
 
 @pytest.fixture
-def studio(tmp_path: Path) -> Iterator[Studio]:
+def studio(tmp_path: Path, small_video: Path) -> Iterator[Studio]:
     with closing(open_database(tmp_path / "studio.db")) as connection:
-        yield Studio(connection, tmp_path)
+        made = Studio(connection, tmp_path)
+        made.finished = small_video.read_bytes()
+        yield made
 
 
 # --- Which stories get a part ---

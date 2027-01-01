@@ -223,7 +223,12 @@ def test_videos_that_need_the_owner_come_first(store, worker, browser) -> None:
     assert "Market study: next in line" in page
 
 
-def test_whole_video_can_be_approved_and_published(store, worker, browser) -> None:
+def test_whole_video_can_be_approved_and_published(store, worker, tmp_path) -> None:
+    with TestClient(make_app(tmp_path, demo=True), base_url=SITE) as browser:
+        approve_everything(store, worker, browser)
+
+
+def approve_everything(store: Store, worker: Worker, browser: TestClient) -> None:
     video = add_demo_video(store)
     for step in ("idea", "script", "storyboard", "preview", "final_approval", "publish"):
         run_until_needed(worker)
@@ -500,7 +505,7 @@ def actions(app, store, worker) -> list[str]:
     run_until_needed(worker)
     store.add_lesson("last_60_seconds", "script", "Keep the ending for the end")
     paths = [route.path for route in app.app.routes if "POST" in getattr(route, "methods", ())]
-    assert len(paths) == 21  # a new button must be covered here too
+    assert len(paths) == 22  # a new button must be covered here too
     known = {
         "{video}": str(video),
         "{step}": "idea",

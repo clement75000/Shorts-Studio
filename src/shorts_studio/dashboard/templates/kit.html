@@ -1,0 +1,27 @@
+{# The files to post of an approved video, and the owner's note that they posted it. #}
+<section class="panel kit">
+  <div class="result">
+    <h2>{{ "Posted on YouTube" if kit.posted and kit.posted.is_this_one else "Ready to post" }}</h2>
+    {% if kit.problem %}<p class="error">{{ kit.problem }}</p>{% endif %}
+    {% if kit.posted %}
+    <p>You noted this on {{ kit.posted.at|local_time }}.{% if kit.posted.url %} <a href="{{ kit.posted.url }}" target="_blank" rel="noopener noreferrer">Open it on YouTube</a>{% endif %}</p>
+    {% if not kit.posted.is_this_one %}<p class="error">You posted an earlier version. These files are the video that you approved after that.</p>{% endif %}
+    {% else %}
+    <p>The app does not upload videos yet. Post this one in YouTube Studio, then note it here.</p>
+    {% endif %}
+    <h3 class="video-title">{{ kit.title }}</h3>
+    <pre class="description" tabindex="0">{{ kit.description }}</pre>
+    <p><a class="button" href="{{ address }}/kit/video">{{ icon("download") }}Download the video</a></p>
+    <p class="when">All the files are in {{ kit.folder }}. Flight-Studio and Sim-Pilot use the same kind of folder.</p>
+  </div>
+  {% if not kit.problem %}
+  <form class="decision" method="post" action="{{ address }}/kit/posted">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <label for="link">Its address on YouTube, if you have it</label>
+    <input id="link" name="link" maxlength="500" inputmode="url" value="{{ kit.posted.url if kit.posted }}" placeholder="https://youtube.com/shorts/…">
+    <button class="yes">{{ icon("yes") }}{{ "Save" if kit.posted else "I posted it" }}</button>
+    {% if kit.posted %}<button class="ask" name="undo" value="true">{{ icon("again") }}I did not post it</button>{% endif %}
+    <p class="when">This only saves a note on your computer. Nothing is sent.</p>
+  </form>
+  {% endif %}
+</section>

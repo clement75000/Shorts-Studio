@@ -10,6 +10,7 @@ from shorts_studio import (
     concept_step,
     motion,
     part_work,
+    publish_kit,
     skills,
     storytelling,
     style_rules,
@@ -170,6 +171,7 @@ def check_skills() -> None:
     universe_tool.SKILL.pages(universe_step.PAGES)
     casting.skill_rules()
     MUSIC.path(SCRIPT)
+    publish_kit.SKILL.path(publish_kit.SCRIPT)
     for name in (*universe_step.FILES, universe_tool.SCRIPT):
         universe_tool.SKILL.path(name)
 

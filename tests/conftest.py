@@ -15,6 +15,7 @@ from shorts_studio import (
     folders,
     motion,
     music_model,
+    publish_kit,
     skills,
     storytelling,
     ttsforfree,
@@ -22,6 +23,8 @@ from shorts_studio import (
     universe_tool,
     voice_tools,
 )
+from shorts_studio.fakes import _plain_png
+from shorts_studio.video import make_video
 
 
 class MemoryKeyring(keyring.backend.KeyringBackend):
@@ -78,6 +81,13 @@ def protect_the_music_model(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(music_model, "_run", refuse)
 
 
+PUBLISH_SCRIPT = """
+export const madeFrom = (id) => `Made from ${id}.json`;
+export const copyFile = (x) => `# ${x.youtube.title}\\n${madeFrom(x.id)}\\n`;
+export const checkVideo = (x) => ({ faults: x.youtube.title.includes('BAD') ? ['a mistake'] : [] });
+"""
+
+
 def write_skills(home: Path) -> None:
     """Short pretend versions of the owner's skills. The real ones are never in this project."""
     pages = {
@@ -92,6 +102,7 @@ def write_skills(home: Path) -> None:
         art_direction.SKILL: {art_direction.SCORECARD},
         universe_tool.SKILL: {*universe_step.PAGES},
         composer.SKILL: set(),
+        publish_kit.SKILL: set(),
     }
     for skill, names in pages.items():
         folder = home / "plugins" / skill.plugin / "skills" / skill.name
@@ -106,6 +117,9 @@ def write_skills(home: Path) -> None:
         if skill is composer.SKILL:
             (folder / "scripts").mkdir()
             (folder / composer.SCRIPT).write_text("raise SystemExit('Pretend')", "utf-8")
+        if skill is publish_kit.SKILL:
+            (folder / "scripts").mkdir()
+            (folder / publish_kit.SCRIPT).write_text(PUBLISH_SCRIPT, "utf-8")
         if skill is art_direction.SKILL:
             scores = "".join(f"- **{name}**: good.\n" for name in art_direction.CRITERIA)
             fix = f"Each score under {art_direction.PASS_MARK} needs a fix."
@@ -133,6 +147,16 @@ def protect_the_owners_folder(monkeypatch: pytest.MonkeyPatch, tmp_path_factory)
     monkeypatch.setattr(folders, "FIRST_CHOICE", away / "first" / "Shorts-Studio")
     monkeypatch.setattr(folders, "PROJECT", away / "project")
     (away / "project").mkdir()
+
+
+@pytest.fixture(scope="session")
+def small_video(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A real video of a quarter of a second."""
+    folder = tmp_path_factory.mktemp("video")
+    picture = folder / "frame.png"
+    picture.write_bytes(_plain_png(108, 192, b"\xb0\x20\x18"))
+    make_video([picture] * 6, None, None, folder / "video.mp4")
+    return folder / "video.mp4"
 
 
 LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost"}

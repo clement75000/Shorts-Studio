@@ -122,7 +122,7 @@ def ask_final_approval(job: Job, concept: Concept) -> Any:
         raise BadDetails(
             f'The description must say: "{missing[0]}". Run the Publishing details step again'
         )
-    return {"video": str(video), "details": details}
+    return {"video": str(video), "details": details, "credits": _credits(job, concept)}
 
 
 def missing_notices(description: str, notices: Sequence[str]) -> list[str]:
@@ -240,13 +240,18 @@ def _notices(job: Job, concept: Concept) -> list[str]:
         notices.append(texts["voices"] if speak else texts["voice"])
     if concept.lifelike:
         notices.append(texts["pictures"])
+    return notices + _credits(job, concept)
+
+
+def _credits(job: Job, concept: Concept) -> list[str]:
+    """The authors of the 3D models that this video shows, as their licences ask."""
     shown = {member["model"] for member in job.results["shot_list"]["cast"]}
     credits = [
         model.credits[concept.style]
         for name, model in concept.kit.models.items()
         if name in shown and concept.style in model.credits
     ]
-    return notices + list(dict.fromkeys(credits))
+    return list(dict.fromkeys(credits))
 
 
 def _texts(language: str) -> dict[str, str]:

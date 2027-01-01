@@ -19,7 +19,7 @@
 </div>
 {% for step in video.steps %}
 <section id="step-{{ step.name }}" role="tabpanel" aria-labelledby="tab-step-{{ step.name }}">
-  {% if step == open_step %}{% if to_approve %}{% include "approve.html" %}{% else %}{% include "now.html" %}{% endif %}{% endif %}
+  {% if step == open_step %}{% if to_approve %}{% include "approve.html" %}{% else %}{% include "now.html" %}{% endif %}{% if kit %}{% include "kit.html" %}{% endif %}{% endif %}
   {% set latest = step.attempts|first %}
   {# What is above already is not said twice. #}
   {% set shown_above = step.is_current and step.look == "running" %}
