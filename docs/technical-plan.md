@@ -116,6 +116,8 @@ The voice comes before the shot list because the narration decides how long each
 4. If the video is found, its ID is saved and the step is `done`. If it is not found, the owner sees what was checked, looks at the channel in YouTube Studio and confirms before a retry is allowed. A new upload can take time to appear.
 5. If the check itself fails, the attempt stays `unknown`.
 
+A video that the owner posted by hand is never uploaded either: the app reads `posted.json`, described below, before each confirmation.
+
 Publishing is never retried automatically. Each try needs a new confirmation from the owner. Once a video is published, the steps before publishing are locked: a new version is a new video.
 
 ### Rendering on this computer
@@ -129,6 +131,16 @@ Publishing is never retried automatically. Each try needs a new confirmation fro
 - `Ctrl+C` stops a render at once, and closing the window stops Blender too. The preview, the full render and the edit go on by themselves at the next start; other steps wait for the owner. A picture cut off by a power failure is made again.
 - The full render starts only if the video has the official voice, the disk has enough space, and the 3D parts are still those of the approved preview. Otherwise the step says what to do.
 - Each shot renders separately, so one bad shot does not mean rendering the whole video again.
+
+### The files to post
+
+Since 1 January 2027, Shorts Studio, Flight-Studio and Sim-Pilot hand over their finished videos in the same way. The media studio skill owns the format, `publish/1`, and describes it in `references/publish-layout.md`.
+
+- When the owner approves a video, the app copies it to `videos/<id>/publish/videos`, with `short-<name>.json`, which holds the title, the description, YouTube's answers and the credits. The skill's script checks this file and writes the same as a text to read. If anything fails, the video is not approved yet, and the page says why.
+- The name comes from the story and stays when the title changes. Approved again, the files are replaced. What another app added stays only if the video is the same.
+- `posted.json` says where and when a video was posted, and which render it was. Only the owner's click changes it until the app uploads by itself. The upload step must then write its mark there too.
+- It names only YouTube, because the app writes words for no other site.
+- The attempts of the publish step are in `upload`, and not in `publish`.
 
 ### Cleaning up
 

@@ -24,6 +24,7 @@ from shorts_studio import (
     look_web,
     looks,
     parts,
+    publish_kit,
     series,
     skill_log,
     soundtrack,
@@ -38,7 +39,14 @@ from shorts_studio.database import open_database
 from shorts_studio.folders import FolderError, Folders
 from shorts_studio.lessons import APP, FOR, LONGEST_LESSON, check
 from shorts_studio.render import describe_progress
-from shorts_studio.steps import CONCEPT, PUBLISH, REDONE_BY, STEP_BY_NAME, Approval
+from shorts_studio.steps import (
+    CONCEPT,
+    PUBLISH,
+    REDONE_BY,
+    STEP_BY_NAME,
+    Approval,
+    attempt_folder,
+)
 from shorts_studio.store import (
     SHOTS,
     Attempt,
@@ -431,7 +439,7 @@ def _skill_views(folder: Path, step: StepView) -> dict[int, list[SkillView]]:
     """What the skills did in each attempt of a step."""
     views = {}
     for attempt in step.attempts:
-        place = folder / step.name / str(attempt.number)
+        place = attempt_folder(folder, step.name, attempt.number)
         views[attempt.number] = _skills_in(place, step.label, attempt.state == "running")
     return views
 
@@ -613,6 +621,9 @@ def create_app(
             made = {step.name: _skill_views(folder, step) for step in view.steps}
             storyboards = _storyboards(folder, view)
             new_style = _new_style(store, view.project, concepts)
+            kit = None
+            if any(s.name == publish_kit.APPROVAL and s.look == "done" for s in view.steps):
+                kit = publish_kit.read(folder / publish_kit.FOLDER, view.project)
             if view.current and view.current.look == "needs_approval":
                 to_approve = store.attempt_to_approve(video, view.current.name)
             elif view.current and view.current.name == PUBLISH and view.current.look == "failed":
@@ -628,6 +639,7 @@ def create_app(
             skills_of=made,
             chat_address=f"/videos/{video}/chat",
             storyboards=storyboards,
+            kit=kit,
             new_style=new_style,
             voice_use=voice_use,
             voice_limits={AzureVoice.service: AzureVoice.monthly_limit},
@@ -651,7 +663,7 @@ def create_app(
             Talk(
                 f"{attempt.step}/{attempt.number}",
                 f"{LABELS[attempt.step]}, attempt {attempt.number}",
-                folder / attempt.step / str(attempt.number),
+                attempt_folder(folder, attempt.step, attempt.number),
                 attempt.state == "running",
             )
             for attempt in tries
@@ -729,6 +741,43 @@ def create_app(
             raise LookupError("There is no such video")
         return FileResponse(output["video"], media_type="video/mp4")
 
+    @app.get("/videos/{video}/kit/video")
+    def video_to_post(video: int) -> Response:
+        """The copy to post, under its own name."""
+        with open_store() as store:
+            kit = publish_kit.read(_kit_folder(video), store.project(video))
+        if kit is None:
+            raise LookupError("There are no files to post")
+        return FileResponse(kit.video, media_type="video/mp4", filename=kit.video.name)
+
+    @app.post("/videos/{video}/kit/posted")
+    def posted(
+        video: int,
+        link: Annotated[str, Form()] = "",
+        undo: Annotated[bool, Form()] = False,
+    ) -> Response:
+        """The owner posted the video by hand, or says that they did not after all."""
+        with open_store() as store:
+            project = store.project(video)
+            if store.step(video, publish_kit.APPROVAL).state != "done":
+                raise NotAllowed("Approve this video first")
+        try:
+            if undo:
+                publish_kit.unmark_posted(_kit_folder(video), project)
+            else:
+                publish_kit.mark_posted(_kit_folder(video), project, link)
+        except (publish_kit.KitError, OSError) as error:
+            raise NotAllowed(str(error)) from error
+        return to_video(video)
+
+    def _kit_folder(video: int) -> Path:
+        return publish_kit.folder_of(database.parent, video)
+
+    def _refuse_a_second_upload(store: Store, video: int) -> None:
+        kit = publish_kit.read(_kit_folder(video), store.project(video))
+        if kit and (kit.posted or kit.problem):
+            raise NotAllowed(kit.problem or "You already posted this video on YouTube")
+
     @app.get("/videos/{video}/storyboard/{number}/{shot}")
     def drawing(video: int, number: int, shot: str) -> Response:
         """The picture of a shot. The address names the shot, and the app knows the file."""
@@ -763,8 +812,8 @@ def create_app(
             raise LookupError("There is no such picture")
         return FileResponse(folder / parts.PICTURE, media_type="image/png")
 
-    def _keep_parts(store: Store, video: int, attempt: int) -> None:
-        """Saves the 3D parts and the design of the texts that the owner approves with the video."""
+    def _keep_what_is_approved(store: Store, video: int, attempt: int) -> None:
+        """Saves the files to post, the 3D parts and the design of the texts of this video."""
         shown = store.attempt_to_approve(video, "final_approval")
         waits = store.step(video, "final_approval").state == "needs_approval"
         if shown is None or shown.id != attempt or not waits:
@@ -777,6 +826,13 @@ def create_app(
             raise NotAllowed(
                 f"The 3D parts or the texts could not be saved, so try again: {error}"
             ) from error
+        if demo:
+            return  # its video is a pretend one
+        try:
+            real = "fact_check" in {step.name for step in store.steps(video)}
+            publish_kit.make(_kit_folder(video), store.project(video), shown.output, real)
+        except publish_kit.KitError as error:
+            raise NotAllowed(f"The files to post could not be saved. {error}") from error
 
     @app.post("/videos/{video}/storyboard/ask")
     def ask_for_changes(video: int, form: Annotated[dict[str, str], Depends(_form)]) -> Response:
@@ -830,7 +886,9 @@ def create_app(
             if step == "idea":
                 title = _chosen_title(store.attempt_to_approve(video, step), choice)
             if step == "final_approval":
-                _keep_parts(store, video, attempt)
+                _keep_what_is_approved(store, video, attempt)
+            if step == PUBLISH:
+                _refuse_a_second_upload(store, video)
             store.approve(
                 video, step, attempt, note.strip(), choice=choice, new_title=title, adopts=adopts
             )

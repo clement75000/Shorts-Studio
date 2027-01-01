@@ -14,6 +14,7 @@ from shorts_studio import (
     composer,
     folders,
     motion,
+    publish_kit,
     skills,
     storytelling,
     universe_tool,
@@ -135,7 +136,8 @@ def test_the_command_says_if_it_worked(tmp_path: Path, monkeypatch) -> None:
     folders.save(folders.Choice(str(tmp_path)))
     for worked in (True, False):
         monkeypatch.setattr(cli, "update_skills", lambda worked=worked: worked)
-        monkeypatch.setattr(cli, "check_skill", lambda: None)
+        monkeypatch.setattr(universe_tool, "check_skill", lambda: None)
+        monkeypatch.setattr(publish_kit, "check_skill", lambda: None)
         assert cli.main(["skills"]) == (0 if worked else 1)
     with cli.only_worker(tmp_path):
         assert cli.main(["skills"]) == 1
@@ -147,6 +149,6 @@ def test_a_universe_skill_that_does_not_work_is_explained(tmp_path, monkeypatch,
 
     folders.save(folders.Choice(str(tmp_path)))
     monkeypatch.setattr(cli, "update_skills", lambda: True)
-    monkeypatch.setattr(cli, "check_skill", fail)
+    monkeypatch.setattr(universe_tool, "check_skill", fail)
     assert cli.main(["skills"]) == 1
     assert "The script is broken" in capsys.readouterr().out

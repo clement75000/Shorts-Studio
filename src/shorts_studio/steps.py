@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 
 
 class Approval(StrEnum):
@@ -60,6 +61,12 @@ REDONE_BY = {
 OVER_THE_PICTURES = ("texts", "soundtrack")
 # Notes that are only for the step that the owner chose.
 ONLY_THERE = (*OVER_THE_PICTURES, "voice")
+
+
+def attempt_folder(video: Path, step: str, number: int) -> Path:
+    """Where an attempt keeps its files. The folder `publish` of a video is for what gets posted,
+    and has the same name in the owner's other apps."""
+    return video / ("upload" if step == PUBLISH else step) / str(number)
 
 
 def check_steps(names: Sequence[str]) -> None:

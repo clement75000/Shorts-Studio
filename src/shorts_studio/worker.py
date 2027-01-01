@@ -15,7 +15,7 @@ from typing import Any
 from shorts_studio import chat
 from shorts_studio.lessons import learn
 from shorts_studio.modules import Modules, NothingUploaded, Paused, PlanLimit
-from shorts_studio.steps import PUBLISH, STEP_BY_NAME
+from shorts_studio.steps import PUBLISH, STEP_BY_NAME, attempt_folder
 from shorts_studio.store import Project, Store
 
 log = logging.getLogger(__name__)
@@ -112,7 +112,7 @@ class Worker:
         earlier = self._store.attempts(project_id, step)
         attempt_id = self._store.start(project_id, step, input)
         number = len(earlier) + 1
-        folder = self._data / "videos" / str(project_id) / step / str(number)
+        folder = attempt_folder(self._data / "videos" / str(project_id), step, number)
         log.info("Video %s: %s, attempt %s", project_id, step, number)
         try:
             folder.mkdir(parents=True, exist_ok=True)

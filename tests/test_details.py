@@ -1,5 +1,6 @@
 """The title, the description and the final approval. Claude is always fake."""
 
+import json
 from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import replace
@@ -25,6 +26,7 @@ MARBLES = load_concept(Path(__file__).parent / "concepts" / "marble_race", NO_UN
 VOICE = "The narration uses a synthetic voice."
 PASSAGE = "a common soldier saw his feet and pulled him out"
 CREDIT = "by Some Author"
+CONCEPT_CREDITS = CONCEPT.kit.models["guard"].credits.values()
 CLEAN = {"problems": []}
 SPEECH = {"seconds": 1.0, "voice": "Ava", "service": "azure", "lines": [], "words": []}
 SHOTS = {"seconds": 1.0, "frames": 24, "shots": [], "missing": []}
@@ -240,8 +242,10 @@ def test_a_missing_video_is_explained(studio: Studio) -> None:
     assert "Run the Edit step again" in studio.last(video).error
 
 
-def test_the_owner_sees_everything_and_can_refuse(studio: Studio) -> None:
+def test_the_owner_sees_everything_and_can_refuse(studio: Studio, small_video: Path) -> None:
     video = studio.video()
+    finished = small_video.read_bytes()
+    (studio.folder / "video.mp4").write_bytes(finished)
     studio.write(video, GOOD, CLEAN)
     studio.run()
     address = "127.0.0.1:8420"
@@ -255,7 +259,7 @@ def test_the_owner_sees_everything_and_can_refuse(studio: Studio) -> None:
             assert shown in page
         place = f"/videos/{video}/final_approval/1/video"
         assert f'src="{place}"' in page
-        assert browser.get(place).content == b"video"
+        assert browser.get(place).content == finished
 
         def click(action: str, note: str) -> str:
             token = page.split('name="form_token" value="')[1].split('"')[0]
@@ -278,6 +282,12 @@ def test_the_owner_sees_everything_and_can_refuse(studio: Studio) -> None:
         after = click("approve", "")
         assert "Publish: not built yet" in after
         assert "Upload to YouTube" not in after
+        kit = studio.folder / "videos" / str(video) / "publish"
+        made = json.loads((kit / "short-curtain.json").read_text("utf-8"))
+        assert made["youtube"]["title"] == "Feet of Rome"
+        assert made["youtube"]["category"] == "ENTERTAINMENT"  # this video has no fact check
+        assert made["rights"]["credits"] == [credit for credit in CONCEPT_CREDITS]
+        assert "Ready to post" in after
 
 
 def test_every_downloaded_model_is_credited() -> None:

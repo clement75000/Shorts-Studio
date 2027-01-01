@@ -327,11 +327,11 @@ q { display: block; color: var(--soft); }
   .skills.with-step li { grid-template-columns: 10rem minmax(0, 1fr) auto; }
 }
 @container (min-width: 48rem) {
-  .panel.needs_approval { grid-template-columns: minmax(0, 1fr) 17rem; }
+  .panel.needs_approval, .panel.kit { grid-template-columns: minmax(0, 1fr) 17rem; }
   .decision { position: sticky; top: var(--stuck); align-self: start; max-height: calc(100vh - var(--stuck) - 1rem); overflow-y: auto; }
 }
 @container (min-width: 60rem) {
-  .panel.needs_approval { grid-template-columns: minmax(0, 1fr) 19rem; gap: 2.5rem; }
+  .panel.needs_approval, .panel.kit { grid-template-columns: minmax(0, 1fr) 19rem; gap: 2.5rem; }
 }
 @container (min-width: 48rem) and (max-width: 60rem) {
   /* Beside the decision, there is no room for the video and its notes side by side. */
