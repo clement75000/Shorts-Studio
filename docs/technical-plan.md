@@ -497,6 +497,14 @@ Automated tests use only the fakes. They never call Claude, edge-tts, Azure, TTS
 - The fact check and the lessons count too. `shorts-studio claude check` does not.
 - Work from before is read once from `skills.json` (`usage_import.py`). It has no value, and no split between models if there were several.
 
+**The Usage page** (added on 1 January 2027)
+
+- It shows the value, the tokens and the time of Claude's work, for a period, a series and a model: over time, by video, by step with its tasks, and by model. The choices are links that stay in the address.
+- New looks and lessons belong to no video. They count in the total and by step, never in the value of a video. A new series or universe counts with the video that started it.
+- The usual value of a video is the one in the middle of the finished videos, so that one very expensive video does not change it. It leaves out the videos with too much work of unknown price.
+- The change from the period before only shows if the app already counted during all of that period.
+- The app draws the charts as plain SVG shapes: the page may load no library and no inline style. Each chart has a table with the same numbers. The models are blues and greys, always with a legend, because blue is Claude on every page.
+
 **Showing the conversations** (added on 30 December 2026)
 
 - A video's page has a side panel, hidden until the owner opens it, with the real conversation: the question, what Claude says, the tools it uses, what they give back and the answer. New messages appear by themselves. It only shows them: nothing can be sent from there.
