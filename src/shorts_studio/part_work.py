@@ -132,7 +132,8 @@ def _keep(job: Job, concept: Concept, code: Path, setting: Mapping[str, Any]) ->
     command = engine.part_command(concept.kit.folder, concept.style)
     prompt = _prompt(job, concept, setting)
     text = code.read_text(encoding="utf-8")
-    key = hashlib.sha256(f"{prompt}\n{text}".encode()).hexdigest()[:20]
+    asks = lessons.without_advice(prompt, job.lessons, *show_skills(FOR_PARTS))
+    key = hashlib.sha256(f"{asks}\n{text}".encode()).hexdigest()[:20]
     folder = job.folder.parents[3] / "scenes" / str(job.project.id) / FOLDER / key
     done = folder / "result.json"
     if done.is_file():  # the title was written again, and the pictures are the same

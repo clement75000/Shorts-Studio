@@ -88,6 +88,7 @@ py -3.15 -m venv .venv
 - Every question to Claude that uses a skill runs inside `skill_log.at_work`, so the owner sees the skill, its task and what it delivered.
 - Only simple tasks use the lighter model: `light=True` in `skill_log.TASKS`, or `usage.light()`. Never the facts, the script, the shots, the 3D work or the art director.
 - Never send Claude the same page twice in one question, and never more of the universe than the task needs: voices and sound get `universe.SOUND`.
+- Saved work of Claude is found by its question without the skills and the lessons (`lessons.without_advice`): new advice never throws away finished rounds. Each round is saved as soon as it is done.
 - The art director judges in its own conversation and can only read files. The one who builds a scene never scores it. Its criteria are in the `art-director` skill, plus a motion score with the `motion-video-design` skill, and the look is in the concept's `art_direction/<style>.md`.
 - Every question to Claude shows in the side panel of the video's page: `chat.py` keeps the conversations. Show their text as plain text, never as HTML, because it can come from web pages.
 - `videos/<id>/publish` is only for what gets posted, in the format that Flight-Studio and Sim-Pilot share. The media studio skill owns it: only its script checks `<id>.json` and writes the text beside it. Keep the fields that the app does not know, and never write over a `posted.json` that it cannot read. The attempts of the publish step are in `upload/`, from `attempt_folder`.

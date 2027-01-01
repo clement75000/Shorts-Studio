@@ -19,7 +19,7 @@ from test_storyboard import (
     lit,
 )
 
-from shorts_studio import skill_log
+from shorts_studio import rough_scenes, skill_log
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
 from shorts_studio.modules import Modules, Paused, PlanLimit
@@ -230,3 +230,14 @@ def test_the_3d_work_goes_on_from_the_approved_pictures(new, monkeypatch) -> Non
     assert "`rough.py` made the pictures of the storyboard" in new.claude.orders[-1]
     scenes = new.folder / "scenes" / str(new.video)
     assert (scenes / "rough.py").read_text(encoding="utf-8") == "roof = 1"
+
+
+def test_new_advice_does_not_build_again(new, monkeypatch) -> None:
+    new.claude.looks = [PlanLimit("Full")]
+    new.run()
+    new.store.add_lesson(CONCEPT.id, "shot_list", "Learned during the pause")
+    monkeypatch.setattr(rough_scenes, "show_skills", lambda _: ["- a new skill: for dust"])
+    new.worker._paused.clear()
+    new.run()
+    assert new.state("storyboard") == "needs_approval"
+    assert len(new.claude.orders) == 1

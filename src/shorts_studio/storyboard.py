@@ -10,11 +10,12 @@ The pictures are also joined with the voice, each for the length of its shot. So
 sees the rhythm of the video before the long 3D work.
 """
 
+import hashlib
 import json
 import logging
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +43,7 @@ from shorts_studio.worker import Corrected, Job
 log = logging.getLogger(__name__)
 
 FILE = "pictures.json"
+ROUNDS = "rounds.json"  # the looks so far, so that a pause loses nothing
 LOOKS = 3  # so Claude corrects the shots twice at most
 MOST_NOTES = 6
 SHOWN = ("what", "set", "place", "light", "camera", "cast")  # what the owner sees of a shot
@@ -85,14 +87,40 @@ class Version:
     code: Path | None = None  # what Claude built, because the kit does not have it
 
 
+@dataclass(frozen=True)
+class Next:
+    """What must be drawn and judged now."""
+
+    plan: dict[str, Any]
+    asked: list[str]  # why the plan was corrected
+
+
 def draw_storyboard(job: Job, concept: Concept) -> Any:
     started = time.monotonic()
     folder = job.folder.parents[3] / "storyboards" / str(job.project.id)
-    first = plan = job.results["shot_list"]
-    versions: list[Version] = []
-    asked: list[str] = []
+    first = job.results["shot_list"]
+    rounds = folder / ROUNDS
+    key = _key(job, concept)
+    versions, following = _rounds(rounds, key, first)
+    if versions:  # the page shows at once where the work goes on
+        note_pictures(job.folder, versions[-1].pictures, versions[-1].plan)
     problem = None
     while True:
+        if following is None:
+            last = versions[-1]
+            if not last.notes or len(versions) == LOOKS:
+                break
+            try:
+                better = _fix(job, concept, last.plan, last.notes)
+            except Paused, PlanLimit:
+                raise
+            except Exception as error:
+                log.warning("The storyboard could not be corrected: %s", error)
+                problem = f"Claude could not make all the corrections: {error}"
+                break
+            following = Next(better, [_sentence(note) for note in last.notes])
+            _save_rounds(rounds, key, versions, following)
+        plan, asked = following.plan, following.asked
 
         def make(code: Path | None, plan=plan) -> dict[str, Path]:
             return _draw(job, concept, plan, folder, code)
@@ -120,17 +148,8 @@ def draw_storyboard(job: Job, concept: Concept) -> Any:
             versions.append(Version(plan, pictures, None, code))
             break
         versions.append(Version(plan, pictures, notes, code))
-        if not notes or len(versions) == LOOKS:
-            break
-        try:
-            plan = _fix(job, concept, plan, notes)
-            asked = [_sentence(note) for note in notes]
-        except Paused, PlanLimit:
-            raise
-        except Exception as error:
-            log.warning("The storyboard could not be corrected: %s", error)
-            problem = f"Claude could not make all the corrections: {error}"
-            break
+        following = None
+        _save_rounds(rounds, key, versions, None)
     best = _best(versions)
     changes = _changes(job, versions[: versions.index(best) + 1])
     before = {f"before-{i}": change.pop("before") for i, change in enumerate(changes)}
@@ -151,7 +170,58 @@ def draw_storyboard(job: Job, concept: Concept) -> Any:
         "problem": problem,
         "minutes": round((time.monotonic() - started) / 60, 1),
     }
+    rounds.unlink(missing_ok=True)  # if the owner runs the step again, the pictures are judged anew
     return Corrected(output, {} if best.plan == first else {"shot_list": best.plan})
+
+
+# --- The rounds so far ------------------------------------------------------------------------
+
+
+def _key(job: Job, concept: Concept) -> str:
+    """The rounds belong to this exact question. New lessons and skills never throw them away."""
+    asks = [job.results["shot_list"], job.feedback, PROMPT]
+    asks += [concept.style_guide, concept.world(universe.PICTURES)]
+    return hashlib.sha256(json.dumps(asks, sort_keys=True).encode()).hexdigest()
+
+
+def _save_rounds(path: Path, key: str, versions: Sequence[Version], following: Next | None) -> None:
+    made = [
+        {
+            "plan": version.plan,
+            "pictures": {name: str(file.resolve()) for name, file in version.pictures.items()},
+            "notes": version.notes,
+            "code": str(version.code.resolve()) if version.code else None,
+        }
+        for version in versions
+    ]
+    state = {"key": key, "versions": made, "next": asdict(following) if following else None}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new = path.with_name(f"{path.name}.new")
+    new.write_text(json.dumps(state), encoding="utf-8")
+    new.replace(path)  # complete, even after a power failure
+
+
+def _rounds(path: Path, key: str, first: dict[str, Any]) -> tuple[list[Version], Next | None]:
+    """The looks that are done, and what comes next: nothing if the last look needs an answer."""
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+        if state["key"] == key:
+            versions = [
+                Version(
+                    one["plan"],
+                    {name: Path(file) for name, file in one["pictures"].items()},
+                    one["notes"],
+                    Path(one["code"]) if one["code"] else None,
+                )
+                for one in state["versions"]
+            ]
+            files = [file for one in versions for file in (*one.pictures.values(), one.code)]
+            if versions and all(file.is_file() for file in files if file):
+                return versions, Next(**state["next"]) if state["next"] else None
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        if not isinstance(error, FileNotFoundError):
+            log.warning("The rounds of the storyboard cannot be read: %s", error)
+    return [], Next(first, [])
 
 
 # --- The pictures -----------------------------------------------------------------------------

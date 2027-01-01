@@ -80,7 +80,7 @@ def check_scorecard() -> None:
 
 
 def instructions() -> str:
-    """What the art director always gets. Changing it means that finished work is judged again."""
+    """What the art director always gets. If `PROMPT` changes, finished work is judged again."""
     return "\n".join(
         [
             PROMPT.format(lessons=MOST_LESSONS),

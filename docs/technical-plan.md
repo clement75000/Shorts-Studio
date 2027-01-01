@@ -482,6 +482,7 @@ Automated tests use only the fakes. They never call Claude, edge-tts, Azure, TTS
 - Simple tasks use a lighter model (`LIGHT_MODEL`, Sonnet): the lessons, the choice of voices, the plan of the soundtrack and the description of pictures from the web. All others use the model that Claude Code gives to the owner's plan. **Not tested:** whether the owner hears or sees a difference in these four.
 - The review of the shot list no longer gets the pages twice that are already in the planner's brief.
 - The voices and the soundtrack get a short version of the universe, which the app makes from the packages for writing and for pictures: every anchor and prohibition, the identity, the rules for the sound, and who the characters are. The rules about pictures stay out.
+- **Finished rounds are kept** when a skill, a lesson or a kept part changes while a video waits, for example at the plan's limit. Saved work is found by its question without this advice (`lessons.without_advice`), and the work that is left gets the new advice. Another plan, style, universe or note of the owner, or another order of the app, still starts again. The storyboard saves its rounds in `rounds.json` beside its pictures until it is finished.
 - Refused idea: using the art director's pictures again in the preview. They are made out of order, and a simulation such as cloth or smoke needs every picture before, so the preview could flicker.
 
 **Showing the conversations** (added on 30 December 2026)

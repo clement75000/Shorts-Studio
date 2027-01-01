@@ -17,7 +17,7 @@ from typing import Any
 from shorts_studio import motion, world_map
 from shorts_studio.concepts import Concept
 from shorts_studio.facts import words
-from shorts_studio.lessons import for_prompt
+from shorts_studio.lessons import for_prompt, without_advice
 from shorts_studio.modules import FRAMES_PER_SECOND, Paused, PlanLimit
 from shorts_studio.schemas import TEXT, fields, list_of, one_of
 from shorts_studio.script import usable_facts
@@ -97,7 +97,8 @@ def choose(
     if not facts or not kinds:
         return [], None
     prompt = _prompt(job, concept, texts, facts, kinds)
-    key = hashlib.sha256(prompt.encode()).hexdigest()
+    asks = without_advice(prompt, job.lessons, motion.for_artist())
+    key = hashlib.sha256(asks.encode()).hexdigest()
     saved = _load(folder / FILE)
     if saved.get("key") == key:
         reuse(job, "graphics", concept, _summary(saved["graphics"]))

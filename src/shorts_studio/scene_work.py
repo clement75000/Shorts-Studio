@@ -22,7 +22,7 @@ from typing import Any
 
 from shorts_studio import art_direction, dialogue, motion, parts, styles, universe
 from shorts_studio.concepts import Concept
-from shorts_studio.lessons import for_prompt
+from shorts_studio.lessons import for_prompt, without_advice
 from shorts_studio.modules import Paused, PlanLimit, Shot
 from shorts_studio.paths import SKILLS
 from shorts_studio.processes import awake
@@ -172,7 +172,12 @@ def work_on_scenes(job: Job, concept: Concept) -> SceneWork | None:
         # The same question about the same 3D parts is not asked twice.
         drawn = [engine.frames_folder(shot, 100).name for shot in shots_of(job, concept)]
         key = hashlib.sha256(
-            "\n".join([prompt, plan, *drawn, *_judged_with(job), *rough]).encode()
+            "\n".join(
+                [
+                    without_advice(prompt, job.lessons, *_advice(job, concept)),
+                    *(plan, *drawn, *_judged_with(job), *rough),
+                ]
+            ).encode()
         ).hexdigest()[:20]
         done = folder / "finished" / key
         used_again = done.with_suffix(".json").is_file()
@@ -231,8 +236,17 @@ def _take_rough(job: Job, folder: Path) -> list[str]:
     return [text]
 
 
+def _advice(job: Job, concept: Concept) -> list[str]:
+    """What can change while the work waits, without changing what was asked."""
+    return [
+        motion.for_artist(),
+        *show_skills(FOR_THE_ARTIST),
+        parts.for_prompt(job, concept, CODE),
+    ]
+
+
 def _judged_with(job: Job) -> list[str]:
-    return [art_direction.instructions()] if art_direction.can_look(job) else []
+    return [art_direction.PROMPT] if art_direction.can_look(job) else []
 
 
 def _work(job: Job, concept: Concept, folder: Path, prompt: str, key: str) -> dict[str, Any]:

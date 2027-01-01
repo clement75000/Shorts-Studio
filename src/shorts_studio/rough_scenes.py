@@ -15,7 +15,7 @@ from typing import Any
 
 from shorts_studio import dialogue, parts, styles, universe
 from shorts_studio.concepts import Concept
-from shorts_studio.lessons import for_prompt
+from shorts_studio.lessons import for_prompt, without_advice
 from shorts_studio.modules import Paused, PlanLimit
 from shorts_studio.processes import awake
 from shorts_studio.render import shots_of
@@ -116,7 +116,9 @@ def _draw(job, concept, folder: Path, asked, make) -> tuple[Pictures, Path]:
     prompt = _prompt(job, concept, folder, asked)
     # The same question about the same 3D parts is not asked twice.
     drawn = [job.modules.engine.frames_folder(shot, 100).name for shot in shots_of(job, concept)]
-    key = hashlib.sha256("\n".join([prompt, text, *drawn]).encode()).hexdigest()[:20]
+    advice = [*show_skills(FOR_ROUGH_SCENES), parts.for_prompt(job, concept, CODE)]
+    asks = without_advice(prompt, job.lessons, *advice)
+    key = hashlib.sha256("\n".join([asks, text, *drawn]).encode()).hexdigest()[:20]
     done = folder / "finished" / f"{key}.py"
     kept = job.folder / f"rough-{key}.py"  # each attempt has its own copy
     code = folder / CODE

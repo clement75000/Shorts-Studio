@@ -9,6 +9,7 @@ from library import NO_UNIVERSES
 from starlette.testclient import TestClient
 from test_scene_work import CONCEPT, Artist, Engine, Studio
 
+from shorts_studio import art_direction, scene_work
 from shorts_studio.art_direction import (
     LOOKS,
     PASS_MARK,
@@ -20,6 +21,7 @@ from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
 from shorts_studio.fakes import _plain_png
 from shorts_studio.modules import PlanLimit
+from shorts_studio.skills import Skill
 
 LESSON = "Keep a rim of light behind people in dark rooms"
 
@@ -227,3 +229,25 @@ def test_the_universe_reaches_the_artist_and_the_director(studio: Studio, monkey
     studio.run(team, Camera())
     assert "WORLD video" in team.prompts[0]
     assert "WORLD video" in team.judged[0]
+
+
+def test_new_advice_during_a_pause_keeps_the_rounds(studio: Studio, monkeypatch) -> None:
+    team = Team(["one", PlanLimit("Limit reached")], [answer(light=2)])
+    studio.run(team, Camera())
+    studio.store.add_lesson(CONCEPT.id, "preview", "Learned during the pause")
+    monkeypatch.setattr(Skill, "pages", lambda *_: "A newer page")
+    monkeypatch.setattr(scene_work, "show_skills", lambda _: ["- a new skill: for dust"])
+    team = Team(["two"], [answer()])
+    done = studio.run(team, Camera())
+    assert done.output["scene"]["review"]["looks"] == 2  # the first look still counts
+    assert "Turn the lamp" in team.prompts[0]
+    for new in ("Learned during the pause", "A newer page", "a new skill"):
+        assert new in team.prompts[0]  # the work that is left gets the new advice
+
+
+def test_a_new_order_of_the_app_is_judged_again(studio: Studio, monkeypatch) -> None:
+    studio.run(Team(["one", PlanLimit("Limit reached")], [answer(light=2)]), Camera())
+    monkeypatch.setattr(art_direction, "PROMPT", f"{art_direction.PROMPT}- Judge the sky too.")
+    team = Team(["two"], [answer()])
+    done = studio.run(team, Camera())
+    assert done.output["scene"]["review"]["looks"] == 1

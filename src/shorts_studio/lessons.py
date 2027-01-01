@@ -71,6 +71,19 @@ def for_prompt(lessons: list[str]) -> str:
     )
 
 
+def without_advice(prompt: str, lessons: list[str], *advice: str) -> str:
+    """The question alone, to find the work that was already done for it.
+
+    The skills are updated at each start, and another video can teach a lesson or leave a part at
+    any time. Better advice helps the next work. It never throws away the work that is done.
+    """
+    for text in (for_prompt(lessons), *advice):
+        if text:
+            prompt = prompt.replace(text, "")
+    # A list that became longer or shorter leaves another number of empty lines.
+    return "\n".join(line for line in prompt.splitlines() if line.strip())
+
+
 def request(job: Any) -> str:
     """What the owner typed to start the video. It may ask for a length or a number of shots."""
     if not job.project.theme:
