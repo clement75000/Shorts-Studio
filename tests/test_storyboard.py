@@ -355,7 +355,9 @@ def test_a_note_for_the_3d_work_does_not_change_the_plan(studio, browser) -> Non
 @pytest.mark.parametrize("seen", ["storyboard", "preview"])
 def test_a_note_on_the_voices_goes_only_to_the_voices(studio, browser, seen) -> None:
     studio.functions["voice"] = studio.note(BEFORE["voice"])
-    assert "Ask Claude for other voices" in browser.get(studio.page).text
+    page = browser.get(studio.page).text
+    assert "Ask Claude for other voices" in page
+    assert "What should be done again?" not in page  # the other form always plans the shots again
     if seen == "preview":
         approve(studio, "storyboard")
         studio.run()
