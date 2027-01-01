@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from shorts_studio import usage
 from shorts_studio.concepts import Concept
 from shorts_studio.pages import PageError
 from shorts_studio.schemas import TEXT, fields, list_of
@@ -130,7 +131,8 @@ def _check(job: Job, concept: Concept, saved: Path) -> Any:
     pages, problems = _read_pages(job, research)
     if not pages:
         raise NotEnoughFacts("None of the sources could be opened. Try again")
-    answer = job.modules.claude.ask(_review_prompt(research, pages), _review_schema())
+    with usage.about("fact_review"):
+        answer = job.modules.claude.ask(_review_prompt(research, pages), _review_schema())
     checked = judge(research, pages, answer)
     if not any(claim["label"] in USABLE for claim in checked):
         raise NotEnoughFacts("No claim has enough sources that could be checked. Try again")
@@ -162,7 +164,8 @@ def _research(job: Job, concept: Concept, story: Mapping[str, Any], saved: Path)
             return _number_pages(kept["answer"])
     except OSError, ValueError, KeyError, TypeError:
         pass
-    answer = job.modules.claude.ask(prompt, _research_schema(), ("WebSearch", "WebFetch"))
+    with usage.about("fact_research"):
+        answer = job.modules.claude.ask(prompt, _research_schema(), ("WebSearch", "WebFetch"))
     research = _number_pages(answer)
     saved.write_text(json.dumps({"key": key, "answer": answer}), encoding="utf-8")
     return research

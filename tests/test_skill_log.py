@@ -47,8 +47,10 @@ def test_a_task_is_shown_while_it_works(tmp_path: Path) -> None:
 def test_a_task_keeps_what_claude_used_even_if_it_stops(tmp_path: Path) -> None:
     job = SimpleNamespace(folder=tmp_path)
     with pytest.raises(ValueError, match="Bad"), at_work(job, "ideas", CONCEPT):
-        usage.note({"usage": {"output_tokens": 7}})
-        usage.note({"usage": {"output_tokens": 5}})
+        for written in (7, 5):
+            meter = usage.Meter()
+            meter.event({"type": "result", "usage": {"output_tokens": written}})
+            meter.close()
         raise ValueError("Bad")
     with at_work(job, "script", CONCEPT):
         pass  # nothing was asked

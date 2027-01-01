@@ -12,8 +12,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import chat
-from shorts_studio.lessons import learn
+from shorts_studio import chat, usage
+from shorts_studio.lessons import LESSONS, learn
 from shorts_studio.modules import Modules, NothingUploaded, Paused, PlanLimit
 from shorts_studio.steps import PUBLISH, STEP_BY_NAME, attempt_folder
 from shorts_studio.store import Project, Store
@@ -51,7 +51,7 @@ class Corrected:
 StepFunction = Callable[[Job], Any]
 
 
-LEARNING, LOOKS = "lessons", "looks"
+LOOKS = "looks"
 # The storyboard corrects the shot list, and the final approval keeps parts of the 3D work.
 LESSONS_FROM = {"storyboard": "shot_list", "final_approval": "preview"}
 
@@ -132,7 +132,8 @@ class Worker:
                 folder=folder,
                 modules=self._modules,
             )
-            made = self._functions[step](job)
+            with usage.recorded(self._store.claude_use(project_id, step, attempt_id)):
+                made = self._functions[step](job)
             if not isinstance(made, Corrected):
                 made = Corrected(made, {})
             self._store.finish(attempt_id, made.output, made.earlier)
@@ -143,7 +144,7 @@ class Worker:
             if step == PUBLISH:
                 self._record_error(attempt_id, step, folder, limit)
             else:
-                self._paused[step] = limit.until
+                self._wait(step, limit)
                 self._store.postpone(attempt_id, str(limit))
                 log.warning("%s waits: %s", step, limit)
         except Exception as error:
@@ -177,11 +178,14 @@ class Worker:
                 folder=folder,
                 modules=self._modules,
             )
-            self._store.finish_looks(asked.id, self._looks(job))
+            save = self._store.claude_use(project.id, LOOKS, look_request_id=asked.id)
+            with usage.recorded(save):
+                made = self._looks(job)
+            self._store.finish_looks(asked.id, made)
         except Paused as pause:
             self._store.postpone_looks(asked.id, str(pause))
         except PlanLimit as limit:
-            self._paused[LOOKS] = limit.until
+            self._wait(LOOKS, limit)
             self._store.postpone_looks(asked.id, str(limit))
         except Exception as error:
             self._store.fail_looks(asked.id, str(error) or type(error).__name__)
@@ -191,16 +195,23 @@ class Worker:
 
     def _learn(self) -> None:
         """Reads the owner's new notes. If that fails, the videos go on, and it tries later."""
-        if not self._learns or LEARNING in self._paused:
+        if not self._learns or LESSONS in self._paused:
             return
         try:
             learn(self._store, self._modules.claude)
         except PlanLimit as limit:
-            self._paused[LEARNING] = limit.until
+            self._wait(LESSONS, limit)
             log.warning("Lessons wait: %s", limit)
         except Exception as error:
-            self._paused[LEARNING] = datetime.now(UTC) + timedelta(minutes=30)
+            self._paused[LESSONS] = datetime.now(UTC) + timedelta(minutes=30)
             log.warning("Lessons wait 30 minutes: %s", error)
+
+    def _wait(self, step: str, limit: PlanLimit) -> None:
+        self._paused[step] = limit.until
+        try:
+            self._store.add_wait(step, str(limit), limit.until)
+        except sqlite3.Error as error:  # only information for the owner
+            log.warning("The wait could not be noted: %s", error)
 
     def _record_error(self, attempt_id: int, step: str, folder: Path, error: Exception) -> None:
         message = str(error) or type(error).__name__
