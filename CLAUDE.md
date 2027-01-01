@@ -39,16 +39,15 @@ py -3.15 -m venv .venv
 .\.venv\Scripts\shorts-studio.exe claude login
 .\.venv\Scripts\shorts-studio.exe claude check
 
-# Save the Azure key, test it, compare the voices, choose one. Only the owner runs these
+# Save the Azure key, test it, compare the voices. Only the owner runs these
 .\.venv\Scripts\shorts-studio.exe voice key
 .\.venv\Scripts\shorts-studio.exe voice check
 .\.venv\Scripts\shorts-studio.exe voice compare
-.\.venv\Scripts\shorts-studio.exe voice use azure
 
-# Sign in to TTSForFree, which has one voice per person, test it, use it. Only the owner runs these
+# Sign in to TTSForFree, test it, then let Claude choose the voices (auto). Only the owner runs these
 .\.venv\Scripts\shorts-studio.exe voice login
 .\.venv\Scripts\shorts-studio.exe voice check ttsforfree
-.\.venv\Scripts\shorts-studio.exe voice use ttsforfree
+.\.venv\Scripts\shorts-studio.exe voice use auto
 
 # Install Remotion, which draws the animated texts, or test it. The app also installs it at start
 .\.venv\Scripts\shorts-studio.exe texts install
@@ -87,6 +86,7 @@ py -3.15 -m venv .venv
 - Every question to Claude shows in the side panel of the video's page: `chat.py` keeps the conversations. Show their text as plain text, never as HTML, because it can come from web pages.
 - Every step saves its result and can be retried on its own. An interrupted upload becomes `unknown`: check the channel for the video before allowing a retry. Every change to a step goes through `store.py`; never change the tables directly.
 - The voice comes before the shot list, because it sets the shot lengths. A note on the texts or the sound must never start the 3D work again. The owner approves the storyboard before any long 3D work, and a low-resolution preview before the full render. Never make them wait for hours without a picture.
+- No voice is a default: `casting.py` lets Claude choose the narrator of each series and every character. Never add a fixed or preferred voice. Another service speaks only after `VoiceUnavailable`, which means that nothing was paid.
 - Voice: edge-tts for drafts only, Azure AI Speech on the free F0 tier or TTSForFree's natural voices for published videos. Never add a tool to the list in `ttsforfree.py` that publishes or uploads. The code refuses a full render or a publication with a draft voice. Cache audio and count characters per month.
 - Claude writes a text design as code and runs nothing. Only `remotion_engine.py` runs Remotion. `guard.mjs` reads the code first, and the page that runs it reaches no other address: never weaken either. A design shows only the texts that the app gives it, and `Checker.tsx` measures every picture.
 - No whole piece of music before the owner chose a sample: only the dashboard calls `Composer.approve`, for the owner's click. Nothing in the app chooses a sample for them. The voice always stays above the music and the effects.

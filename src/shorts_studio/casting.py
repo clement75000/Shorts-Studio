@@ -1,11 +1,13 @@
 """Claude chooses a voice for the narrator and for each character.
 
 The ttsforfree skill says how to choose. The code checks every name, and speaks. A narrator keeps
-the same voice in every video of a concept, and so does a character of its universe.
+the same voice in every video of a concept, and so does a character of its universe. No voice is a
+default: each new series gets its own narrator.
 """
 
 import json
-from collections.abc import Mapping, Sequence
+import re
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +22,9 @@ from shorts_studio.skills import SkillError
 from shorts_studio.worker import Job
 
 NARRATOR_IS = {"id": NARRATOR, "name": "Narrator", "who": "Tells the story"}
-FIRST_NARRATORS = ("AvaMultilingual (Natural)", "Ava (Natural)")  # chosen by the owner by ear
+# The voice that every video once had. It is offered only if the owner asks for it by name.
+OVERUSED = re.compile(r"-ava(multilingual)?$")
+OVERUSED_NAME = re.compile(r"\bava\b", re.IGNORECASE)
 KEPT = "voice-cast.json"
 TRIES = 2
 SKILL_NAME = "ttsforfree"
@@ -30,6 +34,8 @@ Choose the voices of a short video. Each speaker below needs one voice of the li
 
 - Two speakers never share a voice, and a viewer who does not look must tell them apart: choose
   another gender, age, accent or character.
+- The narrator is the voice of a whole series. Choose one that fits its stories and its mood, and
+  sounds natural and alive when it tells a story. Never take a voice only because it is usual.
 - The age, gender and temperament of a character come first, then the place where they live.
 - If a speaker is a real person, never look for a voice that sounds like that person.
 - A speaker with a voice in "now" keeps it, unless the owner's note asks for another one.
@@ -61,6 +67,8 @@ def choose_voices(
 ) -> list[dict[str, str]]:
     """The speakers of the video, each with a voice. Claude is asked only if one has none."""
     speakers = _speakers(job, lines)
+    others = _other_narrators(job, concept)
+    actors = _offered(job, concept, actors, others, len(speakers))
     offered = {actor.name: actor for actor in actors}
     now = _voices_so_far(job, concept, speakers, offered)
     taken = list(now.values())
@@ -68,19 +76,19 @@ def choose_voices(
     reasons = {name: "The same voice as before" for name in now}
     if job.feedback or not settled:
         with at_work(job, "casting", concept) as delivery:
-            now, reasons = _ask(job, concept, speakers, lines, actors, now)
+            now, reasons = _ask(job, concept, speakers, lines, actors, now, others)
             said = [f"{x['name']}: {short(now[x['id']])}. {reasons[x['id']]}" for x in speakers]
             delivery.says(" ".join(said))
     return [
         {**person, "voice": now[person["id"]], "why": reasons[person["id"]]}
-        | {name: getattr(offered[now[person["id"]]], name) for name in ("gender", "about")}
+        | {name: getattr(offered[now[person["id"]]], name) for name in ("gender", "about", "key")}
         for person in speakers
     ]
 
 
 def short(voice: str) -> str:
     """The name of a voice without what all of them have in common."""
-    return " ".join(voice.replace("(Natural)", "").split())
+    return " ".join(voice.replace("(Natural)", "").removesuffix("Neural").split())
 
 
 def remember(job: Job, concept: Concept, cast: Sequence[Mapping[str, str]]) -> None:
@@ -88,7 +96,11 @@ def remember(job: Job, concept: Concept, cast: Sequence[Mapping[str, str]]) -> N
     path = _kept_file(job)
     kept = _read(path)
     back = _recurring(concept)
-    mine = {person["id"]: person["voice"] for person in cast if person["id"] in back}
+    mine = {
+        person["id"]: {"voice": person["voice"], "key": person["key"]}
+        for person in cast
+        if person["id"] in back
+    }
     kept[concept.id] = kept.get(concept.id, {}) | mine
     new = path.with_suffix(".new")
     new.write_text(json.dumps(kept, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -118,16 +130,49 @@ def _voices_so_far(job: Job, concept: Concept, speakers, offered) -> dict[str, s
     for person in speakers:
         name, old = person["id"], before.get(person["id"])
         same = old and all(old[key] == person[key] for key in NARRATOR_IS)
-        voice = old["voice"] if same else kept.get(name)
-        if voice not in offered and name == NARRATOR:
-            firsts = (v for start in FIRST_NARRATORS for v in offered if v.startswith(start))
-            voice = next(firsts, None)
-        if voice in offered:
+        voice = _find(old if same else _as_kept(kept.get(name)), offered.values())
+        if voice:
             now[name] = voice
     return now
 
 
-def _ask(job: Job, concept: Concept, speakers, lines, actors, now):
+def _as_kept(found: Any) -> Mapping[str, str]:
+    """The first versions only kept the name."""
+    return found if isinstance(found, dict) else {"voice": found or ""}
+
+
+def _find(kept: Mapping[str, str], actors: Iterable[Actor]) -> str | None:
+    """The same voice, also if it is now another service that speaks."""
+    key = kept.get("key")
+    for actor in actors:
+        if actor.name == kept.get("voice") or (key and actor.key == key):
+            return actor.name
+    return None
+
+
+def _other_narrators(job: Job, concept: Concept) -> list[Mapping[str, str]]:
+    found = _read(_kept_file(job))
+    return [
+        _as_kept(cast[NARRATOR])
+        for series, cast in found.items()
+        if series != concept.id and isinstance(cast, dict) and NARRATOR in cast
+    ]
+
+
+def _offered(
+    job: Job, concept: Concept, actors: Sequence[Actor], others: Sequence[Mapping], speakers: int
+) -> list[Actor]:
+    """Leaves out the overused voice, unless Claude chose it before or the owner names it."""
+    mine = _as_kept(_read(_kept_file(job)).get(concept.id, {}).get(NARRATOR))
+    if mine.get("key") and OVERUSED.search(mine["key"]):
+        return [*actors]
+    if job.feedback and OVERUSED_NAME.search(job.feedback):
+        return [*actors]
+    left = [actor for actor in actors if not OVERUSED.search(actor.key)]
+    return left if len(left) >= speakers + len(others) else [*actors]
+
+
+def _ask(job: Job, concept: Concept, speakers, lines, actors, now, others):
     numbers = {actor.name: number for number, actor in enumerate(actors, 1)}
     parts = [PROMPT, concept.world(universe.WRITING), "ADVICE", skill_rules(), "", "SPEAKERS"]
     for person in speakers:
@@ -137,6 +182,13 @@ def _ask(job: Job, concept: Concept, speakers, lines, actors, now):
     parts += [f"- {speaker(line)}: {line['spoken']}" for line in lines]
     parts += ["", "VOICES"]
     parts += [f"{numbers[a.name]}. {short(a.name)}, {a.gender}, {a.about}" for a in actors]
+    # A narrator of this series from before stays, whatever the other series have.
+    taken = {name for kept in others if (name := _find(kept, actors))} - {now.get(NARRATOR)}
+    if len(actors) - len(taken) < len(speakers):
+        taken = set()
+    if taken and any(person["id"] == NARRATOR for person in speakers):
+        listed = ", ".join(str(numbers[name]) for name in sorted(taken))
+        parts.append(f"These tell another series, so never give them to the narrator: {listed}")
     parts += ["", for_prompt(job.lessons)]
     if job.feedback:
         parts.append(f"The owner heard the last version and says:\n{job.feedback}\n")
@@ -145,14 +197,14 @@ def _ask(job: Job, concept: Concept, speakers, lines, actors, now):
     question = base = "\n".join(parts)
     for _ in range(TRIES):
         answer = job.modules.claude.ask(question, fields({"voices": list_of(choice)}))
-        chosen, reasons, problem = _check(answer, names, actors)
+        chosen, reasons, problem = _check(answer, names, actors, taken)
         if not problem:
             return chosen, reasons
         question = f"{base}\nYour last answer:\n{json.dumps(answer)}\nCorrect this: {problem}"
     raise BadCast(f"The voices could not be chosen. {problem} Try again")
 
 
-def _check(answer: Any, names: Sequence[str], actors: Sequence[Actor]):
+def _check(answer: Any, names: Sequence[str], actors: Sequence[Actor], taken: set[str]):
     chosen, reasons = {}, {}
     try:
         for item in answer["voices"]:
@@ -167,6 +219,8 @@ def _check(answer: Any, names: Sequence[str], actors: Sequence[Actor]):
         return {}, {}, f"Give exactly one voice to each of: {', '.join(names)}."
     if len(set(chosen.values())) < len(names):
         return {}, {}, "Two speakers have the same voice."
+    if chosen.get(NARRATOR) in taken:
+        return {}, {}, "This narrator already tells another series. Choose another voice."
     return chosen, reasons, ""
 
 
@@ -174,7 +228,7 @@ def _kept_file(job: Job) -> Path:
     return job.folder.parents[3] / KEPT  # the attempt is in data/videos/<video>/voice/<number>
 
 
-def _read(path: Path) -> dict[str, dict[str, str]]:
+def _read(path: Path) -> dict[str, dict[str, Any]]:
     try:
         found = json.loads(path.read_text(encoding="utf-8"))
     except OSError, ValueError:

@@ -50,14 +50,16 @@ STEP_BY_NAME = {step.name: step for step in STEPS}
 # What can be done again when the owner refuses a result. The first one is the usual choice. A
 # step that is not here is done again itself.
 REDONE_BY = {
-    "storyboard": ("shot_list",),
-    "preview": ("shot_list", "preview", "texts", "soundtrack"),
+    "storyboard": ("shot_list", "voice"),
+    "preview": ("shot_list", "preview", "texts", "soundtrack", "voice"),
     "final_approval": ("details",),
 }
 
 
 # Work that lies over the pictures. A note for it must never start the 3D work again.
 OVER_THE_PICTURES = ("texts", "soundtrack")
+# Notes that are only for the step that the owner chose.
+ONLY_THERE = (*OVER_THE_PICTURES, "voice")
 
 
 def check_steps(names: Sequence[str]) -> None:

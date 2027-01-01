@@ -352,6 +352,23 @@ def test_a_note_for_the_3d_work_does_not_change_the_plan(studio, browser) -> Non
     assert (studio.jobs[-1].step, studio.jobs[-1].feedback) == ("shot_list", None)
 
 
+@pytest.mark.parametrize("seen", ["storyboard", "preview"])
+def test_a_note_on_the_voices_goes_only_to_the_voices(studio, browser, seen) -> None:
+    studio.functions["voice"] = studio.note(BEFORE["voice"])
+    assert "Ask Claude for other voices" in browser.get(studio.page).text
+    if seen == "preview":
+        approve(studio, "storyboard")
+        studio.run()
+    studio.jobs.clear()
+    assert refuse(studio, browser, seen, "A warmer voice", redo="voice").status_code == 200
+    studio.run()
+    told = [(job.step, job.feedback) for job in studio.jobs]
+    assert told == [("voice", "A warmer voice"), ("shot_list", None)]
+    approve(studio, "storyboard")
+    studio.run()
+    assert (studio.jobs[-1].step, studio.jobs[-1].feedback) == ("preview", None)
+
+
 def test_a_wrong_choice_is_refused(studio, browser) -> None:
     assert refuse(studio, browser, "storyboard", "x", redo="idea").status_code == 409
     assert studio.state("storyboard") == "needs_approval"

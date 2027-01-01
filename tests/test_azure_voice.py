@@ -1,3 +1,4 @@
+import json
 from contextlib import closing
 from pathlib import Path
 from xml.etree import ElementTree
@@ -10,6 +11,7 @@ from shorts_studio.azure_voice import (
     Answer,
     AzureError,
     AzureVoice,
+    Listed,
     explain,
     load_key,
     save_key,
@@ -17,9 +19,11 @@ from shorts_studio.azure_voice import (
 from shorts_studio.cli import main
 from shorts_studio.database import open_database
 from shorts_studio.fakes import FakeVoice
-from shorts_studio.modules import VoiceError, Word
+from shorts_studio.modules import Part, VoiceError, VoiceUnavailable, Word
 from shorts_studio.store import Store
 from shorts_studio.voices import (
+    CHOICES,
+    AzureActors,
     ChosenVoice,
     SavedVoice,
     VoiceSettings,
@@ -119,16 +123,68 @@ def test_nothing_is_sent_past_the_free_characters(azure, tmp_path):
 # --- The choice ---
 
 
-def test_the_choice_is_read_each_time(azure, tmp_path):
+def test_the_choice_is_read_each_time(tmp_path):
+    voice, services = ChosenVoice(tmp_path), {}
+    for use in CHOICES:
+        save_settings(tmp_path, VoiceSettings(use))
+        services[use] = [company.service for company in voice.companies()]
+    both = ["ttsforfree", "azure"]
+    assert services == {"auto": both, "ttsforfree": both[:1], "azure": both[1:], "draft": []}
+
+
+def test_claude_chooses_by_default_and_after_the_first_version(tmp_path):
+    assert load_settings(tmp_path).use == "auto"
+    for use in ("draft", "azure", "azure-omni", "ttsforfree"):
+        old = json.dumps({"use": use, "region": "westeurope"})
+        (tmp_path / "voice-settings.json").write_text(old)
+        assert load_settings(tmp_path) == VoiceSettings("auto", "westeurope")
     save_settings(tmp_path, VoiceSettings("azure"))
-    voice = ChosenVoice(tmp_path)
-    assert voice.speak("Rome", tmp_path / "a").voice == "en-US-AvaMultilingualNeural"
-    save_settings(tmp_path, VoiceSettings("azure-omni"))
-    assert voice.speak("Rome", tmp_path / "a").voice == OMNI
+    assert load_settings(tmp_path).use == "azure"  # chosen since then
 
 
-def test_the_draft_voice_is_the_default(tmp_path):
-    assert load_settings(tmp_path).use == "draft"
+# --- Many voices ---
+
+
+def listed(name: str, *styles: str, gender="male") -> Listed:
+    return Listed(name, name[:5], gender, styles)
+
+
+@pytest.fixture
+def voices(monkeypatch) -> list[Listed]:
+    found = [
+        listed("en-US-AvaMultilingualNeural", gender="female"),
+        listed("en-US-GuyNeural", "newscast"),
+        listed("en-GB-MaisieNeural", gender="female"),
+        listed("en-US-AndrewTurboMultilingualNeural"),
+        listed("en-US-Andrew:DragonHDLatest"),
+        listed("fr-FR-HenriNeural"),
+    ]
+    monkeypatch.setattr(azure_voice, "ask_voices", lambda key, region: found)
+    return found
+
+
+def test_only_standard_voices_of_the_language_are_offered(azure, voices, tmp_path):
+    offered = AzureActors("francecentral", tmp_path).actors("en")
+    assert [(a.key, a.about) for a in offered] == [
+        ("en-us-avamultilingual", "en-US"),
+        ("en-us-guy", "en-US, newscast"),
+        ("en-gb-maisie", "en-GB, a child"),
+    ]
+
+
+def test_each_line_has_its_voice_and_the_times_of_its_words(azure, tmp_path):
+    people = AzureActors("francecentral", tmp_path)
+    parts = [Part("Two feet.", "en-US-GuyNeural"), Part("Whose?", "en-GB-MaisieNeural")]
+    takes = people.speak_all(parts, "en", tmp_path)
+    people.speak_all(parts, "en", tmp_path)
+    assert len(azure) == 2  # the second time, nothing is asked
+    assert [word.text for word in takes[0].words] == ["Two", "feet."]
+    assert 'name="en-GB-MaisieNeural"' in azure[1][0]
+
+
+def test_without_a_key_another_service_may_speak(tmp_path):
+    with pytest.raises(VoiceUnavailable, match="voice key"):
+        AzureActors("francecentral", tmp_path).actors("en")
 
 
 @pytest.mark.parametrize("text", ["{", "[]", '{"use": "other"}', '{"wrong": 1}'])
@@ -141,7 +197,7 @@ def test_damaged_settings_are_explained(tmp_path, text):
 def test_azure_cannot_be_chosen_without_a_key(tmp_path, capsys):
     assert voice_tools.use_voice("use", "azure", data=tmp_path) == 1
     assert "voice key" in capsys.readouterr().out
-    assert load_settings(tmp_path).use == "draft"
+    assert load_settings(tmp_path).use == "auto"
 
 
 # --- The commands ---
@@ -211,5 +267,11 @@ def test_microsofts_package_starts_and_has_what_the_app_uses():
     synthesizer = sdk.SpeechSynthesizer(speech_config=config, audio_config=None)
     assert synthesizer.synthesis_word_boundary
     assert sdk.SpeechSynthesisBoundaryType.Word
+    assert synthesizer.get_voices_async and sdk.ResultReason.VoicesListRetrieved
+    assert sdk.SynthesisVoiceType.OnlineNeural and sdk.SynthesisVoiceStatus.GeneralAvailability
+    assert {"short_name", "locale", "gender", "style_list", "voice_type", "status"} <= {
+        *dir(sdk.VoiceInfo)
+    }
+    assert [gender.name for gender in sdk.SynthesisVoiceGender][1:3] == ["Female", "Male"]
     codes = {code.name for code in sdk.CancellationErrorCode}
     assert {"AuthenticationFailure", "Forbidden", "TooManyRequests", "BadRequest"} <= codes

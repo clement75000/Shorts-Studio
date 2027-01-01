@@ -29,6 +29,7 @@ class Clip:
 
     samples: array
     spoken: tuple[tuple[float, float], ...]  # moments with a voice, from and to
+    cut: float = 0.0  # seconds of silence removed before it
 
     @property
     def seconds(self) -> float:
@@ -69,7 +70,7 @@ def read_line(audio: Path, speed: int = 0) -> Clip:
         raise VoiceError("The voice gave a line without any sound. Run this step again")
     first = max(0, loud[0] * WINDOW - round(BEFORE * RATE))
     last = min(len(samples), (loud[-1] + 1) * WINDOW + round(AFTER * RATE))
-    return Clip(samples[first:last], _spoken(loud, first))
+    return Clip(samples[first:last], _spoken(loud, first), first / RATE)
 
 
 def _spoken(loud: Sequence[int], first: int) -> tuple[tuple[float, float], ...]:
