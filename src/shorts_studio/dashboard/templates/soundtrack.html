@@ -1,34 +1,47 @@
-{# The music that the owner chooses once for a series, with the storyboard. #}
-{% macro choose_music(music, address, number) %}
-{% set current = music.current %}
-<fieldset class="music">
-  <legend>The music of this series</legend>
-  {% if music.problem %}<p class="error">No sample could be made, so this video has no music yet: {{ music.problem }}</p>{% endif %}
-  {% if music.samples %}
-  <p class="when">Listen, then choose once for all the videos. Each one gets its own piece in this style.{% if not current %} If you choose nothing, this video has no music and you are asked again for the next one.{% endif %}</p>
-  {% for sample in music.samples %}
-  <p><label><input form="decision" type="radio" name="music" value="{{ sample.style }}"> <strong>{{ sample.style|replace("-", " ")|capitalize }}</strong></label> {{ sample.about }}. {{ sample.why }}</p>
-  <audio controls preload="none" src="{{ address }}/storyboard/{{ number }}/music/{{ sample.style }}"></audio>
-  {% endfor %}
-  {% if current %}<p><label><input form="decision" type="radio" name="music" value="keep" checked> Keep {{ current.style|replace("-", " ") if current.style else "no music" }}</label></p>{% endif %}
-  <p><label><input form="decision" type="radio" name="music" value="others"> None of these: offer me others with the next video</label></p>
-  <p><label><input form="decision" type="radio" name="music" value="none"> No music in this series</label></p>
-  {% elif current %}
-  <p>{{ current.style|replace("-", " ")|capitalize if current.style else "No music" }}, as you chose.</p>
-  <p><label><input form="decision" type="checkbox" name="music" value="others"> Offer me other music with the next video</label></p>
-  {% endif %}
-</fieldset>
+{# `change` is how the owner changes the music, on the latest version only: an address, the token of
+   the form and the attempt. #}
+{% macro music_button(change, answer, text) %}
+<form method="post" action="{{ change.address }}">
+  <input type="hidden" name="form_token" value="{{ change.token }}">
+  <input type="hidden" name="attempt" value="{{ change.attempt }}">
+  <input type="hidden" name="answer" value="{{ answer }}">
+  <button>{{ text }}</button>
+</form>
 {% endmacro %}
-{% macro show_soundtrack(sound, address) %}
+{% macro show_soundtrack(sound, place, change=none) %}
+{% set music = sound.music %}
 {% if sound.problem %}<p class="error">{{ sound.problem }}</p>{% endif %}
-<audio controls preload="metadata" src="{{ address }}"></audio>
+<audio controls preload="metadata" src="{{ place }}/sound"></audio>
 <p>{{ sound.summary }}</p>
-<p>{% if sound.music %}Music: {{ sound.music|replace("-", " ") }}, composed for this video.{% else %}This video has no music.{% endif %} It goes down each time someone speaks.</p>
+{% if music and music.versions %}
+<h3>The music</h3>
+<p>{{ music.order.style|replace("-", " ")|capitalize ~ ", composed by the music skill" if music.by == "skill" else music.order.description[:1]|upper ~ music.order.description[1:] }}. It goes down each time someone speaks.</p>
+{% if music.direction %}<p class="when">All the videos of this series follow: {{ music.direction }}</p>{% endif %}
+{% if music.why_not_the_best %}<p class="when">{{ music.why_not_the_best }} So the music skill composed it, which sounds less real.</p>{% endif %}
+<ol class="versions">
+  {% for version in music.versions %}
+  <li>
+    <p><strong>{{ "Version %d"|format(loop.index) if music.versions|length > 1 else "The music alone" }}</strong>{% if music.versions|length > 1 and loop.index0 == music.used %} <span class="label">In the video</span>{% endif %}{% if version.notes %} {{ version.notes|join(". ") }}.{% endif %}</p>
+    <audio controls preload="none" src="{{ place }}/music/{{ loop.index }}"></audio>
+    {% if change and loop.index0 != music.used %}{{ music_button(change, "other", "Use this version") }}{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% if change %}{{ music_button(change, "none", "No music in this series") }}{% endif %}
+{% else %}
+<p>This video has no music{% if sound.no_music_in_series %}, as you chose for this series{% endif %}.</p>
+{% if change and sound.no_music_in_series %}{{ music_button(change, "again", "Use music again") }}{% endif %}
+{% endif %}
+{% if change %}<p class="when">A button mixes the sound and joins the preview again, without new 3D work. For anything else, such as “something happier”, refuse the preview and choose “Only the sound”.</p>{% endif %}
 {% if sound.cues %}
-<p><strong>Sound effects</strong></p>
+<h3>Sound effects</h3>
 <ol class="times">
   {% for cue in sound.cues %}<li><span class="when">{{ "%.1f"|format(cue.at) }} s</span> <span><strong>{{ cue.effect|capitalize }}</strong>, {{ cue.loudness }}. {{ cue.why }}</span></li>{% endfor %}
 </ol>
 {% endif %}
-<p class="when">The app cannot hear. It only measures that the voice stays above everything else, so you judge the sound in the preview.</p>
+{% if sound.changes %}
+<h3>What changed after the mix was measured</h3>
+<ul>{% for change in sound.changes %}<li>{{ change.problem }} <strong>{{ change.fix }}.</strong></li>{% endfor %}</ul>
+{% endif %}
+<p class="when">The app cannot hear. It only measures, so you judge the sound.</p>
 {% endmacro %}

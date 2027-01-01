@@ -13,7 +13,17 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from shorts_studio.modules import Actor, BadDesign, Modules, Part, Shot, Speech, Take, Word
+from shorts_studio.modules import (
+    Actor,
+    BadDesign,
+    Modules,
+    MusicError,
+    Part,
+    Shot,
+    Speech,
+    Take,
+    Word,
+)
 from shorts_studio.pages import PageError
 
 SECONDS_PER_WORD = 0.4
@@ -221,6 +231,31 @@ class FakeTextEngine:
         return picture
 
 
+class FakeMusician:
+    """A quiet tone instead of music. Another seed gives another tone."""
+
+    def __init__(self, name: str = "ace-step"):
+        self.name, self.takes_energies = name, name == "skill"
+        self.problem: str | None = None  # raised by `make`
+        self.why_missing: str | None = None
+        self.orders: list[tuple[dict[str, Any], dict[str, Any], int]] = []
+
+    def missing(self) -> str | None:
+        return self.why_missing
+
+    def make(
+        self, order: Mapping[str, Any], spec: Mapping[str, Any], seed: int, folder: Path
+    ) -> Path:
+        if self.problem:
+            raise MusicError(self.problem)
+        self.orders.append((dict(order), dict(spec), seed))
+        _tone(folder / "made.wav", spec["duration"], 200 + seed % 100 * 50)
+        return folder / "made.wav"
+
+    def stop(self) -> None:
+        """It has nothing to stop."""
+
+
 def fake_modules(answers: Sequence[Any] = ()) -> Modules:
     return Modules(
         FakeClaude(answers),
@@ -229,6 +264,7 @@ def fake_modules(answers: Sequence[Any] = ()) -> Modules:
         FakeYouTube(),
         FakePages(),
         FakeTextEngine(),
+        (FakeMusician(), FakeMusician("skill")),
     )
 
 

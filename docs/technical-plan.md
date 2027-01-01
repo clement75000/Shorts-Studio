@@ -84,7 +84,7 @@ These are all the steps the app knows. A concept declares which ones it uses (se
 | 7 | Shot list | Shots, camera, objects, and lengths taken from the voice | |
 | 8 | Storyboard | One quick picture per shot, with simple versions of the places, clothes and things, joined with the voice as a video | Approve the pictures, or ask Claude for changes |
 | 9 | Texts on screen | Claude's design of the captions, countdown, source note and extra words | |
-| 10 | Soundtrack | Music and sound effects under the voice | The music of the series, once, with the storyboard |
+| 10 | Soundtrack | Music and sound effects under the voice | Nothing. The owner can change it afterwards |
 | 11 | Preview | Low-resolution video with voice and captions | Approve the preview |
 | 12 | Full render | Image frames per shot, at full size | |
 | 13 | Edit | Final video with voice and captions | |
@@ -302,13 +302,22 @@ The design of the texts gets its pages about animation and timing too.
 
 **The soundtrack** (owner's decision, 31 December 2026: music and effects are no longer left out). The `soundtrack` step comes after the texts and before the preview.
 
-- **Music** is composed by the owner's `music` skill, with natural instruments. Its script makes every sound from numbers, so no licence is needed. `composer.py` is the only file that starts it.
-- The skill never makes a whole piece before the owner chose a sample, and the app keeps this rule. With the storyboard, the owner hears three samples of 12 seconds, in styles that Claude chose for the series, and picks one, asks for others, or wants none. Nothing is chosen in advance: without an answer, the video has no music and the next one asks again. This happens once per series and adds no stop. The choice is in `data/music/<concept>`.
-- Each later video gets its own piece in this style, exactly as long as its pictures. Claude says for each shot how strong the music is and which cuts get an accent.
+- **Claude chooses the music** (owner's decisions, 1 January 2027: no sample to approve first, a music that sounds real, any kind of it). The first video of a series decides in one or two sentences how the music of the series sounds, and gets the directions of the other series so that it differs. This is in `music/<concept>/direction.json`, and only a note of the owner changes it. Each video gets its own piece, described by Claude. The prompt forbids names of artists, songs and films.
+- **ACE-Step 1.5** makes the piece on the owner's computer (`music_model.py`, the only file that starts it). Its code and weights have the MIT licence, and its authors allow commercial use of the music. It is always instrumental. It is free, and needs no account.
+  - `music install` downloads 13 GB into `music-model/` of the owner's folder: the code at one commit, the weights at one revision, each file checked with its SHA-256, and a private Python 3.12, because ACE-Step does not work with 3.15. The owner accepted this copy, which is never installed in Windows. The app does not start this download by itself.
+  - The plan was a local server with a key. A process for each piece is simpler, opens no port and frees the card by itself. It starts the private Python directly, not the launcher of its environment, which would break when the owner moves the folder.
+  - Measured on the GTX 1660 Ti (6 GB): half a minute for a piece of 35 seconds, 5.0 GB at the peak, which the script also sets as a limit. Its usual half precision gives a broken sound on this card, so `ace_step/generate.py` uses bfloat16 and full precision for the last stage. A second piece in the same process runs out of memory.
+  - It cannot follow the shots or put an accent on a cut. The app changes the volume along Claude's energies, and Claude gives a cut an effect if it needs one. Its shortest piece is 10 seconds, so a shorter video gets a piece that is cut and fades out.
+  - The app makes two versions and measures them (`music_check.py`): silence, holes, distortion, an end that comes too early, and how much they fight with the voice. The better one is used. **Nobody heard it**: the page says so, and plays both.
+- **The music skill is the backup**, if ACE-Step is not installed or fails. `composer.py` offers all its 22 styles, with another lead instrument or a texture. The skill wants a sample that its user approved; in this app the owner gave this decision to Claude, so the app approves a sample of 4 seconds by itself. The page says which one made the music and why.
+- **The owner changes it afterwards**: a button for the other version, a button for no music in the series, and words for the rest. A note on the effects keeps the piece, because Claude must say whether the owner asked for another one. Finished pieces are in `music/pieces`, so nothing is made twice.
+- **After the mix, the app measures** how far the voice is above the music, and lowers the music if it is less than 10 dB. An effect more than 26 dB under the rest, or as loud as the voice, goes back to Claude, twice at most, and is then left out. The page shows each change.
+- **Series from before this step** get it once, at the start of the app (`soundtrack_upgrade.py`), with a copy of their file in `backups/concepts`. Their videos get it too, unless the owner already approved the preview.
+- **YouTube** (its help pages, read on 1 January 2027): AI music must be declared when it is "the main focus of the video", and background music is not named. Declaring does not limit the audience or the income. The publishing details remind the owner that the music is AI-made.
 - **Effects** come from `effects.py`: eleven sounds made from numbers, none of which belongs to one time or country. Claude places at most eight, each with a reason. The code checks the plan, and a plan that stays wrong gives a simple sound instead of a stop.
 - **The voice wins.** The times of the words are known, so the music goes down 17 dB under the voice before each word, and up to 9 dB under it in the silences. A test measures it.
 - A note on the sound goes to this step alone and never restarts the 3D work, like a note on the texts (`OVER_THE_PICTURES` in `steps.py`).
-- The app cannot hear, and neither can Claude. **Not tested yet**: how a whole piece and the effects sound in a real video. The three samples took 35 seconds on the owner's computer.
+- The app cannot hear, and neither can Claude. The owner listened to six test pieces on 1 January 2027 and accepted them. **Not tested yet**: a whole video with Claude's own choice of music.
 
 **The storyboard** (added on 30 December 2026): the owner must see the pictures before the long work. Two previews took more than two hours each, and about 100 minutes of that was Claude's 3D work, which the owner only saw at the end.
 

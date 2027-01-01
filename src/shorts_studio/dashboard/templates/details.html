@@ -6,6 +6,7 @@
 <dl>
   <dt>“Altered or synthetic content” label on YouTube</dt><dd><strong>{{ "Yes" if details.altered.answer else "No" }}.</strong> {{ details.altered.reason }}</dd>
   <dt>Made for children</dt><dd><strong>{{ "Yes" if details.for_children.answer else "No" }}.</strong> {{ details.for_children.reason }}</dd>
+  {% if details.ai_music %}<dt>Music</dt><dd>An AI model on this computer made it. YouTube asks you to declare AI music only when it is the main focus of a video, and here it stays behind the voice. Declaring it does not limit who sees a video or what it earns (YouTube's help pages, January 2027).</dd>{% endif %}
 </dl>
 <details id="{{ prefix }}-proof">
   <summary>See the proof of each sentence</summary>

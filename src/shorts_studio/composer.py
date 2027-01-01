@@ -1,46 +1,71 @@
 """Composes original music with the script of the owner's music skill. No other file starts it.
 
-The script makes every sound by itself: nothing is sampled, downloaded or made by an AI model, so
-the music needs no licence. Its rule is kept: no full piece before the owner listened to a sample
-and chose it. Only the dashboard calls `approve`, when the owner clicks.
+The script makes every sound by itself: nothing is sampled, downloaded or made by an AI model. It
+is the backup of `music_model.py`. The skill wants a sample that its user approved before a whole
+piece. In this app the owner decided that Claude chooses the music, so the app approves a very
+short sample by itself, and the owner changes the music afterwards.
 """
 
 import json
 import os
 import shutil
-import subprocess
 import sys
 import threading
-import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 import imageio_ffmpeg
 
 from shorts_studio.claude_code import ALLOWED_VARIABLES
-from shorts_studio.modules import MusicError, Paused
-from shorts_studio.processes import awake, tie_to_app
+from shorts_studio.modules import MusicError
+from shorts_studio.processes import run_tied
 from shorts_studio.skills import Skill
 
 SKILL = Skill("media", "music")
 SCRIPT = "scripts/score.py"
-# Natural instruments, which the skill offers unless the owner asks for electronic music.
 STYLES = {
     "piano-strings": "grand piano, a string section that swells, a cello line. Moving and calm",
     "pastoral": "harp, a flute melody over strings, a horn. Light and open",
     "soaring": "flowing cellos, high strings, horns, timpani swells. Large and full of hope",
+    "epic": "string patterns, big drums, brass and choir. A trailer",
+    "tension": "a ticking clock, short strings, drones, a strange piano. A thriller",
+    "waltz": "piano, music box, sweeping strings, in three. A fairy tale",
     "fingerstyle": "one guitar, a cello, a soft shaker. Close and warm",
     "folk": "strummed guitar, stomps and claps, a whistle tune. Cheerful",
-    "celtic": "flute over harp and guitar, a hand drum. Dancing",
-    "waltz": "piano, music box, sweeping strings, in three. A fairy tale",
     "jazz": "walking bass, brushes, piano, vibraphone. Playful and relaxed",
+    "celtic": "flute over harp and guitar, a hand drum. Dancing",
+    "afro": "bells, hand drums and shakers, kalimba and marimba. Lively",
+    "reggae": "organ on the offbeat, deep bass, echoes. Relaxed",
+    "synthwave": "a pulsing bass, big drums, warm synthesizers. A drive at night",
+    "chiptune": "the sound of old video games. Fast and funny",
+    "lofi": "slow, soft drums, an old electric piano, dust. Cosy",
+    "trap": "slow, deep bass, fast small drums, dark bells",
+    "house": "a steady dance beat, an organ. Warm and moving",
+    "techno": "a dark, mechanical dance beat",
+    "dnb": "very fast drums, a deep bass, wide soft sounds",
+    "rock": "loud guitars, a live drum kit, a singing solo",
+    "funk": "a dancing bass, short guitar strokes, brass",
+    "ambient": "slow, floating sounds and bells, no beat. Space and wonder",
 }
-SAMPLE_SECONDS = 12
+OWN = "own"  # what the style has by itself
+# The octave in which each instrument sings best.
+LEADS = {
+    **{"flute": 5, "violin": 5, "cello": 3, "horn": 4, "piano": 5, "epiano": 5, "harp": 5},
+    **{"vibes": 5, "marimba": 4, "kalimba": 5, "musicbox": 6, "guitar": 4, "square": 5},
+    **{"saw-lead": 4, "vocal-chop": 4},
+}
+TEXTURES = ("vinyl", "tape", "rain", "wind")
+SAMPLE_SECONDS = 4
 MINUTES = 15  # a piece takes about as long to make as to play
 
 
 class Composer:
+    """One of the two that can make music. See `Musician` in `modules.py`."""
+
+    name = "skill"
+    takes_energies = True  # it writes the music along the shots
+
     def __init__(self, data: Path):
         self._data = data
         self._closing = threading.Event()
@@ -48,69 +73,34 @@ class Composer:
     def stop(self) -> None:
         self._closing.set()
 
-    def samples(self, styles: Sequence[str], folder: Path) -> dict[str, Path]:
-        """A short piece in each style, by style."""
-        folder.mkdir(parents=True, exist_ok=True)
-        order = ["sample", "--out", str(folder.resolve()), "--styles", ",".join(styles)]
-        self._run([*order, "--seconds", str(SAMPLE_SECONDS)], folder / "samples.txt")
-        made = {}
-        for path in sorted(folder.glob("*/sample.json")):
-            style = json.loads(path.read_text(encoding="utf-8"))["style"]
-            if style in styles:
-                made[style] = path.with_name("sample.wav")
-        if missing := [style for style in styles if style not in made]:
-            raise MusicError(f"These music samples are missing: {', '.join(missing)}")
-        return made
+    def missing(self) -> str | None:
+        return None  # the app gets its skills when it starts
 
-    def approve(self, sample: Path) -> Path:
-        """Writes down the sample that the owner chose. Call it only for the owner's own click."""
-        self._run(["approve", str(sample.parent.resolve())], sample.with_name("approve.txt"))
-        return sample.parent.with_name("approved.json")
-
-    def compose(self, approved: Path, spec: Mapping[str, Any], folder: Path) -> Path:
-        """The whole piece, in the style, key and tempo of the approved sample."""
+    def make(
+        self, order: Mapping[str, Any], spec: Mapping[str, Any], seed: int, folder: Path
+    ) -> Path:
         folder.mkdir(parents=True, exist_ok=True)
-        order = folder / "spec.json"
-        order.write_text(json.dumps(spec), encoding="utf-8")
-        command = ["compose", str(order.resolve()), "--approved", str(approved.resolve())]
-        self._run([*command, "--out", str(folder.resolve())], folder / "music.txt")
         music = folder / "music.wav"
+        music.unlink(missing_ok=True)
+        style, wanted, full = order["style"], folder / "sample-spec.json", folder / "spec.json"
+        wanted.write_text(json.dumps({"override": _change(order)}), encoding="utf-8")
+        full.write_text(json.dumps(spec), encoding="utf-8")
+        whole = str(folder.resolve())
+        sample = ["sample", str(wanted.resolve()), "--out", whole, "--styles", style]
+        self._run([*sample, "--seed", str(seed), "--seconds", str(SAMPLE_SECONDS)], folder)
+        self._run(["approve", str(folder.resolve() / f"{style}-s{seed}")], folder)
+        approved = str(folder.resolve() / "approved.json")
+        self._run(["compose", str(full.resolve()), "--approved", approved, "--out", whole], folder)
         if not music.is_file():
-            raise MusicError(f"The music is missing. The details are in {folder / 'music.txt'}")
+            raise MusicError(f"The music is missing. The details are in {folder}")
         return music
 
-    def _run(self, arguments: list[str], said: Path) -> None:
-        if self._closing.is_set():
-            raise Paused("The app was closed")
-        script = SKILL.path(SCRIPT)
-        with said.open("w", encoding="utf-8") as output, awake():
-            process = subprocess.Popen(  # noqa: S603 - fixed commands, without a shell
-                [sys.executable, "-I", "-B", str(script), *arguments],
-                cwd=said.parent,
-                env=self._environment(),
-                stdin=subprocess.DEVNULL,
-                stdout=output,
-                stderr=subprocess.STDOUT,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
-                | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
-            )
-            tie = tie_to_app(process)
-            end = time.monotonic() + MINUTES * 60
-            try:
-                while process.poll() is None:
-                    if self._closing.wait(0.1):
-                        raise Paused("The app was closed. The music is made again later")
-                    if time.monotonic() > end:
-                        raise MusicError(f"The music took more than {MINUTES} minutes")
-            finally:
-                if process.poll() is None:
-                    process.kill()
-                    process.wait()
-                if tie:
-                    tie.close()
-        if process.returncode:
+    def _run(self, arguments: list[str], folder: Path) -> None:
+        said = folder / f"{arguments[0]}.txt"
+        command = [sys.executable, "-I", "-B", SKILL.path(SCRIPT), *arguments]
+        if run_tied(command, folder, self._environment(), said, self._closing, MINUTES):
             text = said.read_text(encoding="utf-8", errors="replace").strip()
-            raise MusicError(f"The music could not be made: {text[-300:]}")
+            raise MusicError(f"The music skill could not make the music: {text[-300:]}")
 
     def _environment(self) -> dict[str, str]:
         """The script looks for a program called ffmpeg, and the app has its own."""
@@ -126,3 +116,13 @@ class Composer:
         others = kept.get(path, "")
         kept[path] = os.pathsep.join([str(tool.parent.resolve()), *([others] if others else [])])
         return kept
+
+
+def _change(order: Mapping[str, Any]) -> dict[str, Any]:
+    """What is different from the style. Only names that the app knows reach the script."""
+    change: dict[str, Any] = {}
+    if (lead := order["lead"]) in LEADS:
+        change["lead"] = {"inst": lead, "oct": LEADS[lead], "min": 2, "rhythm": "lyrical"}
+    if order["texture"] in TEXTURES:
+        change["texture"] = order["texture"]
+    return change

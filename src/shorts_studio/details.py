@@ -288,7 +288,9 @@ def _result(job: Job, concept: Concept, title, sentences, hashtags, facts, flags
         json.dumps(saved, indent=2, ensure_ascii=False), encoding="utf-8"
     )
     altered = concept.lifelike
+    music = job.results.get("soundtrack", {}).get("music")
     return saved | {
+        "ai_music": isinstance(music, dict) and music["by"] == "ace-step",
         "altered": {"answer": altered, "reason": ALTERED[altered]},
         "for_children": {
             "answer": concept.for_children,

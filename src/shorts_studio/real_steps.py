@@ -28,6 +28,7 @@ from shorts_studio.folders import Folders
 from shorts_studio.look_moves import find_ways
 from shorts_studio.looks import MOVES, improve_look
 from shorts_studio.modules import Modules
+from shorts_studio.music_model import AceStep
 from shorts_studio.narration import narrate
 from shorts_studio.pages import WebPages
 from shorts_studio.paths import PRONUNCIATIONS
@@ -65,7 +66,7 @@ def real_modules(data: Path) -> Modules:
         youtube=NotConnected("YouTube"),
         pages=WebPages(),
         texts=Remotion(data),
-        music=Composer(data),
+        music=(AceStep(data), Composer(data)),  # the second one is the backup
     )
 
 

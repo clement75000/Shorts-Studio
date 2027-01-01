@@ -132,7 +132,14 @@ The storyboard and the preview need **Blender 5.2** on your computer, from [blen
 
 When you approve the storyboard, Claude first designs the texts on the screen: captions, countdown and source note. If you do not like them in the preview, write what you want and choose **Only the texts**: the 3D scenes stay as they are.
 
-With the first storyboard of a series, you also hear three short samples of music. Choose one, and every video of the series gets its own piece in that style, with a few sound effects. If you do not like the sound in the preview, choose **Only the sound**.
+Claude also chooses the music of each series and a few sound effects, and every video gets its own piece. An AI model makes it on your computer, for free. Install it once, with the app closed (13 GB, for an NVIDIA card with 6 GB or more):
+
+```powershell
+.\.venv\Scripts\shorts-studio.exe music install
+.\.venv\Scripts\shorts-studio.exe music check
+```
+
+Without it, a simpler program composes the music. The **Soundtrack** tab of a video plays two versions: you can take the other one, or want no music in the series. For anything else, refuse the preview, choose **Only the sound** and say what you want, such as "something happier".
 
 Then the Preview step starts. Claude improves the 3D scenes, and an art director, also Claude, looks at a few pictures and may ask for corrections, twice at most. The page then shows its scores. This has no time limit: it can take several hours and uses a lot of your Claude plan. If the scenes cannot be finished, the step stops and says why, and "Run again" goes on from the saved work. Under "Skills at work", the page shows which skill does what, and what it delivered. It uses your graphics card, so close games and other heavy programs. When it is done, watch the video and approve it, or refuse it, say what to change, and choose what Claude does again: the plan of the shots, or only the 3D work.
 

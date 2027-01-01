@@ -12,7 +12,7 @@ from pathlib import Path
 
 import uvicorn
 
-from shorts_studio import demo, folders, moving, remotion_engine, skills
+from shorts_studio import demo, folders, moving, remotion_engine, skills, soundtrack_upgrade
 from shorts_studio.concepts import Concept, load_concepts
 from shorts_studio.dashboard.app import create_app
 from shorts_studio.database import open_database
@@ -73,7 +73,7 @@ def worker_thread(
     finally:
         stop.set()
         # A render or Claude's 3D work can take hours. It stops now, and goes on at the next start.
-        for tool in (modules.engine, modules.claude, modules.texts):
+        for tool in (modules.engine, modules.claude, modules.texts, *modules.music):
             if close := getattr(tool, "stop", None):
                 close()
         if thread.is_alive():
@@ -137,6 +137,9 @@ def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -
     try:
         # Before anything opens the database. The demo moves nothing and needs no folder.
         home = _folder_of_the_demo() if use_demo else moving.ready()
+        if not use_demo:
+            with only_worker(home.data):
+                soundtrack_upgrade.run(home)  # before the concepts are read
         # The worker and the pages share these: a concept changes when it gets its universe.
         concepts, problems = load_concepts(home.concepts, home.universes) if home else ({}, [])
         if use_demo:
@@ -159,6 +162,8 @@ def run_dashboard(use_demo: bool, port: int = PORT, open_browser: bool = True) -
                 update_skills()  # before any step reads them
                 remotion_engine.prepare()
                 modules = real_modules(home.data)
+                if missing := modules.music[0].missing():
+                    print(f"Music: the music skill composes it. {missing} (13 GB, once)")
                 looks = look_function(concepts)
                 with worker_thread(home.data, functions, modules, True, looks) as worker:
                     _serve(

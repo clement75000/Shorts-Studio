@@ -176,17 +176,25 @@ class MusicError(Exception):
     """The music of a video could not be made. The message says why."""
 
 
-class Composes(Protocol):
-    """Makes original music. It never makes a whole piece before the owner chose a sample."""
+class Musician(Protocol):
+    """Makes one piece of original music, without a voice. The app tries them in order."""
 
-    def samples(self, styles: Sequence[str], folder: Path) -> dict[str, Path]:
-        """A short piece in each style, by style."""
+    name: str
+    takes_energies: bool  # whether the music itself follows the shots
 
-    def approve(self, sample: Path) -> Path:
-        """Writes down the sample that the owner chose, and returns that note."""
+    def missing(self) -> str | None:
+        """Why it cannot work on this computer, in words for the owner. None if it can."""
 
-    def compose(self, approved: Path, spec: Mapping[str, Any], folder: Path) -> Path:
-        """A whole piece like the approved sample. Raises MusicError if it fails."""
+    def make(
+        self, order: Mapping[str, Any], spec: Mapping[str, Any], seed: int, folder: Path
+    ) -> Path:
+        """`order` says how it sounds, `spec` how long it is and where it grows.
+
+        Another seed gives another piece. Raises MusicError if it fails.
+        """
+
+    def stop(self) -> None:
+        """The app is closing."""
 
 
 class YouTube(Protocol):
@@ -226,4 +234,4 @@ class Modules:
     youtube: YouTube
     pages: Pages
     texts: TextEngine
-    music: Composes | None = None
+    music: Sequence[Musician] = ()  # the best one first

@@ -94,7 +94,6 @@ TASKS = {
     "storyboard_fix": Task(
         "storyboard", "Corrects the shots, then they are drawn again", (STORY, MOTION)
     ),
-    "music": Task("storyboard", "Makes music samples for the series, once", (MUSIC,)),
     "graphics": Task("texts", "Chooses small graphics that checked facts prove", (MOTION,)),
     "trial": Task("texts", "May try one other setting of the look of the series", (MOTION,)),
     "texts": Task("texts", "Designs the texts on the screen", (*REMOTION, MOTION)),
@@ -102,7 +101,13 @@ TASKS = {
         "texts", "Looks at the texts over the storyboard and asks for fixes", (DIRECTOR, MOTION)
     ),
     "soundtrack": Task(
-        "soundtrack", "Plans the music and the sound effects, and composes the piece", (MUSIC,)
+        "soundtrack", "Chooses the music, where it grows, and the sound effects", (MUSIC,)
+    ),
+    "compose": Task(
+        "soundtrack",
+        "Composes the music by itself, if the AI model cannot make it",
+        (MUSIC,),
+        universe=False,
     ),
     "build": Task(
         "preview",

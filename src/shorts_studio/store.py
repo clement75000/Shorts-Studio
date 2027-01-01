@@ -320,6 +320,32 @@ class Store:
             self._set_step(project_id, SHOTS, "done")
             self._outdate_later_steps(project_id, SHOTS)
 
+    def add_step(self, project_id: int, step: str) -> bool:
+        """Gives a video a step that is newer than it. Returns False if it is too late.
+
+        It is too late when the owner approved a result that comes after this step.
+        """
+        with transaction(self._db):
+            steps = {status.name: status for status in self.steps(project_id)}
+            names = [one.name for one in STEP_BY_NAME.values() if one.name in {*steps, step}]
+            later = names[names.index(step) + 1 :]
+            decided = any(steps[name].state in ("done", "running", "unknown") for name in later)
+            if step in steps or decided:
+                return False
+            # From the last one, because two steps never share a position.
+            at = names.index(step)
+            for name in reversed(later):
+                self._db.execute(
+                    "UPDATE steps SET position = position + 1 WHERE project_id = ? AND name = ?",
+                    (project_id, name),
+                )
+            self._db.execute(
+                "INSERT INTO steps (project_id, name, position) VALUES (?, ?, ?)",
+                (project_id, step, at),
+            )
+            self._outdate_later_steps(project_id, step)
+        return True
+
     def can_retry(self, project_id: int, step: str) -> bool:
         try:
             self._check_can_retry(project_id, step)
