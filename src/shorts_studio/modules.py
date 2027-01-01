@@ -194,6 +194,9 @@ class Pages(Protocol):
     def read(self, url: str) -> str:
         """Gives the text of a public web page. Raises PageError if it cannot be read."""
 
+    def picture(self, url: str) -> bytes:
+        """Gives a public picture, or the main one of a page. Raises PageError if there is none."""
+
 
 class NothingUploaded(Exception):
     """The upload failed before anything reached YouTube, so trying again is safe."""

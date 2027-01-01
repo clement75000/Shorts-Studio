@@ -283,6 +283,30 @@ def lay_over(background: Path | None, texts: Path, made: Path) -> Path:
     return made
 
 
+def make_jpeg(picture: bytes, file: Path, longest: int = 1280) -> None:
+    """A smaller JPEG of a picture from outside. Only these three kinds are ever read."""
+    kinds = {b"\xff\xd8\xff": "mjpeg", b"\x89PNG": "png", b"RIFF": "webp"}
+    kind = next((name for start, name in kinds.items() if picture.startswith(start)), None)
+    if kind is None:
+        raise VideoError("this picture has a kind that the app does not read")
+    command = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error"]
+    command += ["-f", "image2pipe", "-c:v", kind, "-i", "-"]
+    fit = f"scale='min({longest},iw)':'min({longest},ih)':force_original_aspect_ratio=decrease"
+    command += ["-vf", fit, "-frames:v", "1", "-update", "1", "-q:v", "3", str(file.resolve())]
+    try:
+        done = subprocess.run(  # noqa: S603 - our own command, without a shell
+            command,
+            input=picture,
+            capture_output=True,
+            timeout=60,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except subprocess.TimeoutExpired as error:
+        raise VideoError("this picture could not be read") from error
+    if done.returncode or not file.is_file():
+        raise VideoError("this picture could not be read")
+
+
 def make_strip(pictures: Sequence[Path], strip: Path, width: int = 216, across: int = 5) -> None:
     """Puts small copies of the pictures side by side, in reading order."""
     across = min(across, len(pictures))

@@ -22,6 +22,15 @@ PAGES = {
     "/pdf": (200, {"Content-Type": "application/pdf"}, b"%PDF"),
     "/empty": (200, {"Content-Type": "text/html"}, b"<p>Please enable JavaScript</p>"),
     "/large": (200, {"Content-Type": "text/html"}, b"word " * 1_100_000),
+    "/shared": (200, {"Content-Type": "text/html"}, b'<meta property="og:image" content="/dot">'),
+    "/lost": (200, {"Content-Type": "text/html"}, b'<meta property="og:image" content="/plain">'),
+    "/trap": (
+        200,
+        {"Content-Type": "text/html"},
+        b'<meta property="og:image" content="http://127.0.0.1:1/admin.png">',
+    ),
+    "/dot": (200, {"Content-Type": "image/png"}, b"\x89PNG\r\n\x1a\n and so on"),
+    "/drawing": (200, {"Content-Type": "image/svg+xml"}, b"<svg/>"),
     "/a%20b?q=%C3%A9": (200, {"Content-Type": "text/plain"}, LONG.encode()),
 }
 
@@ -146,3 +155,23 @@ def test_html_becomes_readable_text() -> None:
 def test_page_with_an_unfinished_head_is_still_read() -> None:
     assert html_to_text("<head><title>x</title><body><p>Visible</p>") == "Visible"
     assert html_to_text("<head><title>x</title></head><p>Visible") == "Visible"
+
+
+@pytest.mark.parametrize("path", ["/dot", "/shared"])
+def test_the_picture_of_a_page(site: str, web: WebPages, path: str) -> None:
+    assert web.picture(site + path).startswith(b"\x89PNG")
+
+
+@pytest.mark.parametrize(
+    ("path", "said"),
+    [
+        ("/page", "names no main picture"),
+        ("/lost", "not a JPEG"),
+        ("/drawing", "not a JPEG"),
+        ("/trap", "not a public website"),
+        ("/inside", "not a public website"),
+    ],
+)
+def test_what_is_not_a_public_picture_is_refused(site, web: WebPages, path: str, said: str) -> None:
+    with pytest.raises(PageError, match=said):
+        web.picture(site + path)

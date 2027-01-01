@@ -10,6 +10,8 @@
   <ul></ul>
   <p class="error" role="alert"></p>
 </div>
+<label for="{{ id }}-links">Links to a look you like, at most 3</label>
+<textarea id="{{ id }}-links" name="links" rows="2" maxlength="1600" placeholder="https://… a page, a picture or a video, one on each line"></textarea>
 {% endmacro %}
 {% macro show_looks(universe) %}
 {% set address = "/universes/%s/looks"|format(universe.id) %}
@@ -21,7 +23,7 @@
   {% if universe.can_ask %}
   <form class="improve" method="post" action="{{ address }}">
     <input type="hidden" name="form_token" value="{{ form_token }}">
-    <p>Claude makes one strong picture of your newest video in each of three looks, from close to the current one to a surprise. You pick one, and only that one is developed. Nothing changes until you use it.</p>
+    <p>Claude makes one strong picture of your newest video in each of three looks, from close to the current one to a surprise. It uses what you give, and looks for ideas on the web. You pick one, and only that one is developed. Nothing changes until you use it.</p>
     <label for="wish-{{ universe.id }}">What would you like? You can leave this empty</label>
     <textarea id="wish-{{ universe.id }}" name="wish" rows="3" maxlength="{{ longest_look_wish }}" placeholder="Softer light, more colorful, like a handmade film…"></textarea>
     {{ examples("examples-" ~ universe.id) }}
@@ -80,6 +82,7 @@
     {% else %}<p class="error">The app could not make a clip of this look, so it cannot be used.</p>{% endif %}
     <p>{{ look.look }}</p>
     {% if look.why %}<p>{{ look.why }}</p>{% endif %}
+    {% if look.sources %}<p class="when">Ideas from the web: {% for source in look.sources %}<a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.title }}</a>{% if not loop.last %}, {% endif %}{% endfor %}. Nothing is copied from them.</p>{% endif %}
     <dl><dt>Strong</dt><dd>{{ look.strong }}</dd><dt>Weak</dt><dd>{{ look.weak }}</dd></dl>
     <details id="look-{{ asked.id }}-{{ look.key }}"><summary>Scores: {{ "%.1f"|format(look.scores.values()|sum / look.scores|length) }} of 5</summary>
       <ul class="scores" aria-label="Scores out of 5">{% for name, score in look.scores.items() %}<li>{{ name }} {{ "%g"|format(score) }}<meter min="0" max="5" low="3.5" optimum="5" value="{{ score }}"></meter></li>{% endfor %}</ul>
@@ -111,6 +114,7 @@
   </li>
   {% endfor %}
 </ol>
+{% for problem in asked.output.links %}<p class="when">This link gave no picture. Copy the picture on that page and paste it instead. {{ problem }}</p>{% endfor %}
 {% for problem in asked.output.problems %}<p class="when">One look could not be made. {{ problem }}</p>{% endfor %}
 {% if asked.output.examples %}<details class="fold" id="looks-{{ asked.id }}-examples"><summary>What Claude saw in your examples</summary><p>{{ asked.output.examples }}</p></details>{% endif %}
 {% endmacro %}

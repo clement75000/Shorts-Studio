@@ -18,7 +18,17 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 
-from shorts_studio import chat, folders, looks, parts, series, skill_log, soundtrack, styles
+from shorts_studio import (
+    chat,
+    folders,
+    look_web,
+    looks,
+    parts,
+    series,
+    skill_log,
+    soundtrack,
+    styles,
+)
 from shorts_studio.azure_voice import AzureVoice
 from shorts_studio.composer import Composer
 from shorts_studio.concept_step import LONGEST_THEME, adoption, check_free
@@ -938,7 +948,7 @@ def create_app(
         """Claude makes three looks. The owner may say what they want, and add examples."""
         if demo:
             raise NotAllowed("The demo has no real scenes to show new looks on")
-        wish, given = await _words_and_examples(request, "wish")
+        wish, given, links = await _words_and_examples(request, "wish")
         if len(wish) > LONGEST_LOOK_WISH:
             raise NotAllowed(f"Describe the look in at most {LONGEST_LOOK_WISH} characters")
         names = [c.id for c in [*concepts.values()] if c.universe and c.universe.id == universe]
@@ -957,13 +967,14 @@ def create_app(
                 if look["key"] != looks.CURRENT
             ]
             saved = looks.save_examples(database.parent, universe, given)
-            store.ask_for_looks(universe, video, {"wish": wish, "seen": seen, **saved})
+            new = {"wish": wish, "seen": seen, "links": links, **saved}
+            store.ask_for_looks(universe, video, new)
         return to_universe(universe)
 
     @app.post("/universes/{universe}/looks/{number}/{look}/change")
     async def change_a_look(request: Request, universe: str, number: int, look: str) -> Response:
         """The owner says what should be different in one of the looks, also with examples."""
-        note, given = await _words_and_examples(request, "note")
+        note, given, links = await _words_and_examples(request, "note")
         if not note or len(note) > LONGEST_LOOK_WISH:
             raise NotAllowed(f"Say what should change, in 1 to {LONGEST_LOOK_WISH} characters")
         with open_store() as store:
@@ -974,10 +985,10 @@ def create_app(
                 "name": _shown_look(asked, look)["name"],
                 "note": note,
                 "stage": asked.output.get("stage", looks.DEVELOPED),
-                "examples": bool(given),
+                "examples": bool(given or links),
             }
             saved = looks.save_examples(database.parent, universe, given)
-            kept = saved if given else _examples_of(asked)
+            kept = saved | {"links": links} if given or links else _examples_of(asked)
             new = {"wish": note, "change": change, **kept}
             store.ask_for_looks(universe, asked.project_id, new)
         return to_universe(universe)
@@ -1002,16 +1013,17 @@ def create_app(
             store.ask_for_looks(universe, asked.project_id, new)
         return to_universe(universe)
 
-    async def _words_and_examples(request: Request, field: str) -> tuple[str, list[str]]:
+    async def _words_and_examples(request: Request, field: str) -> tuple[str, list[str], list[str]]:
         form = await request.form()
         words = " ".join(str(form.get(field, "")).split())
-        return words, [str(text) for text in form.getlist("example") if text]
+        given = [str(text) for text in form.getlist("example") if text]
+        return words, given, look_web.read_links(str(form.get("links", "")))
 
     def _examples_of(asked: LookRequest) -> dict[str, Any]:
         """The bar stays the same while a look goes on."""
+        kept = (asked.output or {}).get("bar") or asked.request  # also the pictures of the links
         return {
-            "examples": asked.request.get("examples", []),
-            "examples_in": asked.request.get("examples_in", ""),
+            name: kept.get(name, empty) for name, empty in (("examples", []), ("examples_in", ""))
         }
 
     @app.post("/universes/{universe}/looks/{number}/{look}/use")

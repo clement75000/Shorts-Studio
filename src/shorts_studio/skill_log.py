@@ -119,6 +119,8 @@ TASKS = {
     ),
     # Not part of a video: the owner asks for another look on the Universes page.
     "look_examples": Task(LOOKS, "Describes the examples of the owner", (DIRECTOR,), False),
+    "look_web": Task(LOOKS, "Searches the web for ideas", (DIRECTOR,), False),
+    "look_web_pictures": Task(LOOKS, "Looks at what was found", (DIRECTOR,), False),
     "look_ideas": Task(LOOKS, "Thinks of three directions", (DIRECTOR,)),
     "look_build": Task(LOOKS, "Makes pictures of a real video in a new look", FOR_LOOKS),
     "look_ranking": Task(
