@@ -78,6 +78,9 @@ button.quiet { border-color: transparent; padding: 0 0.6rem; min-height: 2.25rem
 .label:is(.rejected, .unproven) { background: var(--bad); border-color: var(--bad); color: var(--on-colour); }
 .spoken { font-family: var(--heard); }
 
+.versions { padding: 0; list-style: none; }
+.versions li { margin-bottom: 1rem; }
+
 /* The frame of every page */
 .notice { max-width: none; padding: 0.4rem var(--edge); background: var(--ink); color: var(--wall); font-size: 0.875rem; }
 .top { position: sticky; top: 0; z-index: 2; background: var(--wall); border-bottom: 1px solid var(--line); }

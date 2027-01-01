@@ -33,7 +33,9 @@
 {% if attempt.input.corrected_during %}<p>Corrected by Claude after the art director looked at the storyboard.</p>{% endif %}
 {{ show_shots(output) }}
 {% elif step.name == "texts" and output.pictures %}{{ show_texts(output, place, prefix) }}
-{% elif step.name == "soundtrack" and output.audio %}{{ show_soundtrack(output, place ~ "/sound") }}
+{% elif step.name == "soundtrack" and output.audio %}
+{% set can_change = is_latest and step.can_retry %}
+{{ show_soundtrack(output, place, {"address": address ~ "/soundtrack/music", "token": form_token, "attempt": attempt.id} if can_change else none) }}
 {% elif step.name == "preview" and output.video %}{{ show_preview(output, place ~ "/video", prefix) }}
 {% elif step.name == "render" and output.shots %}{{ show_render(output, place) }}
 {% elif step.name == "edit" and output.megabytes %}{{ show_edit(output, place ~ "/video") }}

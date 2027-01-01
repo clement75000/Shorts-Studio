@@ -57,8 +57,8 @@ that make every video recognizable, whatever its story. The guides below explain
   model is used. Every rule must be possible to model, to light or to move, and quick to render.
 - The pictures hold no text: captions are added later.
 - For sound, decide how a narrator speaks, what the music is for and when it is silent, and what the
-  few sound effects are for. The app composes music for natural instruments, and the owner chooses
-  the style from samples, so name no instrument and no song. Its effects are:
+  few sound effects are for. Claude chooses the music of the series later, and any kind is possible:
+  say what it must do for the viewer, and name no instrument and no song. Its effects are:
   {", ".join([*effects.SHORT, *effects.LONG])}.
 - The look and the style guide of the series win over the guides. The universe adds to them and
   never contradicts them. Only a wish of the owner, at the end, wins over them.

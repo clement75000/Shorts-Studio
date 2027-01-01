@@ -14,6 +14,7 @@ from shorts_studio import (
     composer,
     folders,
     motion,
+    music_model,
     skills,
     storytelling,
     ttsforfree,
@@ -64,6 +65,17 @@ def protect_voices(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(voice_tools, "play", lambda _: None)  # tests stay silent
     yield
     keyring.set_keyring(real)
+
+
+@pytest.fixture(autouse=True)
+def protect_the_music_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test downloads it, or uses the graphics card."""
+
+    def refuse(*_args, **_options):
+        pytest.fail("A test tried to start or install ACE-Step")
+
+    monkeypatch.setattr(music_model, "run_tied", refuse)
+    monkeypatch.setattr(music_model, "_run", refuse)
 
 
 def write_skills(home: Path) -> None:

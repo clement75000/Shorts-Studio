@@ -17,6 +17,7 @@ from shorts_studio.database import open_database
 from shorts_studio.fakes import (
     FakeCompany,
     FakeEngine3D,
+    FakeMusician,
     FakePages,
     FakeTextEngine,
     FakeYouTube,
@@ -183,6 +184,7 @@ def demo_modules() -> Modules:
         FakeYouTube(),
         FakePages(),
         FakeTextEngine(),
+        (FakeMusician(),),
     )
 
 
@@ -239,7 +241,16 @@ def _texts(job: Job) -> Any:
 
 def _soundtrack(job: Job) -> Any:
     voice = job.results["voice"]
-    sound = {"audio": voice["audio"], "seconds": voice["seconds"], "music": None, "energies": [1]}
+    order = {"description": "a pretend piece, one quiet note", "style": "ambient"}
+    versions = []
+    for seed in (1, 2):
+        folder = job.folder / str(seed)
+        folder.mkdir()
+        made = job.modules.music[0].make(order, {"duration": voice["seconds"]}, seed, folder)
+        versions.append({"audio": str(made), "points": seed, "notes": []})
+    music = {"by": "ace-step", "order": order, "direction": "One quiet note.", "used": 0}
+    sound = {"audio": voice["audio"], "seconds": voice["seconds"], "energies": [1]}
+    sound["music"] = music | {"versions": versions}
     cue = {"effect": "pop", "at": 0.5, "to": 0.5, "loudness": "quiet", "why": "A pretend reason."}
     return sound | {"cues": [cue], "summary": "Only the voice.", "problem": None}
 

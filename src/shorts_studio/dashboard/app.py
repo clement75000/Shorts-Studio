@@ -30,7 +30,6 @@ from shorts_studio import (
     styles,
 )
 from shorts_studio.azure_voice import AzureVoice
-from shorts_studio.composer import Composer
 from shorts_studio.concept_step import LONGEST_THEME, adoption, check_free
 from shorts_studio.concepts import STYLE_VERSION, Concept, load_concept
 from shorts_studio.dashboard.connection import ClaudeConnection
@@ -38,7 +37,6 @@ from shorts_studio.dashboard.security import OnlyFromDashboard
 from shorts_studio.database import open_database
 from shorts_studio.folders import FolderError, Folders
 from shorts_studio.lessons import APP, FOR, LONGEST_LESSON, check
-from shorts_studio.modules import Composes
 from shorts_studio.render import describe_progress
 from shorts_studio.steps import CONCEPT, PUBLISH, REDONE_BY, STEP_BY_NAME, Approval
 from shorts_studio.store import (
@@ -526,7 +524,6 @@ def create_app(
     problems: Sequence[str] = (),
     built: Collection[str] = tuple(LABELS),
     check_login: Callable[[], None] | None = None,
-    composer: Composes | None = None,
 ) -> OnlyFromDashboard:
     """`database` is in the folder that holds everything the app makes, also the concepts."""
     home = Folders(database.parent)
@@ -691,17 +688,35 @@ def create_app(
             raise LookupError("There is no such audio")
         return FileResponse(output["audio"], media_type="audio/wav")
 
-    @app.get("/videos/{video}/storyboard/{number}/music/{style}")
-    def hear_a_sample(video: int, number: int, style: str) -> Response:
-        """A sample of music. The address names the style, and the app knows the file."""
+    @app.get("/videos/{video}/soundtrack/{number}/music/{version}")
+    def hear_the_music(video: int, number: int, version: int) -> Response:
+        """One version of the music, without the voice."""
         with open_store() as store:
-            attempts = store.attempts(video, "storyboard")
+            attempts = store.attempts(video, "soundtrack")
         output = attempts[number - 1].output if 1 <= number <= len(attempts) else None
-        samples = ((output or {}).get("music") or {}).get("samples", [])
-        path = next((Path(one["audio"]) for one in samples if one["style"] == style), None)
-        if path is None or not path.is_file():
+        versions = ((output or {}).get("music") or {}).get("versions", [])
+        if not 1 <= version <= len(versions):
             raise LookupError("There is no such music")
+        path = Path(versions[version - 1]["audio"])
+        if not path.is_file():
+            raise LookupError("The music was deleted")
         return FileResponse(path, media_type="audio/wav")
+
+    @app.post("/videos/{video}/soundtrack/music")
+    def change_the_music(
+        video: int, attempt: Annotated[int, Form()], answer: Annotated[str, Form()]
+    ) -> Response:
+        """The owner takes the other version, or decides whether the series has music."""
+        with open_store() as store:
+            made = store.attempts(video, "soundtrack")
+            if not made or made[-1].id != attempt or not made[-1].output:
+                raise NotAllowed("This is not the latest version. Reload the page and look again")
+            if not store.can_retry(video, "soundtrack"):
+                raise NotAllowed("Wait until this video's current step has finished")
+            concept = store.project(video).concept
+            soundtrack.wish(database.parent, video, concept, made[-1].output, answer)
+            store.retry(video, "soundtrack")
+        return to_video(video)
 
     @app.get("/videos/{video}/{step}/{number}/video")
     def watch(video: int, step: str, number: int) -> Response:
@@ -763,18 +778,6 @@ def create_app(
                 f"The 3D parts or the texts could not be saved, so try again: {error}"
             ) from error
 
-    def _keep_music(store: Store, video: int, attempt: int, answer: str) -> None:
-        """Saves the music that the owner chose for the series, with the storyboard."""
-        shown = store.attempt_to_approve(video, "storyboard")
-        waits = store.step(video, "storyboard").state == "needs_approval"
-        if shown is None or shown.id != attempt or not waits:
-            return  # an old page, which the store refuses
-        offered = (shown.output or {}).get("music") or {}
-        name = store.project(video).concept
-        soundtrack.decide(
-            database.parent, name, answer, offered, composer or Composer(database.parent)
-        )
-
     @app.post("/videos/{video}/storyboard/ask")
     def ask_for_changes(video: int, form: Annotated[dict[str, str], Depends(_form)]) -> Response:
         """The owner says in words what should change, and Claude plans the shots again."""
@@ -818,7 +821,6 @@ def create_app(
         attempt: Annotated[int, Form()],
         choice: Annotated[int | None, Form()] = None,
         note: Annotated[str, Form()] = "",
-        music: Annotated[str, Form()] = "",
     ) -> Response:
         with open_store() as store:
             title = adopts = None
@@ -829,8 +831,6 @@ def create_app(
                 title = _chosen_title(store.attempt_to_approve(video, step), choice)
             if step == "final_approval":
                 _keep_parts(store, video, attempt)
-            if step == "storyboard" and music:
-                _keep_music(store, video, attempt, music)
             store.approve(
                 video, step, attempt, note.strip(), choice=choice, new_title=title, adopts=adopts
             )

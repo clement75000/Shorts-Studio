@@ -60,8 +60,8 @@ itself: story, script, voice, cartoon 3D pictures and captions.
 - Everything is built with code in Blender. No image or video model is used, and the pictures hold
   no text. Prefer few people, few places and movements that are simple to animate.
 - Violence is never shown, nobody is mocked, and no existing character, brand or series is copied.
-- A video has a voice and captions, with original music by natural instruments and a few simple
-  sound effects under them. Many viewers watch without sound, so no story may depend on it.
+- A video has a voice and captions, with original music and a few simple sound effects
+  under them. Many viewers watch without sound, so no story may depend on it.
 
 THE SERIES BELONGS TO NO SINGLE TIME, COUNTRY OR STORY. Each video brings its own. So "name",
 "summary", "look", "style_guide" and "advice" never name a year, a century, a country, a town, a

@@ -22,7 +22,6 @@ from shorts_studio import (
     art_direction,
     motion,
     rough_scenes,
-    soundtrack,
     storytelling,
     universe,
 )
@@ -143,7 +142,6 @@ def draw_storyboard(job: Job, concept: Concept) -> Any:
     output = {
         "video": str(video.resolve()) if video else None,
         "video_problem": silent,
-        "music": soundtrack.offer(replace(job, lessons=[]), concept),
         "plan": best.plan,
         "pictures": {name: str(path) for name, path in best.pictures.items()},
         "scene": str(best.code.resolve()) if best.code else None,

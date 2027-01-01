@@ -9,6 +9,7 @@ from shorts_studio.concepts import load_concepts
 from shorts_studio.dashboard.run import PORT, run_dashboard
 from shorts_studio.demo import run_demo
 from shorts_studio.folders import FolderError, Folders
+from shorts_studio.music_tools import use_music
 from shorts_studio.real_steps import update_skills
 from shorts_studio.settings import ConceptError
 from shorts_studio.skills import SkillError
@@ -50,6 +51,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     voice.add_argument(
         "choice", nargs="?", choices=CHOICES, help="for use, and for check ttsforfree"
+    )
+    music = commands.add_parser(
+        "music", help="install ACE-Step, the AI model that makes the music, or test it"
+    )
+    music.add_argument(
+        "action",
+        choices=("install", "check"),
+        help="install downloads 13 GB, once; check makes a short piece",
     )
     texts = commands.add_parser("texts", help="install Remotion, which draws the texts, or test it")
     texts.add_argument(
@@ -147,6 +156,8 @@ def run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
         return use_voice(options.action, options.choice, data=moving.ready().data)
     elif options.command == "texts":
         return use_texts(options.action, moving.ready().data)
+    elif options.command == "music":
+        return use_music(options.action, moving.ready().data)
     elif options.command == "dashboard":
         return run_dashboard(options.demo, options.port, not options.no_browser)
     else:
