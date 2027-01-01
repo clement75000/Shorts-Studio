@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from shorts_studio import chat
+from shorts_studio import chat, usage
 from shorts_studio.concepts import Concept
 from shorts_studio.modules import Paused, PlanLimit
 from shorts_studio.worker import Job
@@ -56,6 +56,7 @@ class Task:
     work: str
     skills: tuple[str, ...]
     universe: bool = True  # it also gets the universe of the concept, if there is one
+    light: bool = False  # simple enough for a smaller model, which uses less of the plan
 
     def skills_for(self, concept: Concept | None) -> tuple[str, ...]:
         has_world = self.universe and concept is not None and concept.universe is not None
@@ -74,7 +75,7 @@ TASKS = {
     "ideas": Task("idea", "Finds the drama in each story", (STORY,)),
     "script": Task("script", "Writes the script", (STORY,)),
     "editor": Task("script", "Reviews the story and asks for changes", (STORY,)),
-    "casting": Task("voice", "Chooses a voice for each speaker", (VOICES,)),
+    "casting": Task("voice", "Chooses a voice for each speaker", (VOICES,), light=True),
     "shots": Task("shot_list", "Plans the pictures, the camera and the cuts", (STORY, MOTION)),
     "plan_review": Task(
         "shot_list",
@@ -101,7 +102,10 @@ TASKS = {
         "texts", "Looks at the texts over the storyboard and asks for fixes", (DIRECTOR, MOTION)
     ),
     "soundtrack": Task(
-        "soundtrack", "Chooses the music, where it grows, and the sound effects", (MUSIC,)
+        "soundtrack",
+        "Chooses the music, where it grows, and the sound effects",
+        (MUSIC,),
+        light=True,
     ),
     "compose": Task(
         "soundtrack",
@@ -125,7 +129,7 @@ TASKS = {
     # Not part of a video: the owner asks for another look on the Universes page.
     "look_examples": Task(LOOKS, "Describes the examples of the owner", (DIRECTOR,), False),
     "look_web": Task(LOOKS, "Searches the web for ideas", (DIRECTOR,), False),
-    "look_web_pictures": Task(LOOKS, "Looks at what was found", (DIRECTOR,), False),
+    "look_web_pictures": Task(LOOKS, "Looks at what was found", (DIRECTOR,), False, light=True),
     "look_ideas": Task(LOOKS, "Thinks of three directions", (DIRECTOR,)),
     "look_build": Task(LOOKS, "Makes pictures of a real video in a new look", FOR_LOOKS),
     "look_ways": Task(LOOKS, "Thinks of three ways to move", (MOTION,)),
@@ -166,13 +170,17 @@ def at_work(job: Job, name: str, concept: Concept | None) -> Iterator[Delivery]:
 
     def save() -> None:
         entry.update(delivered=delivery.text, opened=list(delivery.opened))
+        if total := usage.add_up(used):
+            entry["usage"] = total
         _write(job.folder, entries)
 
+    used: list[usage.Usage] = []
     delivery = Delivery(save)
     save()
     try:
-        with chat.about(TASKS[name].work):
-            yield delivery
+        with chat.about(TASKS[name].work), usage.light(TASKS[name].light):
+            with usage.collect() as used:
+                yield delivery
     except BaseException as error:
         entry["state"] = "waiting" if isinstance(error, Paused | PlanLimit) else "stopped"
         delivery.says(delivery.text or str(error) or type(error).__name__)

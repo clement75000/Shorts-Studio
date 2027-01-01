@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from shorts_studio import claude_code
+from shorts_studio import claude_code, usage
 from shorts_studio.claude_code import ClaudeCode, ClaudeError, check, clean_environment
 from shorts_studio.database import open_database
 from shorts_studio.fakes import fake_modules
@@ -117,6 +117,49 @@ def test_isolation_options_are_always_there(fake: Fake) -> None:
         assert option in arguments
     assert "--disallowedTools=mcp__*" in arguments
     assert "--bare" not in arguments
+
+
+def test_what_claude_used_is_noted(fake: Fake) -> None:
+    told = {"input_tokens": 10, "cache_creation_input_tokens": 200, "output_tokens": 30}
+    told |= {"cache_read_input_tokens": 4000, "service_tier": "standard"}
+    fake.will(
+        start(),
+        result(usage=told, modelUsage={"a-model": {}}, num_turns=2, duration_ms=61_000),
+    )
+    with usage.collect() as used:
+        fake.ask()
+        fake.ask()
+    total = usage.add_up(used)
+    assert (total["new"], total["again"], total["written"]) == (420, 8000, 60)
+    assert (total["conversations"], total["turns"], total["seconds"]) == (2, 4, 122)
+    assert usage.describe(total) == (
+        "Claude: 420 tokens read, 60 written, 8,000 read again at a lower cost."
+        " 2 conversations, 2 min, with a-model"
+    )
+
+
+@pytest.mark.parametrize("told", [{}, {"usage": 3, "modelUsage": []}, {"num_turns": "many"}])
+def test_an_answer_without_its_usage_still_counts(fake: Fake, told: dict) -> None:
+    fake.will(start(), result(**told))
+    with usage.collect() as used:
+        assert fake.ask() == {"title": "Pompeii"}
+    assert usage.describe(usage.add_up(used)) == ""
+
+
+def test_what_a_failed_question_used_is_noted_too(fake: Fake) -> None:
+    fake.will(start(), result(is_error=True, result="Bad", usage={"output_tokens": 5}))
+    with usage.collect() as used, pytest.raises(ClaudeError):
+        fake.ask()
+    assert used[0]["written"] == 5
+
+
+def test_only_simple_work_gets_the_lighter_model(fake: Fake) -> None:
+    fake.ask()
+    with usage.light():
+        fake.ask()
+    fake.ask()
+    asked = [[a for a in q["arguments"] if "--model" in a] for q in fake.questions]
+    assert asked == [[], [f"--model={claude_code.LIGHT_MODEL}"], []]
 
 
 # --- Never a paid key ---

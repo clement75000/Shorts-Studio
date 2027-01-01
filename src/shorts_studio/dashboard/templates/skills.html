@@ -7,6 +7,7 @@
       <p><strong>{{ task.work }}</strong></p>
       {% if task.delivered %}<p>{{ task.delivered }}</p>{% endif %}
       <p class="when">With {{ task.skills|join(", ") }}</p>
+      {% if task.used %}<p class="when">{{ task.used }}</p>{% endif %}
       {% if task.opened %}<p class="when">Claude opened: {{ task.opened|join(", ") }}.</p>{% endif %}
     </div>
     <p class="status {{ "running" if task.state == "working" else task.state }}">{{ task.shown_state }}</p>
