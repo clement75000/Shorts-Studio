@@ -9,9 +9,8 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
-from shorts_studio import art_direction, motion, storytelling, universe
+from shorts_studio import art_direction, universe
 from shorts_studio.concepts import Concept
-from shorts_studio.lessons import for_prompt
 from shorts_studio.modules import Paused, PlanLimit
 from shorts_studio.schemas import TEXT, fields, list_of
 from shorts_studio.skill_log import at_work
@@ -40,6 +39,9 @@ Give at most {MOST_NOTES} notes, the most important first, and none if the plan 
 the shot, or 0 for the whole plan, says what the viewer would feel, and gives one change that the
 planner can make. The narration, its times and the facts are fixed. The scorecard below was made
 for pictures: use its criteria, and give no score.
+
+The brief at the end is what the planner got. Judge the plan by its rules, advice, style guide and
+lessons. Its orders are for the planner: you only give notes.
 """
 
 
@@ -48,13 +50,9 @@ def judge(job: Job, concept: Concept, plan: Mapping[str, Any], brief: str) -> li
     parts = [
         PROMPT,
         art_direction.SKILL.page(art_direction.SCORECARD),
-        storytelling.for_shots(concept.real_events),
-        motion.for_shots(),
-        concept.style_guide,
         concept.world(universe.PICTURES),
-        for_prompt(job.lessons),
         "THE BRIEF THAT THE PLANNER GOT",
-        brief,
+        brief,  # with the style guide, the pages of the skills and the lessons
         "THE PLAN",
         json.dumps(plan, ensure_ascii=False),
     ]

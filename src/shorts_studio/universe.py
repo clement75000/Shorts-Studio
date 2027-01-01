@@ -19,11 +19,18 @@ LOOK = "look.json"  # only if the owner asked for another style than the concept
 WRITING = "screenwriting"  # ideas and script
 CAMERA = "motion"  # shot list
 PICTURES = "video"  # 3D work and art director
+SOUND = "sound"  # voices and soundtrack: a short version that the app makes from two packages
 OTHER_STYLE = """\
 This video has another style than the one that the visual rules of this universe were written for.
 The look and the style guide of the task win over those rules.
 """
 PACKAGES = (WRITING, CAMERA, PICTURES)
+# What the short version for the sound says about each character, place and object.
+HEARD = {
+    "characters": ("name", "role", "canonical", "personality", "voice"),
+    "locations": ("name", "canonical", "ambience"),
+    "objects": ("name", "canonical", "sound"),
+}
 
 BIBLE = "BIBLE.md"  # every rule in words, made by the skill
 CAST = {"characters": "Characters", "locations": "Places", "objects": "Objects"}
@@ -83,6 +90,7 @@ def load_universe(folder: Path) -> Universe:
         packages[work] = json.dumps(package, ensure_ascii=False, separators=(",", ":"))
     if len(seen) > 1:
         _fail(folder, "contexts", "the packages come from different versions. Make them again")
+    packages[SOUND] = _for_sound(packages[WRITING], packages[PICTURES])
     return Universe(
         folder.name,
         str(canon.get("name")),
@@ -92,6 +100,39 @@ def load_universe(folder: Path) -> Universe:
         _look(folder),
         styles.rules_note(folder).get("style"),
     )
+
+
+def _for_sound(writing: str, pictures: str) -> str:
+    """What can be heard, and every rule of the universe. Most of the others are about pictures."""
+    story, whole = json.loads(writing), json.loads(pictures)
+    world, rules = _part(whole, "global"), _part(_part(whole, "global"), "rules")
+    if "sound" not in rules:
+        return pictures  # another kind of package: too much is better than a missing rule
+    kept = {
+        "identity": world.get("identity"),
+        **{part: _only_rules(world, part) for part in ("anchors", "forbidden")},
+        "sound": rules["sound"],
+    }
+    for kind, names in HEARD.items():
+        records = _part(_part(whole, "entities"), kind)
+        told = _part(_part(story, "entities"), kind)
+        kept[kind] = {
+            id: {name: both[name] for name in names if name in both}
+            | {"forbidden": _only_rules(both, "forbidden")}
+            for id, record in records.items()
+            if isinstance(record, dict) and (both := record | _part(told, id))
+        }
+    return json.dumps(kept, ensure_ascii=False, separators=(",", ":"))
+
+
+def _only_rules(record: dict[str, Any], name: str) -> dict[str, Any]:
+    """Without the checks and the words for image models, which nobody can use for a sound."""
+    return {
+        id: {key: one[key] for key in ("level", "rule") if key in one}
+        if isinstance(one, dict) and "rule" in one
+        else one
+        for id, one in _part(record, name).items()
+    }
 
 
 def describe(folder: Path) -> dict[str, Any]:

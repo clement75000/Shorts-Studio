@@ -60,6 +60,7 @@
   <div class="record">
     <h2>Skills at work</h2>
     <p>Who does what in this video, and what they delivered. The guides are part of the question that Claude gets; in the 3D work, Claude also opens them itself.</p>
+    {% if used_in_all %}<p class="when">All attempts of this video. {{ used_in_all }}.</p>{% endif %}
     {{ show_skills(skills) }}
   </div>
 </section>

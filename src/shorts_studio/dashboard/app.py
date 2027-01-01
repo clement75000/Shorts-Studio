@@ -29,6 +29,7 @@ from shorts_studio import (
     skill_log,
     soundtrack,
     styles,
+    usage,
 )
 from shorts_studio.azure_voice import AzureVoice
 from shorts_studio.concept_step import LONGEST_THEME, adoption, check_free
@@ -429,6 +430,11 @@ class SkillView:
     state: str  # a key of SKILL_STATES
     delivered: str = ""
     opened: Sequence[str] = ()
+    spent: usage.Usage | None = None
+
+    @property
+    def used(self) -> str:
+        return usage.describe(self.spent)
 
     @property
     def shown_state(self) -> str:
@@ -459,6 +465,7 @@ def _skills_in(folder: Path, label: str, is_running: bool) -> list[SkillView]:
                 state,
                 entry.get("delivered", ""),
                 entry.get("opened", ()),
+                entry.get("usage"),
             )
         )
     return made
@@ -483,6 +490,12 @@ def _overview(
             if task.work not in seen
         ]
     return rows
+
+
+def _used_in_all(made: Mapping[str, Mapping[int, list[SkillView]]]) -> str:
+    """What Claude used for a video, with every attempt, also the refused ones."""
+    tasks = [task for attempts in made.values() for tasks in attempts.values() for task in tasks]
+    return usage.describe(usage.add_up([task.spent for task in tasks]))
 
 
 def _chosen_title(attempt: Attempt | None, choice: int | None) -> str:
@@ -637,6 +650,7 @@ def create_app(
             progress=progress,
             skills=_overview(view, concepts.get(view.project.concept), made),
             skills_of=made,
+            used_in_all=_used_in_all(made),
             chat_address=f"/videos/{video}/chat",
             storyboards=storyboards,
             kit=kit,

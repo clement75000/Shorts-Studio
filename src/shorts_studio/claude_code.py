@@ -22,6 +22,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from shorts_studio import usage
 from shorts_studio.chat import Talk
 from shorts_studio.modules import Paused, PlanLimit
 from shorts_studio.processes import tie_to_app
@@ -54,6 +55,8 @@ SHELL = "PowerShell" if sys.platform == "win32" else "Bash"
 WORK_TOOLS = (SHELL, "Read", "Write", "Edit", "Glob", "Grep")
 LOOK_TOOLS = ("Read",)  # for the art director, who only looks at pictures
 WORK_SETTINGS = {"CLAUDE_CODE_USE_POWERSHELL_TOOL": "1"} if sys.platform == "win32" else {}
+# For simple tasks. All others get the model that Claude Code uses on the owner's plan.
+LIGHT_MODEL = "sonnet"
 WAIT_WITHOUT_TIME = timedelta(minutes=30)
 LIMIT_REACHED = re.compile(r"\bhit your\b.{0,30}\blimit\b|\busage limit reached\b", re.IGNORECASE)
 INSTALL = "irm https://claude.ai/install.ps1 | iex"
@@ -155,6 +158,8 @@ class ClaudeCode:
         self.check_login()
         arguments = ["-p", "--output-format=stream-json", "--verbose", *ISOLATION]
         arguments += [f"--tools={','.join(tools)}", f"--json-schema={json.dumps(schema)}"]
+        if usage.is_light():
+            arguments.append(f"--model={LIGHT_MODEL}")
         if tools:
             arguments.append(f"--allowedTools={','.join(tools)}")
         talk = Talk(prompt)
@@ -191,6 +196,7 @@ class ClaudeCode:
                         self._note_limit(event.get("rate_limit_info") or {})
                     case "result", _:
                         result = event
+                        usage.note(event)
         if not result:
             raise ClaudeError("Claude Code stopped without an answer")
         return self._answer(result, started)

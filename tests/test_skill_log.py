@@ -9,7 +9,15 @@ import pytest
 from starlette.testclient import TestClient
 from test_dashboard import LAST_60, SITE, make_app
 
-from shorts_studio import art_direction, composer, motion, skill_log, storytelling, universe_tool
+from shorts_studio import (
+    art_direction,
+    composer,
+    motion,
+    skill_log,
+    storytelling,
+    universe_tool,
+    usage,
+)
 from shorts_studio.database import open_database
 from shorts_studio.modules import PlanLimit
 from shorts_studio.paths import SKILLS
@@ -34,6 +42,30 @@ def test_a_task_is_shown_while_it_works(tmp_path: Path) -> None:
         delivery.says("5  ideas")
     [entry] = read(tmp_path)
     assert (entry["state"], entry["delivered"]) == ("delivered", "5 ideas")
+
+
+def test_a_task_keeps_what_claude_used_even_if_it_stops(tmp_path: Path) -> None:
+    job = SimpleNamespace(folder=tmp_path)
+    with pytest.raises(ValueError, match="Bad"), at_work(job, "ideas", CONCEPT):
+        usage.note({"usage": {"output_tokens": 7}})
+        usage.note({"usage": {"output_tokens": 5}})
+        raise ValueError("Bad")
+    with at_work(job, "script", CONCEPT):
+        pass  # nothing was asked
+    first, second = read(tmp_path)
+    assert (first["usage"]["written"], first["usage"]["conversations"]) == (12, 2)
+    assert "usage" not in second
+
+
+def test_only_simple_tasks_are_light(tmp_path: Path) -> None:
+    """Everything that decides the quality or the truth of a video keeps the strong model."""
+    job, light = SimpleNamespace(folder=tmp_path), set()
+    for name in TASKS:
+        with at_work(job, name, CONCEPT):
+            if usage.is_light():
+                light.add(name)
+    assert light == {"casting", "soundtrack", "look_web_pictures"}
+    assert not usage.is_light()
 
 
 @pytest.mark.parametrize(
@@ -68,10 +100,12 @@ def test_the_page_shows_every_skill_of_the_workflow(tmp_path: Path) -> None:
     folder = tmp_path / f"videos/{video}/idea/1"
     folder.mkdir(parents=True)
     entry = {"task": "ideas", "state": "delivered", "delivered": "5 <ideas>", "opened": []}
+    entry["usage"] = {**dict.fromkeys(usage.NUMBERS, 1), "new": 48_200, "models": ["a-model"]}
     (folder / skill_log.FILE).write_text(json.dumps([entry]), encoding="utf-8")
     with TestClient(make_app(tmp_path), base_url=SITE) as browser:
         page = browser.get(f"/videos/{video}").text
     assert "5 &lt;ideas&gt;" in page
+    assert "All attempts of this video. Claude: 48,200 tokens read, 1 written" in page
     assert "Judges the plan before any 3D work" in page
     skills = page.split('<section id="skills"')[1]
     assert skills.count("Planned") == 6

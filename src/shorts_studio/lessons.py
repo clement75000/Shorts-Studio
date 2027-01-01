@@ -8,6 +8,7 @@ correct or delete them.
 import json
 from typing import Any
 
+from shorts_studio import usage
 from shorts_studio.modules import Claude
 from shorts_studio.schemas import TEXT, fields, list_of, one_of
 from shorts_studio.store import NotAllowed, Note, Store
@@ -97,9 +98,10 @@ def learn(store: Store, claude: Claude) -> None:
             "for": one_of(FOR),
             "lesson": TEXT | {"description": f"At most {LONGEST_LESSON} characters"},
         }
-        answer = claude.ask(
-            _prompt(store, note, known), fields({"lessons": list_of(fields(kinds))})
-        )
+        with usage.light():
+            answer = claude.ask(
+                _prompt(store, note, known), fields({"lessons": list_of(fields(kinds))})
+            )
         store.save_lessons(note, _read(answer))
 
 

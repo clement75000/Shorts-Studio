@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
-from library import CONCEPTS, NO_UNIVERSES
+from library import CONCEPTS, NO_UNIVERSES, UNIVERSES
 
 from shorts_studio.concepts import load_concept
 from shorts_studio.settings import ConceptError
@@ -13,6 +13,7 @@ from shorts_studio.universe import (
     FORMAT,
     PACKAGES,
     PICTURES,
+    SOUND,
     WRITING,
     describe,
     load_universe,
@@ -138,3 +139,20 @@ def test_a_universe_is_described_even_with_parts_that_it_does_not_use(tmp_path: 
     world = describe(folder)
     assert (world["palette"], world["free"]) == ([], [])
     assert world["cast"] == {"Characters": [{"name": "Gull", "what": "A round bird"}]}
+
+
+def test_the_sound_gets_every_rule_but_not_the_pictures() -> None:
+    world = load_universe(UNIVERSES / "tiny-stories")
+    whole, short = json.loads(world.packages[PICTURES]), json.loads(world.packages[SOUND])
+    for part in ("anchors", "forbidden"):
+        for id, one in whole["global"][part].items():
+            assert short[part][id]["rule"] == one["rule"]
+    assert short["sound"] == whole["global"]["rules"]["sound"]
+    dib = short["characters"]["dib"]
+    assert dib["voice"] and dib["personality"] and len(dib["forbidden"]) == 3
+    assert len(world.packages[SOUND]) < len(world.packages[PICTURES]) / 2
+
+
+def test_an_unknown_package_is_given_whole_for_the_sound(tmp_path: Path) -> None:
+    world = load_universe(write_universe(tmp_path / "harbor"))
+    assert world.packages[SOUND] == world.packages[PICTURES]
