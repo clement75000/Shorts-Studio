@@ -21,7 +21,7 @@ from shorts_studio.steps import (
     Approval,
     check_steps,
 )
-from shorts_studio.usage import Conversation
+from shorts_studio.usage import Conversation, ModelUse
 
 SHOTS = "shot_list"
 
@@ -90,6 +90,20 @@ class LookRequest:
     output: Any
     error: str | None  # also why it waits
     created_at: str
+
+
+@dataclass(frozen=True)
+class ClaudeTalk:
+    """A conversation with Claude, and the work that it was for."""
+
+    id: int
+    project_id: int  # for new looks and lessons, the video whose scenes or note were used
+    title: str
+    concept: str
+    step: str  # also "looks" or "lessons", which belong to no video
+    attempt_id: int | None
+    number: int | None  # of the attempt
+    talk: Conversation
 
 
 @dataclass(frozen=True)
@@ -552,6 +566,46 @@ class Store:
             (attempt_id, look_request_id),
         )
         return found.fetchone() is not None
+
+    def claude_talks(self) -> list[ClaudeTalk]:
+        """Every conversation, oldest first."""
+        rows = self._db.execute(
+            "SELECT t.*, p.title, p.concept, a.number FROM claude_talks t"
+            " JOIN projects p ON p.id = t.project_id"
+            " LEFT JOIN attempts a ON a.id = t.attempt_id ORDER BY t.started_at, t.id"
+        ).fetchall()
+        # Read after the conversations, so that none of them lacks its models.
+        models: dict[int, list[ModelUse]] = {}
+        for row in self._db.execute("SELECT * FROM claude_models ORDER BY talk_id, model"):
+            values = dict(row)
+            models.setdefault(values.pop("talk_id"), []).append(ModelUse(**values))
+        about = ("id", "project_id", "title", "concept", "step", "attempt_id", "number")
+        said = ("task", "started_at", "seconds", "turns", "ended", "count")
+        return [
+            ClaudeTalk(
+                **{name: row[name] for name in about},
+                talk=Conversation(
+                    **{name: row[name] for name in said},
+                    complete=bool(row["complete"]),
+                    models=tuple(models.get(row["id"], ())),
+                ),
+            )
+            for row in rows
+        ]
+
+    def finished_videos(self) -> set[int]:
+        """The videos that the owner approved at the end."""
+        rows = self._db.execute(
+            "SELECT project_id FROM steps"
+            " WHERE name = 'final_approval' AND state = 'done' AND out_of_date = 0"
+        )
+        return {row["project_id"] for row in rows}
+
+    def seconds_of(self, project_id: int) -> float | None:
+        """The length of the newest finished video, if the edit says it."""
+        made = [a.output for a in self.attempts(project_id, "edit") if a.state == "done"]
+        seconds = made[-1].get("seconds") if made and isinstance(made[-1], dict) else None
+        return seconds if isinstance(seconds, int | float) and seconds > 0 else None
 
     def add_wait(self, step: str, reason: str, until: datetime) -> None:
         """The limit of the Claude plan is reached, so this work waits."""

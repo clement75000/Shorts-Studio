@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+{% macro bar(row) %}<svg class="usage-bar" aria-hidden="true"><rect class="model-{{ row.colour }}" width="{{ row.width }}%" height="100%"/></svg>{% endmacro %}
+{% macro main(total) %}{{ total|value_of if usage.show == "value" else total.tokens|short }}{% endmacro %}
+{% block title %}Usage – Shorts Studio{% endblock %}
+{% block page %}
+<div class="heading">
+  <h1>Usage</h1>
+  <p>What Claude used to make your videos. The value is what the same work would cost at the prices of Claude's API, as Claude Code estimates it. You use your Claude plan, so you did not pay this. It is good for comparing videos and steps.</p>
+</div>
+{% if usage.is_empty %}
+<p class="empty">Nothing yet. The numbers come with the next work of Claude.</p>
+{% else %}
+<nav class="usage-filters" aria-label="What to show">
+  {% for what, choices in usage.filters.items() %}
+  <ul aria-label="{{ {"period": "Period", "series": "Series", "model": "Model", "show": "Measure"}[what] }}">
+    {% for choice in choices %}<li><a href="{{ choice.address }}"{% if choice.is_on %} aria-current="true"{% endif %}>{{ choice.name }}</a></li>{% endfor %}
+  </ul>
+  {% endfor %}
+</nav>
+{% if usage.video %}<p class="usage-only">Only <a href="{{ usage.video_address }}">{{ usage.video }}</a>. <a href="{{ usage.everything }}">Show all the work</a></p>{% endif %}
+
+{% set total = usage.total %}
+<section class="usage-sheet">
+  <h2 class="unseen">In short</h2>
+  <dl class="usage-tiles">
+    <div><dt>Value at API prices</dt><dd>{{ total|value_of }}</dd>{% if usage.show == "value" and usage.change %}<dd class="when">{{ usage.change }}</dd>{% endif %}</div>
+    <div><dt>Tokens</dt><dd>{{ total.tokens|short }}</dd><dd class="when">{{ total.read|short }} read, {{ total.again|short }} read again, {{ total.written|short }} written</dd>{% if usage.show == "tokens" and usage.change %}<dd class="when">{{ usage.change }}</dd>{% endif %}</div>
+    <div><dt>Claude's time</dt><dd>{{ total.seconds|length_of_time }}</dd><dd class="when">{{ total.talks }} conversation{{ "s" if total.talks != 1 }}</dd></div>
+    {% if usage.usual and not usage.video %}<div><dt>Usual value of a video</dt><dd>{{ usage.usual.split(" from ")[0] }}</dd><dd class="when">The middle of {{ usage.usual.split(" from ")[1] }}, at any time</dd></div>{% endif %}
+  </dl>
+  {% if total.unpriced %}<p class="when">{{ total.unpriced|short }} tokens have no known price, so the value leaves them out. Older work is like that.</p>{% endif %}
+  {% if total.cut %}<p class="when">{{ total.cut }} conversation{{ "s were" if total.cut != 1 else " was" }} cut before Claude Code said what Claude wrote, so the real numbers are a bit higher.</p>{% endif %}
+</section>
+
+{% if not total.talks %}
+<p class="empty">Claude did nothing in this period, with these choices.</p>
+{% else %}
+<section class="usage-sheet">
+  <h2>Over time</h2>
+  <ul class="usage-legend">{% for key in usage.legend %}<li><svg aria-hidden="true"><rect class="model-{{ key.colour }}" width="100%" height="100%"/></svg>{{ key.name }}</li>{% endfor %}</ul>
+  <div class="usage-chart" aria-hidden="true">
+    <ul class="scale"><li>{{ usage.top[0] }}</li><li>{{ usage.top[1] }}</li><li>0</li></ul>
+    <ol class="columns">
+      {% for column in usage.columns %}
+      <li title="{{ column.hint }}">
+        <div class="place">{% if column.height %}<svg width="100%" height="{{ column.height }}%">{% for part in column.parts %}<rect class="model-{{ part.colour }}" y="{{ part.start }}%" width="100%" height="{{ part.size }}%"/>{% endfor %}</svg>{% endif %}</div>
+        <span>{{ column.label }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+  <details class="fold" id="usage-numbers">
+    <summary>The same as a table</summary>
+    <div class="wide"><table class="usage-table">
+      <thead><tr><th scope="col">When</th><th scope="col">Value</th><th scope="col">Tokens</th><th scope="col">Claude's time</th></tr></thead>
+      <tbody>{% for column in usage.columns if column.total.talks %}<tr><th scope="row">{{ column.name }}</th><td>{{ column.total|value_of }}</td><td>{{ column.total.tokens|short }}</td><td>{{ column.total.seconds|length_of_time }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+</section>
+
+{% if usage.videos %}
+<section class="usage-sheet">
+  <h2>By video</h2>
+  <div class="wide"><table class="usage-table">
+    <thead><tr><th scope="col">Video</th><th scope="col">Value</th><th scope="col">Tokens</th><th scope="col">Claude's time</th><th scope="col">Attempts</th><th scope="col">Value per second of video</th></tr></thead>
+    <tbody>
+      {% for row in usage.videos %}
+      <tr><th scope="row"><a href="{{ row.address }}">{{ row.name }}</a> <span class="when">{{ row.note }}</span>{{ bar(row) }}</th><td>{{ row.total|value_of }}</td><td>{{ row.total.tokens|short }}</td><td>{{ row.total.seconds|length_of_time }}</td><td>{{ row.tries }}</td><td>{{ row.per_second or "–" }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<div class="usage-pair">
+  <section class="usage-sheet">
+    <h2>By step</h2>
+    <div class="usage-steps">
+      {% for row in usage.steps %}
+      <details id="usage-{{ row.step }}">
+        <summary>{{ icon("look" if row.step == "looks" else row.step) }}<span>{{ row.name or step_labels[row.step] }}</span><strong>{{ main(row.total) }}</strong><span class="when">{{ row.share }}</span>{{ bar(row) }}</summary>
+        <ul>{% for task in row.rows %}<li><span>{{ task.name }}</span><strong>{{ main(task.total) }}</strong><span class="when">{{ task.total.seconds|length_of_time }}, {{ task.total.talks }} conversation{{ "s" if task.total.talks != 1 }}</span></li>{% endfor %}</ul>
+      </details>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="usage-sheet">
+    <h2>By model</h2>
+    <div class="wide"><table class="usage-table">
+      <thead><tr><th scope="col">Model</th><th scope="col">Value</th><th scope="col">Share</th><th scope="col">Tokens</th></tr></thead>
+      <tbody>{% for row in usage.models %}<tr><th scope="row">{{ row.name }}{{ bar(row) }}</th><td>{{ row.total|value_of }}</td><td>{{ row.share }}</td><td>{{ row.total.tokens|short }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

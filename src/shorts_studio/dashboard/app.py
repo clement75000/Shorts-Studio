@@ -34,6 +34,7 @@ from shorts_studio import (
 from shorts_studio.azure_voice import AzureVoice
 from shorts_studio.concept_step import LONGEST_THEME, adoption, check_free
 from shorts_studio.concepts import STYLE_VERSION, Concept, load_concept
+from shorts_studio.dashboard import usage_page
 from shorts_studio.dashboard.connection import ClaudeConnection
 from shorts_studio.dashboard.security import OnlyFromDashboard
 from shorts_studio.database import open_database
@@ -558,6 +559,9 @@ def create_app(
         "local_time": _local_time,
         "shot_name": _shot_name,
         "where_and_when": parts.where_and_when,
+        "value_of": usage_page.value_of,
+        "short": usage_page.short,
+        "length_of_time": usage_page.length,
     }
     pages.env.globals |= {
         "demo": demo,
@@ -573,6 +577,7 @@ def create_app(
         "longest_look_wish": LONGEST_LOOK_WISH,
         "redone_by": REDONE_BY,
         "redo_labels": REDO_LABELS,
+        "step_labels": LABELS,
     }
 
     @contextmanager
@@ -1181,6 +1186,20 @@ def create_app(
 
     def to_universe(universe: str) -> RedirectResponse:
         return RedirectResponse(f"/universes#universe-{universe}", 303)
+
+    @app.get("/usage")
+    def usage_of_claude(request: Request) -> Response:
+        names = {concept.id: concept.name for concept in concepts.values()}
+        with open_store() as store:
+            shown = usage_page.build(
+                store.claude_talks(),
+                request.query_params,
+                names,
+                store.finished_videos(),
+                store.seconds_of,
+                datetime.now().astimezone().date(),
+            )
+        return page(request, "usage.html", usage=shown)
 
     @app.get("/lessons")
     def lessons(request: Request) -> Response:

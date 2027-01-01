@@ -28,6 +28,7 @@ from shorts_studio.paths import PRONUNCIATIONS
 from shorts_studio.steps import CONCEPT_STEPS
 from shorts_studio.store import NotAllowed, Store
 from shorts_studio.storyboard import note_pictures
+from shorts_studio.usage import Meter
 from shorts_studio.worker import Job, StepFunction, Worker
 
 
@@ -173,7 +174,22 @@ class DemoClaude:
         ]
         talk.event({"message": {"content": said}})
         talk.answer(ANSWERS[subject])
+        _pretend_use(subject)
         return ANSWERS[subject]
+
+
+def _pretend_use(subject: str) -> None:
+    """Made-up numbers for the Usage page. They only look different for each step."""
+    size = 1 + sum(map(ord, subject)) % 7
+    counts = {"inputTokens": 900 * size, "cacheCreationInputTokens": 21_000 * size}
+    counts |= {"cacheReadInputTokens": 160_000 * size, "outputTokens": 4_000 * size}
+    light = subject == CASTING
+    used = {"pretend-small" if light else "pretend-large": counts | {"costUSD": 0.21 * size}}
+    meter = Meter()
+    meter.event(
+        {"type": "result", "modelUsage": used, "duration_ms": 70_000 * size, "num_turns": size}
+    )
+    meter.close()
 
 
 def demo_modules() -> Modules:

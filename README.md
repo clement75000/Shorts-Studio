@@ -41,6 +41,10 @@ Try the dashboard with pretend videos. It opens in your browser; press `Ctrl+C` 
 .\.venv\Scripts\shorts-studio.exe dashboard --demo
 ```
 
+## See what Claude used
+
+Open **Usage** in the dashboard. It shows the work of Claude by period, series, video, step and model. The value in dollars is what the same work would cost at the prices of Claude's API. You use your Claude plan, so you did not pay it.
+
 ## Choose your folder
 
 Everything the app makes is in one folder, outside the project: videos, pictures, sound, lessons, concepts and universes. At first it is `F:\Videos\Shorts-Studio`, or `Videos\Shorts-Studio` in your user folder if the computer has no drive F:.
