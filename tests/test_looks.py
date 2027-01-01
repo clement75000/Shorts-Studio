@@ -14,7 +14,7 @@ from test_styles import CODE, FELT
 from test_universe import ROME, make_concept, write_universe
 from test_universe_step import universe
 
-from shorts_studio import look_review, looks, styles
+from shorts_studio import look_moves, look_review, looks, styles
 from shorts_studio.blender_engine import EngineError
 from shorts_studio.concepts import load_concept
 from shorts_studio.dashboard.app import create_app
@@ -87,10 +87,11 @@ class Artist(FakeClaude):
         self.judged.append(prompt)
         names = schema["properties"]["ranking"]["items"]["enum"]
         assert sorted(path.stem for path in folder.glob("*.png")) == names
+        criteria = schema["properties"]["looks"]["items"]["properties"]["scores"]["properties"]
         judged = [
             {
                 "look": name,
-                "scores": dict.fromkeys(look_review.CRITERIA, 4),
+                "scores": dict.fromkeys(criteria, 4),
                 "strong": "Clear.",
                 "weak": "Flat.",
                 "faults": self.faults.pop(name, []),
@@ -604,6 +605,88 @@ def test_the_owner_changes_the_current_look(studio: Studio) -> None:
 def test_a_change_needs_words(studio: Studio) -> None:
     propose(studio)
     assert press(studio, "looks/1/step/change", note="  ").status_code == 409
+
+
+# --- Ways to move ---
+
+
+def way(number: int, **changes) -> dict:
+    made = {"name": f"Way {number}", "look": "It moves.", "why": "Fun.", "brief": f"Do {number}."}
+    return made | {"guide": f"Rule {number}.", "hold": number} | changes
+
+
+def move(studio: Studio, *answers) -> None:
+    develop(studio)
+    studio.claude.answers = [{"ways": ways} for ways in answers or [[way(n) for n in (1, 2, 3)]]]
+    assert press(studio, "looks/2/changed/move").status_code < 400
+    assert "Claude is finding ways to move" in studio.page
+    studio.worker.run_next()
+
+
+def test_the_owner_compares_ways_to_move(studio: Studio) -> None:
+    move(studio)
+    made = studio.asked.output
+    assert made["stage"] == looks.MOVES
+    assert {look["key"] for look in made["looks"]} == {"before", *looks.WAYS}
+    assert [name for name, _ in studio.claude.orders[-3:]] == [*looks.WAYS]
+    assert "Do 2." in studio.claude.orders[-2][1]
+    assert "Ways to move, the best first" in studio.page
+    clip = studio.browser.get("/universes/harbor/looks/3/way-2/clip")
+    assert clip.headers["content-type"] == "video/mp4"
+    assert "how things start" not in studio.claude.judged[-1]
+    assert "ways of moving are proposed" in studio.claude.judged[-1]
+    assert not styles.versions(studio.harbor)  # nothing changes without the owner
+
+
+def test_the_movement_is_saved_with_the_look(studio: Studio) -> None:
+    move(studio)
+    assert press(studio, "looks/3/way-2/use").status_code < 400
+    saved = styles.load(studio.harbor)
+    assert saved.guide.endswith("## Movement\n\nRule 2.\n")
+    assert (saved.picture.hold, saved.id) == (2, "look-1-step")
+    assert saved.sample is not None
+    [concept] = studio.concepts.values()  # every later step reads the guide
+    assert "Rule 2." in concept.style_guide
+
+
+def test_new_rules_of_movement_replace_the_earlier_ones() -> None:
+    guide = "# Look\nSoft.\n\n## Movement\n\nOld.\n\n## People\nCalm.\n"
+    made = look_moves.with_movement(guide, "New.")
+    assert "Old." not in made and "## People\nCalm." in made
+    assert look_moves.with_movement(made, "Newer.").count("## Movement") == 1
+
+
+@pytest.mark.parametrize(
+    "bad", [[way(1)], [way(1), way(2), way(9)], [way(1), way(2), way(3, guide="As in Rome.")]]
+)
+def test_ways_that_cannot_be_used_are_asked_again(studio: Studio, bad) -> None:
+    move(studio, bad, [way(n) for n in (1, 2, 3)])
+    assert "Correct this, and give all three again" in studio.claude.prompts[-1]
+    assert studio.asked.state == "done"
+
+
+def test_one_way_that_fails_does_not_stop_the_others(studio: Studio) -> None:
+    studio.claude.code = {"way-1": [f"{CODE}# broken\n"] * looks.ROUNDS}
+    move(studio)
+    assert "way-1" not in {look["key"] for look in studio.asked.output["looks"]}
+    assert "Way 1: " in studio.page
+
+
+def test_the_owner_changes_a_movement(studio: Studio) -> None:
+    move(studio)
+    press(studio, "looks/3/way-1/change", note="Slower")
+    studio.worker.run_next()
+    made = studio.asked.output
+    assert (made["stage"], {look["key"] for look in made["looks"]}) == (
+        looks.MOVES,
+        {"before", "changed"},
+    )
+    assert "Slower" in studio.claude.orders[-1][1]
+
+
+def test_only_a_developed_look_can_move(studio: Studio) -> None:
+    propose(studio)
+    assert press(studio, "looks/1/step/move").status_code == 409
 
 
 # --- When it is possible ---

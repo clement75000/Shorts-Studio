@@ -48,7 +48,7 @@
     <button>{{ icon("again") }}Go on</button> <span class="when">The finished parts are kept.</span>
   </form>
   {% else %}
-  <h3>{% if asked.request.change and asked.request.change.develop %}Claude is developing the look “{{ asked.request.change.name }}”{% elif asked.request.change %}Claude is changing the look “{{ asked.request.change.name }}”{% else %}Claude is making three new looks{% endif %}</h3>
+  <h3>{% if asked.request.change and asked.request.change.move %}Claude is finding ways to move for “{{ asked.request.change.name }}”{% elif asked.request.change and asked.request.change.develop %}Claude is developing the look “{{ asked.request.change.name }}”{% elif asked.request.change %}Claude is changing the look “{{ asked.request.change.name }}”{% else %}Claude is making three new looks{% endif %}</h3>
   <p class="progress" role="status">{{ view.progress or asked.error or "It starts when the current step has finished" }}</p>
   <p class="when">This can take {{ "half an hour or more" if asked.request.change else "one to two hours" }}. You can close the page, and even the app: the finished parts are kept.</p>
   {% endif %}
@@ -62,22 +62,28 @@
 {% macro show_proposals(view, address, works) %}
 {% set asked = view.request %}
 {% set developed = asked.output.stage != "picture" %}
-<h3>{% if asked.request.change and asked.request.change.develop %}The look that you picked, ready to use{% elif asked.request.change %}The look that you changed, the best version first{% else %}New looks, the best first{% endif %}</h3>
+{% set moves = asked.output.stage == "moves" %}
+<h3>{% if asked.request.change and asked.request.change.move %}Ways to move, the best first{% elif asked.request.change and asked.request.change.develop %}The look that you picked, ready to use{% elif asked.request.change %}The look that you changed, the best version first{% else %}New looks, the best first{% endif %}</h3>
 {% if view.in_use %}<p><strong>New videos get {{ asked.output.looks|selectattr("key", "equalto", view.in_use)|map(attribute="name")|first }}.</strong> A video in progress keeps its style until you press “Use the new style” on its page.</p>{% endif %}
 <p>{{ asked.output.why }}</p>
 <p class="when">{% if asked.output.agree %}The art director compared them twice without knowing which is the current one, and put the same one first.{% else %}The art director compared them twice, and did not put the same one first. They are close, so trust your eyes.{% endif %}</p>
 {% if not developed %}<p>Pick the one you like. Claude then makes its other scenes and a short clip, and you can use it.</p>{% endif %}
-<ol class="looks{% if not developed %} one{% endif %}">
+{% if moves %}<p>Play the clips and pick the movement that you like. New videos then move that way.</p>{% endif %}
+<ol class="looks{% if not developed or moves %} one{% endif %}">
   {% for look in asked.output.looks %}
   <li{% if look.key == "current" %} class="current"{% endif %}>
     <h4>{{ loop.index }}. {{ look.name }}{% if look.key == "current" %} <span class="label">{{ "Your look before" if view.in_use else "Your look now" }}</span>{% elif look.key == view.in_use %} <span class="label">In use</span>{% endif %}</h4>
+    {% if moves %}
+    <video controls loop muted playsinline preload="none" poster="{{ "%s/%d/%s/%s"|format(address, asked.id, look.key, asked.output.shots[0]) }}" src="{{ address }}/{{ asked.id }}/{{ look.key }}/clip"></video>
+    {% else %}
     <ul class="scenes">
       {% for shot in asked.output.shots %}
       {% set picture = "%s/%d/%s/%s"|format(address, asked.id, look.key, shot) %}
       <li><a href="{{ picture }}"><img src="{{ picture }}" alt="{{ shot|shot_name }} in the look {{ look.name }}" loading="lazy" width="432" height="768"></a></li>
       {% endfor %}
     </ul>
-    {% if not developed %}
+    {% endif %}
+    {% if not developed or moves %}
     {% elif look.clip %}<details id="clip-{{ asked.id }}-{{ look.key }}"><summary>Play two seconds of it</summary><video controls loop playsinline preload="none" src="{{ address }}/{{ asked.id }}/{{ look.key }}/clip"></video></details>
     {% else %}<p class="error">The app could not make a clip of this look, so it cannot be used.</p>{% endif %}
     <p>{{ look.look }}</p>
@@ -90,7 +96,7 @@
     {% if look.key not in ("current", view.in_use) and look.clip %}
     <form method="post" action="{{ address }}/{{ asked.id }}/{{ look.key }}/use">
       <input type="hidden" name="form_token" value="{{ form_token }}">
-      <button class="yes">{{ icon("yes") }}Use this look</button>
+      <button class="yes">{{ icon("yes") }}{% if moves %}Use this look and movement{% else %}Use this look{% endif %}</button>
       <span class="when">For new videos. Your look of now is kept, and you can go back to it.</span>
     </form>
     {% endif %}
@@ -98,6 +104,13 @@
     <form method="post" action="{{ address }}/{{ asked.id }}/{{ look.key }}/develop">
       <input type="hidden" name="form_token" value="{{ form_token }}">
       <button class="yes">{{ icon("yes") }}Develop this look</button>
+    </form>
+    {% endif %}
+    {% if developed and not moves and not works and look.key != "current" and look.clip %}
+    <form method="post" action="{{ address }}/{{ asked.id }}/{{ look.key }}/move">
+      <input type="hidden" name="form_token" value="{{ form_token }}">
+      <button class="ask">{{ icon("preview") }}Show me ways to move</button>
+      <span class="when">Three short clips of this look, each with another movement.</span>
     </form>
     {% endif %}
     {% if not works %}

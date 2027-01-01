@@ -241,7 +241,8 @@ def for_artist(style: Style | None) -> list[str]:
         " the finish of materials, the light and the colors of the picture. Give your things"
         " Principled BSDF materials with clear names and plain colors, so that it can work on"
         " them, and do not make the same effects again. Never change that file. If it has functions"
-        " that build shapes, you may copy those into your code.\n"
+        " that build shapes, you may copy those into your code. If the style guide has a part about"
+        " movement, every shot moves that way.\n"
     ]
     if style.sample:
         asks.append(
