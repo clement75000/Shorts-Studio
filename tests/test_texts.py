@@ -18,6 +18,7 @@ from shorts_studio.fakes import FakeClaude, _plain_png, fake_modules
 from shorts_studio.modules import Modules, Paused, PlanLimit, TextsError
 from shorts_studio.paths import REMOTION
 from shorts_studio.real_steps import real_functions
+from shorts_studio.skills import Skill
 from shorts_studio.store import Store
 from shorts_studio.worker import Worker
 
@@ -371,3 +372,14 @@ def test_each_shot_shows_the_moment_with_the_most_texts() -> None:
     chosen = texts.moments(data, SHOTS)
     assert chosen["shot-01"] <= 10
     assert 26 < chosen["shot-02"] <= 34
+
+
+def test_new_advice_during_a_pause_keeps_the_design(studio, monkeypatch) -> None:
+    claude = Claude([design("one"), design("two")], [judged(2), PlanLimit("later"), judged(5)])
+    studio.run(claude)
+    studio.store.add_lesson(CONCEPT.id, "texts", "Learned during the pause")
+    monkeypatch.setattr(Skill, "pages", lambda *_: "A newer page")
+    done = studio.run(claude)
+    assert len(claude.asked) == 2
+    assert done.output["review"]["looks"] == 2
+    assert "Learned during the pause" in claude.judged[-1]

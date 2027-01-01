@@ -19,7 +19,7 @@ from typing import Any
 
 from shorts_studio import art_direction, graphics, motion, places, series, universe
 from shorts_studio.concepts import Concept
-from shorts_studio.lessons import for_prompt
+from shorts_studio.lessons import for_prompt, without_advice
 from shorts_studio.modules import FRAMES_PER_SECOND, BadDesign, Paused, PlanLimit
 from shorts_studio.paths import REMOTION, SKILLS
 from shorts_studio.processes import awake
@@ -319,7 +319,7 @@ def _by_claude(
 ) -> tuple[Made | None, str | None]:
     """The best design, and what went wrong if something did."""
     prompt = _prompt(job, concept, texts, boards, folder)
-    key = _key(prompt, texts, boards)
+    key = _key(without_advice(prompt, job.lessons, motion.for_artist()), texts, boards)
     state = _load(folder, key)
     versions = [Made(**version) for version in state["versions"]]
     built = Made(**state["built"]) if state["built"] else None

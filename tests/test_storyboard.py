@@ -17,7 +17,9 @@ from shorts_studio.database import open_database
 from shorts_studio.fakes import FakeClaude, FakeEngine3D, fake_modules
 from shorts_studio.modules import Modules, PlanLimit
 from shorts_studio.real_steps import real_functions
+from shorts_studio.skills import Skill
 from shorts_studio.store import NotAllowed, Store
+from shorts_studio.storyboard import ROUNDS
 from shorts_studio.video import measure
 from shorts_studio.worker import Worker
 
@@ -409,3 +411,67 @@ def test_a_storyboard_without_its_video_can_still_be_judged(new, browser) -> Non
     assert new.state("storyboard") == "needs_approval"
     assert "could not be played with the voice" in browser.get(new.page).text
     assert browser.get(f"{new.page}/storyboard/1/video").status_code == 404
+
+
+# --- A pause ---
+
+
+@pytest.fixture
+def advice(new, monkeypatch):
+    """Changes everything that can change while a video waits: the skills and the lessons."""
+
+    def change() -> None:
+        new.store.add_lesson(CONCEPT.id, "shot_list", "Learned during the pause")
+        monkeypatch.setattr(Skill, "pages", lambda *_: "A newer page")
+
+    return change
+
+
+def test_a_pause_keeps_the_rounds(new, advice) -> None:
+    new.claude.looks = [DARK, PlanLimit("Full")]
+    new.claude.answers = [lit("shot-02", "lamps")]
+    new.run()
+    assert new.state("storyboard") == "waiting"
+    advice()
+    new.worker._paused.clear()
+    new.run()
+    assert new.state("storyboard") == "needs_approval"
+    assert len(new.claude.prompts) == 1  # the plan was not corrected again
+    assert len(new.claude.asked) == 3  # only the look that stopped was asked again
+    assert "Learned during the pause" in new.claude.asked[2]
+    assert new.last("shot_list").output["shots"][1]["light"] == "lamps"
+    [change] = new.last("storyboard").output["changes"]
+    assert "The man is lost in the light." in change["why"]
+
+
+def test_a_pause_before_a_correction_keeps_the_look(new) -> None:
+    new.claude.looks = [DARK, FINE]
+    new.claude.answers = [PlanLimit("Full"), lit("shot-02", "lamps")]
+    new.run()
+    new.worker._paused.clear()
+    new.run()
+    assert new.state("storyboard") == "needs_approval"
+    assert len(new.claude.asked) == 2
+
+
+@pytest.mark.parametrize("spoil", ["{", '{"key": 1}', None])
+def test_rounds_that_cannot_be_used_start_again(new, spoil) -> None:
+    new.claude.looks = [DARK, PlanLimit("Full")]
+    new.claude.answers = [lit("shot-02", "lamps")]
+    new.run()
+    folder = new.folder / "storyboards" / str(new.video)
+    if spoil:
+        (folder / ROUNDS).write_text(spoil, encoding="utf-8")
+    else:
+        for picture in (folder / "shot-02").rglob("*.png"):
+            picture.unlink()
+    new.worker._paused.clear()
+    new.run()
+    assert new.state("storyboard") == "needs_approval"
+    assert new.last("storyboard").output["changes"] == []
+
+
+def test_running_the_step_again_judges_the_pictures_anew(studio) -> None:
+    studio.store.retry(studio.video, "storyboard")
+    studio.run()
+    assert len(studio.claude.asked) == 2
