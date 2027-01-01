@@ -8,6 +8,7 @@ The app decides from the scores whether the pictures pass.
 
 import logging
 import re
+import shutil
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,7 @@ from shorts_studio.render import PREVIEW_PERCENT
 from shorts_studio.schemas import TEXT, fields, list_of, one_of
 from shorts_studio.skills import Skill, SkillError
 from shorts_studio.store import NotAllowed
+from shorts_studio.styles import SAMPLE
 from shorts_studio.worker import Job
 
 log = logging.getLogger(__name__)
@@ -100,6 +102,9 @@ def look_at(
         )
         large = dict.fromkeys([made[0], made[len(made) // 2], made[-1]])
         pictures[shot.name] = [*large, motion.strip(made)]
+    (folder / SAMPLE).unlink(missing_ok=True)  # the video may have another style now
+    if concept.saved_style and (sample := concept.saved_style.sample):
+        shutil.copyfile(sample, folder / SAMPLE)
     prompt = _prompt(job, concept, pictures, folder, earlier)
     names = list(pictures)
     return read(job.modules.claude.look(folder, prompt, schema(names)), names)
@@ -144,6 +149,12 @@ def _prompt(
     earlier: Sequence[dict],
 ) -> str:
     parts = [instructions(), concept.style_guide, concept.world(universe.PICTURES)]
+    if (folder / SAMPLE).is_file():
+        parts.append(
+            f"THE APPROVED LEVEL: open {SAMPLE}. The owner chose this look from that picture, which"
+            " shows another story. “look”, “light” and “composition” get 4 only if the pictures"
+            " below hold up beside it. Never ask for its things, its place or its time.\n"
+        )
     parts.append("PICTURES, in the order of the video")
     for shot in job.results["shot_list"]["shots"]:
         names = ", ".join(path.relative_to(folder).as_posix() for path in pictures[shot["name"]])

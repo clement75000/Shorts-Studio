@@ -16,7 +16,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 COOKIE = "shorts_studio_session"
 LARGEST_FORM = 100_000  # bytes
 LARGEST_WITH_PICTURES = 6_000_000  # the page makes the owner's examples smaller first
-WITH_PICTURES = re.compile(r"/universes/[^/]+/looks")
+WITH_PICTURES = re.compile(r"/universes/[^/]+/looks(/\d+/\w+/change)?")
 HEADERS = {
     # Only the dashboard's own files may load, and no other site may show it in a frame. Its own
     # pages may: fullscreen.js needs it.

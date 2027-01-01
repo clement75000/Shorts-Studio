@@ -160,18 +160,20 @@ def test_claude_makes_three_looks_and_the_owner_compares_them(studio: Studio) ->
     assert studio.worker.run_next()
     made = studio.asked.output
     assert {look["key"] for look in made["looks"]} == {"current", *NAMES}
-    assert made["shots"] == ["shot-01", "shot-02"]
+    assert (made["shots"], made["stage"]) == (["shot-01"], looks.PICTURE)  # the widest one
     [ideas] = studio.claude.prompts
     assert "Softer light" in ideas and "Never go against the essential rules" in ideas
     assert [name for name, _ in studio.claude.orders] == [*NAMES]  # one session each is enough
     assert "Make Paper world." in studio.claude.orders[1][1]
     assert len(studio.claude.judged) == 1 + look_review.TIMES
-    # Every look shows the same picture of the same scenes, over a copy of the video's code.
-    drawn = {(name, *frames, Path(code).name) for name, frames, _, code in studio.engine.drawn}
-    clip = ("shot-01", *range(1, 7), "scene.py")
-    assert drawn == {(s["name"], s["frames"], "scene.py") for s in PLAN["shots"]} | {clip}
+    # Each look builds the same moment with its own copy of the video's code.
+    drawn = {(name, *frames) for name, frames, _, _ in studio.engine.drawn}
+    assert drawn == {("shot-01", PLAN["shots"][0]["frames"])}
+    owners = [Path(code).parent.name for *_, code in studio.engine.drawn]
+    assert owners == ["1", *NAMES]  # first the look of now, from the folder of the request
     page = studio.page
     assert "New looks, the best first" in page and "Your look now" in page
+    assert "Develop this look" in page and "Use this look" not in page
     for look in made["looks"]:
         address = f"/universes/harbor/looks/1/{look['key']}/shot-01"
         assert address in page
@@ -237,6 +239,7 @@ def test_mistakes_are_corrected_before_the_owner_looks(studio: Studio, monkeypat
     studio.worker.run_next()
     assert [name for name, _ in studio.claude.orders] == [*NAMES, "step"]  # never the current one
     assert "A white glare on the left" in studio.claude.orders[-1][1]
+    assert len(studio.claude.judged) == 2 + look_review.TIMES  # the correction is judged too
 
 
 def test_a_correction_that_fails_keeps_the_version_before(studio: Studio, monkeypatch) -> None:
@@ -355,12 +358,37 @@ def test_only_this_form_may_be_large(studio: Studio) -> None:
     assert studio.ask(wish="x" * LARGEST_WITH_PICTURES).status_code == 403
 
 
+def test_the_art_director_compares_with_the_examples(studio: Studio) -> None:
+    develop(studio, example=[base64.b64encode(JPEG).decode()])
+    assert len(studio.claude.described) == 1
+    assert all("THE BAR. Open these too: example-1.jpg" in text for text in studio.claude.judged)
+
+
+def test_a_change_can_have_its_own_example(studio: Studio) -> None:
+    propose(studio)
+    assert "THE BAR" not in studio.claude.judged[-1]
+    picture = base64.b64encode(JPEG + bytes(200_000)).decode()
+    answer = press(studio, "looks/1/step/change", note="Like this", example=[picture])
+    assert answer.status_code < 400
+    studio.worker.run_next()
+    assert "Low blue light" in studio.claude.orders[-1][1]
+    assert "THE BAR" in studio.claude.judged[-1]
+
+
 # --- Choosing and changing ---
 
 
-def propose(studio: Studio) -> None:
+def propose(studio: Studio, **form) -> None:
     studio.claude.answers = [{"directions": IDEAS}]
-    studio.ask()
+    studio.ask(**form)
+    studio.worker.run_next()
+
+
+def develop(studio: Studio, look: str = "step", **form) -> None:
+    """The owner picked a look of request 1. Request 2 makes it ready to use."""
+    propose(studio, **form)
+    assert press(studio, f"looks/1/{look}/develop").status_code < 400
+    assert "Claude is developing the look" in studio.page
     studio.worker.run_next()
 
 
@@ -368,24 +396,50 @@ def press(studio: Studio, address: str, **form):
     return click(studio.browser, f"/universes/harbor/{address}", **form)
 
 
+def test_only_the_look_that_the_owner_picks_is_developed(studio: Studio) -> None:
+    develop(studio)
+    made = studio.asked.output
+    assert (made["shots"], made["stage"]) == (["shot-01", "shot-02"], looks.DEVELOPED)
+    assert {look["key"] for look in made["looks"]} == {"current", "changed"}
+    folder, order = studio.claude.orders[-1]
+    assert folder == "changed" and "chose your look “Paper world”" in order
+    assert "The look that you picked, ready to use" in studio.page
+    assert press(studio, "looks/2/changed/develop").status_code == 409  # it is already
+
+
+def test_the_current_look_is_not_developed(studio: Studio) -> None:
+    propose(studio)
+    assert press(studio, "looks/1/current/develop").status_code == 409
+
+
+def test_the_approved_picture_is_the_bar_for_later_videos(studio: Studio) -> None:
+    develop(studio)
+    press(studio, "looks/2/changed/use")
+    saved = styles.load(studio.harbor)
+    shown = looks_folder(studio.folder, "harbor", 2) / looks.PICTURES / "changed" / "shot-01.png"
+    assert saved.sample.read_bytes() == shown.read_bytes()
+    [told] = [text for text in styles.for_artist(saved) if str(saved.sample) in text]
+    assert "never take its things, its place or its time" in told
+
+
 def test_the_owner_uses_a_look(studio: Studio) -> None:
     studio.save_style()
-    propose(studio)
-    clip = studio.browser.get("/universes/harbor/looks/1/step/clip")
+    develop(studio)
+    clip = studio.browser.get("/universes/harbor/looks/2/changed/clip")
     assert clip.headers["content-type"] == "video/mp4"
-    assert press(studio, "looks/1/step/use").status_code < 400
+    assert press(studio, "looks/2/changed/use").status_code < 400
     assert styles.versions(studio.harbor) == [1, 2]  # the earlier one stays
     [concept] = studio.concepts.values()  # the worker uses it from now on
     assert (concept.saved_style.name, concept.saved_style.version) == ("Paper world", 2)
     assert "New videos get Paper world." in studio.page
-    press(studio, "looks/1/step/use")
+    press(studio, "looks/2/changed/use")
     assert styles.versions(studio.harbor) == [1, 2]  # a second click saves nothing new
 
 
 def test_the_owner_goes_back_to_an_earlier_style(studio: Studio) -> None:
     studio.save_style()
-    propose(studio)
-    press(studio, "looks/1/surprise/use")
+    develop(studio, "surprise")
+    press(studio, "looks/2/changed/use")
     assert "Use it for new videos" in studio.page
     assert press(studio, "style", version="1").status_code < 400
     [concept] = studio.concepts.values()
@@ -398,9 +452,10 @@ def test_a_look_without_a_clip_cannot_be_used(studio: Studio, monkeypatch) -> No
         raise RuntimeError("The disk is full")
 
     monkeypatch.setattr(looks, "make_video", fail)
-    propose(studio)
+    develop(studio)
     assert "could not make a clip" in studio.page and "Use this look" not in studio.page
-    assert press(studio, "looks/1/step/use").status_code == 409
+    assert press(studio, "looks/2/changed/use").status_code == 409
+    assert press(studio, "looks/1/step/use").status_code == 409  # it is only a picture
     assert not styles.versions(studio.harbor)
 
 
@@ -410,20 +465,29 @@ def test_the_current_look_is_not_a_new_one(studio: Studio) -> None:
     assert press(studio, "looks/1/other/use").status_code == 404
 
 
-def test_the_owner_changes_a_look_in_words(studio: Studio) -> None:
+def test_a_picture_is_changed_before_it_is_developed(studio: Studio) -> None:
     propose(studio)
+    press(studio, "looks/1/step/change", note="More details")
+    studio.worker.run_next()
+    made = studio.asked.output
+    assert (made["shots"], made["stage"]) == (["shot-01"], looks.PICTURE)
+    assert press(studio, "looks/2/changed/develop").status_code < 400
+
+
+def test_the_owner_changes_a_look_in_words(studio: Studio) -> None:
+    develop(studio)
     better = f"{CODE}# less grain\n"
     studio.claude.code = {"changed": [better]}
-    assert press(studio, "looks/1/step/change", note="Less grain").status_code < 400
+    assert press(studio, "looks/2/changed/change", note="Less grain").status_code < 400
     assert "Claude is changing the look “Paper world”" in studio.page
     studio.worker.run_next()
     made = studio.asked.output
     assert {look["key"] for look in made["looks"]} == {"current", "before", "changed"}
     folder, order = studio.claude.orders[-1]
     assert folder == "changed" and "Less grain" in order
-    press(studio, "looks/2/changed/use")
+    press(studio, "looks/3/changed/use")
     assert styles.load(studio.harbor).code.read_text(encoding="utf-8") == better
-    press(studio, "looks/2/before/use")
+    press(studio, "looks/3/before/use")
     assert styles.load(studio.harbor).code.read_text(encoding="utf-8") == CODE
     # The style stays the same one, only better, so it keeps its 3D parts.
     assert {styles.load(studio.harbor, n).id for n in (1, 2)} == {"look-1-step"}

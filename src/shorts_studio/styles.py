@@ -1,10 +1,10 @@
 """The saved styles of a universe: how the pictures of its videos look, in words and in code.
 
 A universe holds them in `styles/<version>`. Each version has a `style.json`, with its name, its
-guide and a few settings of the picture, and may have a `style.py` that Blender runs after the
-scenes are built. A version is never changed or deleted: a new one is added, and `current.json`
-says which one new videos get. A video keeps the version that its shot list was made with, so its
-look never changes halfway.
+guide and a few settings of the picture. It may have a `style.py` that Blender runs after the
+scenes are built, and a `sample.png`, the picture that the owner approved. A version is never
+changed or deleted: a new one is added, and `current.json` says which one new videos get. A video
+keeps the version that its shot list was made with, so its look never changes halfway.
 """
 
 import json
@@ -22,6 +22,7 @@ FOLDER = "styles"
 CURRENT = "current.json"
 RULES_FILE = "rules.json"  # the version that the rules of the universe were written for
 SETTINGS, CODE = "style.json", "style.py"
+SAMPLE = "sample.png"  # the level that every video of this style must reach
 PEOPLE = ("stylized", "realistic")  # the people of the 3D kit; each has its own file there
 NEUTRAL_VIEW = "None"
 # How Blender turns light into the colors of the picture.
@@ -61,6 +62,11 @@ class Style:
     @property
     def code(self) -> Path | None:
         path = self.folder / CODE if self.folder else None
+        return path if path and path.is_file() else None
+
+    @property
+    def sample(self) -> Path | None:
+        path = self.folder / SAMPLE if self.folder else None
         return path if path and path.is_file() else None
 
 
@@ -121,7 +127,9 @@ def versions(universe: Path) -> list[int]:
     return sorted(int(item.name) for item in folder.iterdir() if item.name.isdecimal())
 
 
-def save(universe: Path, style: Style, code: str | None = None) -> Style:
+def save(
+    universe: Path, style: Style, code: str | None = None, sample: Path | None = None
+) -> Style:
     """Adds a version and makes it the current one. The earlier ones stay as they are."""
     if problems := [*find_problems(style), *code_problems(code)]:
         raise ConceptError(f"This style cannot be saved: {' '.join(problems)}")
@@ -137,6 +145,8 @@ def save(universe: Path, style: Style, code: str | None = None) -> Style:
         (made / SETTINGS).write_text(text, encoding="utf-8")
         if code is not None:
             (made / CODE).write_text(code, encoding="utf-8")
+        if sample is not None:
+            shutil.copyfile(sample, made / SAMPLE)
         made.replace(folder / str(version))
     finally:
         shutil.rmtree(waiting, ignore_errors=True)
@@ -225,13 +235,22 @@ def for_artist(style: Style | None) -> list[str]:
     """Told to the one who builds the scenes, because the style's code runs after theirs."""
     if style is None or style.code is None:
         return []
-    return [
+    asks = [
         f"THE SAVED STYLE OF THIS SERIES\nThe app runs {style.code} after your code, in every shot"
         " and in every try, so your pictures already have the style. Read it first. It decides"
         " the finish of materials, the light and the colors of the picture. Give your things"
         " Principled BSDF materials with clear names and plain colors, so that it can work on"
-        " them, and do not make the same effects again. Never change or copy that file.\n"
+        " them, and do not make the same effects again. Never change that file. If it has functions"
+        " that build shapes, you may copy those into your code.\n"
     ]
+    if style.sample:
+        asks.append(
+            f"THE LEVEL TO REACH: open {style.sample} with Read. The owner approved this picture."
+            " Your shapes are as rich and as clean as these, with the same kind of colors, set,"
+            " light and camera. It shows another story, so never take its things, its place or its"
+            " time.\n"
+        )
+    return asks
 
 
 # --- Files ------------------------------------------------------------------------------------
