@@ -174,7 +174,7 @@ def _offered(
 
 def _ask(job: Job, concept: Concept, speakers, lines, actors, now, others):
     numbers = {actor.name: number for number, actor in enumerate(actors, 1)}
-    parts = [PROMPT, concept.world(universe.WRITING), "ADVICE", skill_rules(), "", "SPEAKERS"]
+    parts = [PROMPT, concept.world(universe.SOUND), "ADVICE", skill_rules(), "", "SPEAKERS"]
     for person in speakers:
         voice = f" Now: {numbers[now[person['id']]]}" if person["id"] in now else ""
         parts.append(f"- {person['id']}: {person['name']}. {person['who']}.{voice}")

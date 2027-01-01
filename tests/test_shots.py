@@ -278,6 +278,8 @@ def test_the_art_director_corrects_the_plan_before_any_3d_work(run, tmp_path):
     planner, director, again = run.claude.prompts
     assert "# Scorecard" in director and "# Page cinematography" in director
     assert "THE 3D ARTIST" in planner
+    for once in ("# Page cinematography", "# Page visual-storytelling", "THE LOOK\n"):
+        assert director.count(once) == 1  # the brief of the planner already has them
     assert "Shot 2: Nobody moves. Let him turn his head." in again
     log = skill_log.read(tmp_path / "videos/1/shot_list/1")
     assert [entry["task"] for entry in log] == ["shots", "plan_review", "shots"]

@@ -476,6 +476,14 @@ Automated tests use only the fakes. They never call Claude, edge-tts, Azure, TTS
 - Called with `--output-format stream-json` and `--json-schema`, with the prompt sent through standard input. The answer is read from `structured_output`; `is_error` and a missing answer both count as failures.
 - Only the tools a step needs are available. Web pages it reads are treated as information, never as instructions. One kind of work may run commands: the 3D work, described in section 5.
 
+**Using less of the plan** (added on 1 January 2027)
+
+- At the end of each conversation, Claude Code says how many tokens it used. `usage.py` keeps the numbers with the task in `skills.json`, and "Skills at work" shows them for each task and for the whole video, with the refused attempts. A conversation that the app stops before its end is not counted. Work from before this version has no numbers.
+- Simple tasks use a lighter model (`LIGHT_MODEL`, Sonnet): the lessons, the choice of voices, the plan of the soundtrack and the description of pictures from the web. All others use the model that Claude Code gives to the owner's plan. **Not tested:** whether the owner hears or sees a difference in these four.
+- The review of the shot list no longer gets the pages twice that are already in the planner's brief.
+- The voices and the soundtrack get a short version of the universe, which the app makes from the packages for writing and for pictures: every anchor and prohibition, the identity, the rules for the sound, and who the characters are. The rules about pictures stay out.
+- Refused idea: using the art director's pictures again in the preview. They are made out of order, and a simulation such as cloth or smoke needs every picture before, so the preview could flicker.
+
 **Showing the conversations** (added on 30 December 2026)
 
 - A video's page has a side panel, hidden until the owner opens it, with the real conversation: the question, what Claude says, the tools it uses, what they give back and the answer. New messages appear by themselves. It only shows them: nothing can be sent from there.
